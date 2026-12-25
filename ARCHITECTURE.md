@@ -6,7 +6,7 @@ Divine Engine will provide reusable rendering, physics, input, audio, assets, si
 
 ## Project boundary
 
-[Divine.Engine.slnx](Divine.Engine.slnx) groups the library under `src` and its tests under `tests`. The SDK builds `Divine.Engine.dll` with the version defined in its project file. The library has no package dependencies. The test project references the library directly and owns the test packages. This keeps the first build independent of any window system, GPU or game checkout.
+[Divine.Engine.slnx](Divine.Engine.slnx) groups the core and desktop libraries under `src`, the window launcher under `samples` and headless tests under `tests`. The SDK builds `Divine.Engine.dll` with the version defined in its project file. The core library has no package dependencies. The test project references the library directly and owns the test packages. The core and its tests run without a display or game checkout.
 
 ## Application lifecycle
 
@@ -18,6 +18,14 @@ Divine Engine will provide reusable rendering, physics, input, audio, assets, si
 4. Once initialization starts, always invoke `OnShutdown` exactly once on the same thread. Cleanup must tolerate partial initialization. A single failure propagates to the caller. If cleanup also fails, an `AggregateException` carries the original failure first and the cleanup error second.
 
 The loop is unpaced. A callback that never returns will delay shutdown indefinitely. An update does not imply a rendered frame or a fixed interval of simulation time.
+
+## Desktop window
+
+[Divine.Engine.Desktop](src/Divine.Engine.Desktop/Divine.Engine.Desktop.csproj) depends on the core library and owns the OpenTK references. The [launcher](samples/Divine.Window/Program.cs) calls `WindowApplication.Run` on the process main thread. The engine lifecycle owns the loop. OpenTK supplies a native window and a current OpenGL 3.3 core context.
+
+Each update processes native events. A close request stops the loop before another swap. Minimized windows and empty framebuffers suspend presentation and wait for events for at most 100 ms at a time so cancellation can still be observed. When the drawable size changes, the viewport follows framebuffer pixels, which can differ from logical window dimensions on scaled displays.
+
+The desktop layer clears the color buffer and swaps with VSync enabled. No simulation clock is tied to swaps. Shutdown disposes the native window and its context on the owning thread.
 
 ## Simulation and presentation
 

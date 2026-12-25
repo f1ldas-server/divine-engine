@@ -4,6 +4,8 @@
 
 ### Added
 
+- Resizable OpenTK desktop window with an OpenGL 3.3 core context, framebuffer-aware viewport and lifecycle-managed shutdown.
+- [Divine.Window](samples/Divine.Window/Divine.Window.csproj) launcher and a virtual-display check for window creation, presentation, resize and close.
 - [EngineApplication](src/Divine.Engine/EngineApplication.cs) with startup, synchronous updates, cooperative stop requests, cancellation and guaranteed shutdown after initialization begins.
 - Eleven headless lifecycle tests, including partial startup cleanup and simultaneous execution and shutdown failures.
 - [Divine.Engine.slnx](Divine.Engine.slnx) with a .NET 10 class library versioned 0.1.0, a stable SDK selection policy and a headless MSTest project.

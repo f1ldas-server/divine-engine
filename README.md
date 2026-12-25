@@ -16,7 +16,17 @@ dotnet test Divine.Engine.slnx --configuration Release --no-build
 
 On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests**.
 
-The Release build produces `src/Divine.Engine/bin/Release/net10.0/Divine.Engine.dll`. The tests exercise the engine without a game checkout, GPU or window. This milestone provides a library. There is no standalone executable yet.
+## Open the sample window
+
+With the .NET 10 SDK and an OpenGL 3.3 core-capable driver, run this from the repository root.
+
+```sh
+dotnet run --project samples/Divine.Window --configuration Release
+```
+
+In Visual Studio, right-click **Divine.Window** in Solution Explorer, choose **Set as Startup Project**, then press **Ctrl+F5**.
+
+The [sample](samples/Divine.Window/Program.cs) opens a resizable **Divine Engine** window with a 1280 × 720 client area. The solid dark navy background is intentional. Resize the window, minimize and restore it, then use the title bar's close button. The process should exit cleanly. The sample has no scene or input controls yet.
 
 ## Run the application lifecycle
 
@@ -26,7 +36,7 @@ For a working example, see the [lifecycle tests](tests/Divine.Engine.Tests/Engin
 
 ## Repository checks
 
-[GitHub Actions](.github/workflows/ci.yml) checks documentation, compiles the solution and runs headless tests on pushes and pull requests to `main`. To check the documentation locally, run `python3 .github/check_docs.py` with Python 3.9 or later, or `py -3 .github/check_docs.py` on Windows.
+[GitHub Actions](.github/workflows/ci.yml) checks documentation, compiles the solution and runs headless tests followed by a separate [window check](.github/check_window.py) under software OpenGL on pushes and pull requests to `main`. To check the documentation locally, run `python3 .github/check_docs.py` with Python 3.9 or later, or `py -3 .github/check_docs.py` on Windows.
 
 - [Development status](DEVELOPMENT.md) records verification results, limitations and the next milestone.
 - [Architecture](ARCHITECTURE.md) defines ownership and dependency boundaries.

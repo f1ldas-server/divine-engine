@@ -50,3 +50,12 @@ jobs:
             dotnet build "./$target" --configuration Release --no-restore
             dotnet test "./$target" --configuration Release --no-build --filter 'Category!=GPU&TestCategory!=GPU'
           done
+
+      - name: Smoke test the window on a virtual display
+        timeout-minutes: 3
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth python3-xlib libgl1-mesa-dri
+          xvfb-run -a -s '-screen 0 1600x900x24' /usr/bin/python3 .github/check_window.py
