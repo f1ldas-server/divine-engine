@@ -1,13 +1,18 @@
 # Divine Engine development
 
-**Phase 0, Milestone 7** verified the initial repository structure and history against GitHub from the cloud checkout. The original Windows checkout still needs verification. Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 1, Milestone 1 is complete.** The .NET 10 solution builds a standalone engine library and a separate headless test project. Read [AGENTS.md](AGENTS.md) before making changes.
 
-**Next, pending approval** — Engine Phase 1, Milestone 1. Create the .NET 10 solution and project structure. Leave the application lifecycle and window for later milestones.
+**Next, pending approval** — Phase 1, Milestone 2. Implement and test the application lifecycle. Leave window creation for Milestone 3.
 
 ## Repository contents
 
 | Path | Purpose |
 | --- | --- |
+| [Divine.Engine.slnx](Divine.Engine.slnx) | Visual Studio and CLI solution |
+| [global.json](global.json) | Stable .NET 10 SDK selection |
+| [Engine project](src/Divine.Engine/Divine.Engine.csproj) | Class library with no package or game dependencies |
+| [Test project](tests/Divine.Engine.Tests/Divine.Engine.Tests.csproj) | MSTest runner and project reference to the library |
+| [Assembly tests](tests/Divine.Engine.Tests/EngineAssemblyTests.cs) | Load, target framework, output type and dependency checks |
 | [AGENTS.md](AGENTS.md) | Scope, ownership, Git workflow, verification and reporting rules |
 | [README.md](README.md) | Project scope and local checkout instructions |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Design decisions and integration contract |
@@ -20,7 +25,9 @@
 
 ## Dependencies and compatibility
 
-The target is C# on .NET 10 with Visual Studio. The first planned engine version is **0.1.0** under semantic versioning. There is no release or compatible game revision yet.
+The library targets `net10.0` and sets its initial version to **0.1.0**. No release or compatible game revision exists yet. The SDK policy selects the latest stable .NET 10 feature band from 10.0.100 onward.
+
+The test project uses Microsoft.NET.Test.Sdk 18.0.1 with MSTest.TestFramework and MSTest.TestAdapter 4.0.2. These packages stay in the test project. The following systems are planned.
 
 | Area | Planned technology |
 | --- | --- |
@@ -31,7 +38,7 @@ The target is C# on .NET 10 with Visual Studio. The first planned engine version
 | Scripting | Roslyn C# scripting |
 | Entity storage and queries | Custom ECS |
 
-No packages have been installed or pinned. Verify concrete versions and API compatibility in the milestone that introduces each dependency. The engine must remain buildable without Divine Syntax.
+Verify package versions and API compatibility in the milestone that introduces each engine dependency. The engine must remain buildable without Divine Syntax.
 
 ## Continuous integration
 
@@ -39,12 +46,12 @@ CI runs on pushes and pull requests to `main`, and manually from the Actions tab
 
 Run `python3 .github/check_docs.py` from the repository root with Python 3.9 or newer. It checks seven required files and relative inline links in root Markdown files. External sites and section anchors are outside its scope.
 
-With a C# project present, CI installs the .NET 10 SDK, restores each tracked solution, builds Release and runs VSTest without rebuilding. Include all projects in the solution. Without a solution, CI targets each tracked C# project. Mark GPU-dependent tests with the `GPU` value for `Category` or `TestCategory` and run them separately on suitable hardware.
+CI restores [Divine.Engine.slnx](Divine.Engine.slnx), builds Release and runs VSTest without rebuilding. Keep all projects in the solution. Mark GPU-dependent tests with the `GPU` value for `Category` or `TestCategory` and run them separately on suitable hardware. See the [README](README.md) for local commands.
 
 ## Verification and limitations
 
-- The cloud checkout and private GitHub branch `main` agreed on all nine tracked files and the four commits through `f222b79` before the milestone report. The working tree was clean. Git integrity and documentation checks passed. [GitHub Actions](https://github.com/f1ldas-server/divine-engine/actions/runs/51826759120) passed and skipped the .NET steps because there are no C# projects.
-- Earlier checks covered ignore rules, broken documentation links, missing files, workflow syntax and simulated .NET command failures. Compilation and runtime behavior remain untested.
+- [Milestone 1 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51827541266) restored both projects on Ubuntu with SDK 10.0.405. The Release build produced both DLLs with zero warnings and zero errors. Both assembly tests passed, with none skipped.
+- The SDK generates the assembly metadata. No runtime API, application loop or window exists yet. The original Windows checkout and Visual Studio have not been tested for this milestone.
 - Direct fetch in the cloud failed certificate validation. The GitHub connector supplied the branch, history and file IDs for comparison. Keep certificate verification enabled.
 
 ### Resume on Windows

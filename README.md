@@ -4,11 +4,23 @@ Divine Engine is a custom C# engine for large-scale 3D simulations. Its first ap
 
 The target is .NET 10 in Visual Studio on Windows 11. The reference laptop has a Core i5-13420H, an RTX 2050 with 4 GB of VRAM, 16 GB of RAM and a 1920 × 1080 display at 144 Hz.
 
-## Working with this checkout
+## Build and test
 
-Keep `divine-engine` and `divine-syntax` as siblings under the same parent directory. Open a terminal at this repository's root and run `git status --short --branch` to check the branch and local changes. Use `git log -2 --oneline` to inspect recent work.
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Run these commands from the repository root in PowerShell or Bash.
 
-Run `python3 .github/check_docs.py` from the repository root with Python 3.9 or later to check required files and local documentation links. On Windows, use `py -3 .github/check_docs.py`. [GitHub Actions](.github/workflows/ci.yml) runs this check on pushes and pull requests to `main`. There is no .NET solution or executable yet.
+```sh
+dotnet restore Divine.Engine.slnx
+dotnet build Divine.Engine.slnx --configuration Release --no-restore
+dotnet test Divine.Engine.slnx --configuration Release --no-build
+```
+
+On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests**.
+
+The Release build produces `src/Divine.Engine/bin/Release/net10.0/Divine.Engine.dll`. The two headless tests load the library and check its framework, output type and dependency boundaries. The library has no application entry point or window yet. You can build it without Divine Syntax or a GPU.
+
+## Repository checks
+
+[GitHub Actions](.github/workflows/ci.yml) checks documentation, compiles the solution and runs headless tests on pushes and pull requests to `main`. To check the documentation locally, run `python3 .github/check_docs.py` with Python 3.9 or later, or `py -3 .github/check_docs.py` on Windows.
 
 - [Development status](DEVELOPMENT.md) records verification results, limitations and the next milestone.
 - [Architecture](ARCHITECTURE.md) defines ownership and dependency boundaries.
