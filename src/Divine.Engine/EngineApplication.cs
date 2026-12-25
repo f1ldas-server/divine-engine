@@ -6,6 +6,9 @@ public abstract class EngineApplication
     private int _started;
     private volatile bool _stopRequested;
 
+    /// <summary>Optional per-application diagnostics. The host owns the logger and its outputs.</summary>
+    public EngineLogger? Logger { get; init; }
+
     /// <summary>
     /// Requests a graceful exit after the current callback returns.
     /// Safe to call repeatedly from any thread, including before Run.
@@ -30,10 +33,14 @@ public abstract class EngineApplication
             return;
         }
 
+        string phase = "Initialization";
         Exception? executionFailure = null;
         try
         {
+            Logger?.Write(LogLevel.Information, "Initializing application.");
             OnInitialize();
+            phase = "Update";
+            Logger?.Write(LogLevel.Information, "Application initialized.");
             while (!_stopRequested && !cancellationToken.IsCancellationRequested)
             {
                 OnUpdate();
@@ -42,6 +49,7 @@ public abstract class EngineApplication
         catch (Exception error)
         {
             executionFailure = error;
+            Logger?.Write(LogLevel.Error, $"{phase} failed.", error);
             throw;
         }
         finally
@@ -50,11 +58,17 @@ public abstract class EngineApplication
             {
                 OnShutdown();
             }
-            catch (Exception shutdownFailure) when (executionFailure is not null)
+            catch (Exception shutdownFailure)
             {
-                throw new AggregateException(executionFailure, shutdownFailure);
+                Logger?.Write(LogLevel.Error, "Shutdown failed.", shutdownFailure);
+                if (executionFailure is not null)
+                    throw new AggregateException(executionFailure, shutdownFailure);
+
+                throw;
             }
         }
+
+        Logger?.Write(LogLevel.Information, "Application stopped cleanly.");
     }
 
     /// <summary>Acquire resources needed for this run.</summary>
