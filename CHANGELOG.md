@@ -4,6 +4,9 @@
 
 ### Added
 
+- Optional per-application logging with UTC timestamps, severity filtering, multiple outputs and stage-specific errors.
+- Local session logs, standard error reporting and a Windows error dialog for the desktop sample.
+- Headless diagnostics tests and virtual-display checks for startup failure and unavailable file logging.
 - Desktop frame count, delta and FPS measurements with optional title bar statistics. F2 cycles between VSync, 60 FPS, 144 FPS and uncapped presentation in the sample.
 - Five clock tests and a virtual-display check for FPS reporting and mode switching.
 - Keyboard and mouse transitions, held state, pointer motion, two-axis scrolling and capture with automatic release on focus loss.
