@@ -19,6 +19,9 @@ public sealed class WindowApplication : EngineApplication
     /// <summary>Raised after native events and before presentation. Read the live state here.</summary>
     public event Action<InputState>? InputUpdated;
 
+    /// <summary>Distinct designs in the active theme, in preview order.</summary>
+    public static IReadOnlyList<WindowCursor> AvailableCursors => MogaWhite.Available;
+
     /// <summary>The theme shape to display while the cursor is free.</summary>
     public WindowCursor Cursor { get; set; } = WindowCursor.Pointer;
 

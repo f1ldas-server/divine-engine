@@ -35,7 +35,7 @@ At the start of each update the window clears the previous edges and deltas. It 
 
 Focus loss releases held buttons and keys, cancels capture, clears pending presses and scroll, and ignores background input. After a focus or capture transition the first motion establishes a new baseline. Capture is explicit and must be requested again after refocusing.
 
-The desktop library embeds [OutLier](src/Divine.Engine.Desktop/Cursors/README.md) and caches the decoded cursor frames. It changes the native cursor only when the selected frame changes. Animation uses elapsed time independently of simulation. The sample owns the key bindings. Shutdown restores a standard cursor before disposing the window.
+The desktop library embeds [Moga White](src/Divine.Engine.Desktop/Cursors/README.md) and caches the decoded cursor frames. It changes the native cursor only when the selected frame changes. Animation uses elapsed time independently of simulation. The sample owns the key bindings. Shutdown restores a standard cursor before disposing the window.
 
 ## Simulation and presentation
 

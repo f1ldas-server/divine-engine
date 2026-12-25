@@ -30,11 +30,11 @@ The [sample](samples/Divine.Window/Program.cs) opens a resizable **Divine Engine
 
 ## Try the input controls
 
-Move the pointer inside the window. The [OutLier theme](src/Divine.Engine.Desktop/Cursors/README.md) by 5h10 applies to the client area only. The operating system still owns the title bar and borders.
+Move the pointer inside the window. The [Moga White theme](src/Divine.Engine.Desktop/Cursors/README.md) by moyash applies to the client area only. The operating system still owns the title bar and borders.
 
 | Control | Result |
 | --- | --- |
-| Mouse wheel | Cycle through all 21 cursor shapes, including animated Busy and Working |
+| Mouse wheel | Cycle through all 17 cursor shapes, including animated Busy and Working |
 | Home | Return to the default pointer |
 | Hold left, right or middle mouse | Show the hand, precision or move cursor until released |
 | Hold F1 | Show the help cursor |

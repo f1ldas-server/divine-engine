@@ -5,7 +5,7 @@
 ### Added
 
 - Keyboard and mouse transitions, held state, pointer motion, two-axis scrolling and capture with automatic release on focus loss.
-- OutLier client-area cursors by 5h10, including both animations. The desktop sample supports wheel selection, temporary cursor overrides and capture controls.
+- Moga White client-area cursors by moyash, including both animations. The desktop sample supports wheel selection, temporary cursor overrides and capture controls.
 - Headless input tests and a virtual-display check for native input and cursor behavior.
 - Resizable OpenTK desktop window with an OpenGL 3.3 core context, framebuffer-aware viewport and lifecycle-managed shutdown.
 - [Divine.Window](samples/Divine.Window/Divine.Window.csproj) launcher and a virtual-display check for window creation, presentation, resize and close.

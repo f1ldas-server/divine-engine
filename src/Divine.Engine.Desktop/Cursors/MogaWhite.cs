@@ -11,24 +11,36 @@ public enum WindowCursor
     Alternate, Pin, Person
 }
 
-internal sealed class OutLier
+internal sealed class MogaWhite
 {
     private const int Size = 32;
     private const int PixelBytes = Size * Size * 4;
     private const int FramesPerSecond = 30;
-    private static readonly MouseCursor[][] Shapes = Load();
+    internal static IReadOnlyList<WindowCursor> Available { get; } = Array.AsReadOnly(
+        Enum.GetValues<WindowCursor>().Where(shape => Resolve(shape) == shape).ToArray());
+    private static readonly Dictionary<WindowCursor, MouseCursor[]> Shapes = Load();
     private WindowCursor _current;
     private long _start = Stopwatch.GetTimestamp();
 
+    // Retain the original public cursor codes when a theme has fewer variants.
+    private static WindowCursor Resolve(WindowCursor shape) => shape switch
+    {
+        WindowCursor.Hand or WindowCursor.Point => WindowCursor.Link,
+        WindowCursor.Precise2 => WindowCursor.Precise,
+        WindowCursor.Text2 => WindowCursor.Text,
+        _ => shape
+    };
+
     public MouseCursor GetFrame(WindowCursor shape)
     {
+        shape = Resolve(shape);
         if (_current != shape)
         {
             _current = shape;
             _start = Stopwatch.GetTimestamp();
         }
 
-        var frames = Shapes[(int)shape];
+        var frames = Shapes[shape];
         if (frames.Length == 1)
             return frames[0];
 
@@ -37,18 +49,17 @@ internal sealed class OutLier
         return frames[index];
     }
 
-    private static MouseCursor[][] Load()
+    private static Dictionary<WindowCursor, MouseCursor[]> Load()
     {
-        using var resource = typeof(OutLier).Assembly.GetManifestResourceStream("OutLier.zip")
-            ?? throw new InvalidDataException("Missing OutLier cursor resource.");
+        using var resource = typeof(MogaWhite).Assembly.GetManifestResourceStream("MogaWhite.zip")
+            ?? throw new InvalidDataException("Missing MogaWhite cursor resource.");
         using var archive = new ZipArchive(resource, ZipArchiveMode.Read);
-        var shapes = Enum.GetValues<WindowCursor>();
-        var result = new MouseCursor[shapes.Length][];
-        foreach (var shape in shapes)
+        var result = new Dictionary<WindowCursor, MouseCursor[]>();
+        foreach (var shape in Available)
         {
             var entry = archive.GetEntry($"{shape}.rgba")
                 ?? throw new InvalidDataException($"Missing cursor {shape}.");
-            int count = shape is WindowCursor.Busy or WindowCursor.Working ? 55 : 1;
+            int count = shape is WindowCursor.Busy or WindowCursor.Working ? 32 : 1;
             if (entry.Length != count * (PixelBytes + 2))
                 throw new InvalidDataException($"Invalid cursor size for {shape}.");
 
@@ -64,7 +75,7 @@ internal sealed class OutLier
                 stream.ReadExactly(pixels);
                 frames[i] = new MouseCursor(x, y, Size, Size, pixels);
             }
-            result[(int)shape] = frames;
+            result[shape] = frames;
         }
         return result;
     }

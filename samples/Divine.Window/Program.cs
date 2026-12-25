@@ -2,7 +2,7 @@ using Divine.Engine.Desktop;
 using Divine.Engine.Input;
 
 var app = new WindowApplication("Divine Engine", 1280, 720);
-var cursors = Enum.GetValues<WindowCursor>();
+var cursors = WindowApplication.AvailableCursors;
 int selected = 0;
 float scroll = 0;
 
@@ -23,7 +23,7 @@ app.InputUpdated += input =>
     scroll += input.ScrollDelta.Y;
     int steps = (int)scroll;
     scroll -= steps;
-    selected = (selected + steps % cursors.Length + cursors.Length) % cursors.Length;
+    selected = (selected + steps % cursors.Count + cursors.Count) % cursors.Count;
     if (input.Keyboard.WasPressed(Key.Home))
     {
         selected = 0;

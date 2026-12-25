@@ -17,7 +17,7 @@
 | [WindowApplication](src/Divine.Engine.Desktop/WindowApplication.cs) | Native events, framebuffer presentation and disposal |
 | [Input state](src/Divine.Engine/Input/InputState.cs) and [codes](src/Divine.Engine/Input/Key.cs) | Per-update transitions, motion and wheel deltas |
 | [Window input](src/Divine.Engine.Desktop/WindowInput.cs) | Native events, focus and cursor capture |
-| [OutLier cursors](src/Divine.Engine.Desktop/Cursors/README.md) | Embedded artwork, source credit and distribution caveat |
+| [Moga White cursors](src/Divine.Engine.Desktop/Cursors/README.md) | Embedded artwork, source credit and distribution caveat |
 | [Input tests](tests/Divine.Engine.Tests/InputStateTests.cs) | Headless state and focus checks |
 | [Window sample](samples/Divine.Window/Program.cs) | Runnable launcher and cursor controls |
 | [Window smoke check](.github/check_window.py) | Virtual-display integration check |
