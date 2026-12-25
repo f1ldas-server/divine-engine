@@ -1,5 +1,6 @@
 """Exercise the actual desktop sample in an isolated 24-bit Xvfb display."""
 
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -22,7 +23,7 @@ def wait_for(process, check, description):
 
 def find_window(root):
     for window in root.query_tree().children:
-        if window.get_attributes().map_state == X.IsViewable and window.get_wm_name() == "Divine Engine":
+        if window.get_attributes().map_state == X.IsViewable and (window.get_wm_name() or "").startswith("Divine Engine"):
             return window
     return None
 
@@ -61,6 +62,25 @@ def check_input(server, window, process):
     def tap(name):
         send(X.KeyPress, key(name))
         send(X.KeyRelease, key(name))
+
+    def expect_rate(mode, maximum=None):
+        def matches():
+            title = window.get_wm_name() or ""
+            match = re.fullmatch(r"Divine Engine \| (\d+\.\d) FPS \| (\d+\.\d+) ms \| (.+)", title)
+            if not match or match[3] != mode:
+                return False
+            fps = float(match[1])
+            if maximum and (fps > maximum or float(match[2]) < 1000 / maximum - 0.01):
+                raise AssertionError(f"Frame cap exceeded: {title}")
+            return fps > 0
+
+        wait_for(process, matches, f"frame statistics in {mode} mode")
+
+    expect_rate("VSync")
+    for mode, limit in [("Cap 60", 60), ("Cap 144", 144), ("Uncapped", None), ("VSync", None)]:
+        tap("F2")
+        expect_rate(mode, limit)
+    print("Verified FPS, frame time, 60 and 144 FPS caps, uncapped mode and return to VSync.")
 
     expect_cursor(8, 4)
     send(X.ButtonPress, 1)

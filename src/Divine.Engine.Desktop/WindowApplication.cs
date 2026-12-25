@@ -11,6 +11,7 @@ public sealed class WindowApplication : EngineApplication
 {
     private readonly string _title;
     private readonly Vector2i _clientSize;
+    private readonly FrameClock _clock = new(TimeProvider.System);
     private NativeWindow? _window;
     private Vector2i _viewportSize;
     private bool _suspended;
@@ -18,6 +19,27 @@ public sealed class WindowApplication : EngineApplication
 
     /// <summary>Raised after native events and before presentation. Read the live state here.</summary>
     public event Action<InputState>? InputUpdated;
+
+    /// <summary>Measurements through the last completed swap. Delta is zero on the first frame.</summary>
+    public FrameTiming Timing => _clock.Current;
+
+    /// <summary>Show FPS, last frame duration and pacing mode in the title.</summary>
+    public bool ShowFrameStats { get; init; }
+
+    /// <summary>Set on the window thread. Null requests VSync, zero is uncapped, 1–1000 caps FPS.</summary>
+    public int? FrameRateLimit
+    {
+        get => _clock.Limit;
+        set
+        {
+            if (_clock.Limit == value)
+                return;
+
+            _clock.Limit = value;
+            if (_window is not null)
+                _window.VSync = value is null ? VSyncMode.On : VSyncMode.Off;
+        }
+    }
 
     /// <summary>Distinct designs in the active theme, in preview order.</summary>
     public static IReadOnlyList<WindowCursor> AvailableCursors => MogaWhite.Available;
@@ -55,7 +77,7 @@ public sealed class WindowApplication : EngineApplication
             APIVersion = new Version(3, 3),
             Profile = ContextProfile.Core,
             Flags = ContextFlags.ForwardCompatible,
-            Vsync = VSyncMode.On
+            Vsync = FrameRateLimit is null ? VSyncMode.On : VSyncMode.Off
         });
 
         _input = new WindowInput(_window);
@@ -68,10 +90,11 @@ public sealed class WindowApplication : EngineApplication
         var window = _window!;
         var input = _input!;
         input.State.BeginUpdate();
-        if (_suspended)
+        var wait = _clock.Remaining;
+        if (_suspended || wait > TimeSpan.Zero)
         {
-            // A bounded wait avoids spinning and still observes external cancellation.
-            window.ProcessEvents(0.1);
+            // Input can wake this wait early. Bound it to keep cancellation responsive.
+            window.ProcessEvents(_suspended ? 0.1 : Math.Min(0.1, wait.TotalSeconds));
         }
         else
         {
@@ -93,8 +116,12 @@ public sealed class WindowApplication : EngineApplication
         _suspended = size.X <= 0 || size.Y <= 0 || window.WindowState == WindowState.Minimized;
         if (_suspended)
         {
+            _clock.Reset();
             return;
         }
+
+        if (_clock.Remaining > TimeSpan.Zero)
+            return;
 
         if (size != _viewportSize)
         {
@@ -104,6 +131,17 @@ public sealed class WindowApplication : EngineApplication
 
         GL.Clear(ClearBufferMask.ColorBufferBit);
         window.Context.SwapBuffers();
+        if (_clock.Presented() && ShowFrameStats)
+        {
+            string mode = FrameRateLimit switch
+            {
+                null => "VSync",
+                0 => "Uncapped",
+                int cap => $"Cap {cap}"
+            };
+            window.Title = FormattableString.Invariant(
+                $"{_title} | {Timing.FramesPerSecond:F1} FPS | {Timing.Delta.TotalMilliseconds:F2} ms | {mode}");
+        }
     }
 
     protected override void OnShutdown()
