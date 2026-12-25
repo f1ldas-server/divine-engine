@@ -9,8 +9,8 @@
 | 3 | Configure adjacent checkouts on main | Initialized locally while empty |
 | 4 | Establish the documentation and Git ignore rules | Complete |
 | 5 | Write persistent development instructions in [AGENTS.md](AGENTS.md) | Complete |
-| 6 | Configure basic continuous integration | Awaiting approval |
-| 7 | Verify the initial project structure, commits and remote synchronization | Planned |
+| 6 | Configure basic continuous integration | Complete |
+| 7 | Verify the initial project structure, commits and remote synchronization | Awaiting approval |
 
 Complete one approved milestone at a time. Stop for approval before moving on.
 

@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check documentation
+        run: python3 .github/check_docs.py
+
+      - name: Set up .NET 10
+        if: hashFiles('**/*.csproj') != ''
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore, build and run headless tests
+        if: hashFiles('**/*.csproj') != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' -t targets < <(git ls-files -z -- '*.slnx' '*.sln')
+          if (( ${#targets[@]} == 0 )); then
+            mapfile -d '' -t targets < <(git ls-files -z -- '*.csproj')
+          fi
+          if (( ${#targets[@]} == 0 )); then
+            echo "No tracked .NET build target found." >&2
+            exit 1
+          fi
+          for target in "${targets[@]}"; do
+            dotnet restore "./$target"
+            dotnet build "./$target" --configuration Release --no-restore
+            dotnet test "./$target" --configuration Release --no-build --filter 'Category!=GPU&TestCategory!=GPU'
+          done
