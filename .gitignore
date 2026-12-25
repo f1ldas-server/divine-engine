@@ -1,0 +1,31 @@
+# Visual Studio and per-user settings
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.rsuser
+
+# .NET build and packaging output
+[Bb]in/
+[Oo]bj/
+/artifacts/
+*.nupkg
+*.snupkg
+
+# Test, coverage and profiling output
+TestResults/
+BenchmarkDotNet.Artifacts/
+*.coverage
+*.coveragexml
+*.trx
+*.nettrace
+*.dmp
+
+# Local logs and environment overrides
+*.log
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
