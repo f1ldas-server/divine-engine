@@ -30,6 +30,14 @@ The [sample](samples/Divine.Window/Program.cs) opens a resizable **Divine Engine
 
 After about half a second, the title shows measured FPS, the last frame interval in milliseconds and the active mode. Press **F2** to cycle through **VSync → 60 FPS → 144 FPS → uncapped → VSync**. Give each mode half a second to collect a fresh sample. A cap sets a maximum. Display drivers, load and timer precision can lower the actual rate.
 
+## Find a session log
+
+On Windows press **Win+R**, paste `%LOCALAPPDATA%\Divine.Engine\Logs` and press **Enter**. Open the newest `window-*.log` file. Linux uses `$XDG_DATA_HOME/Divine.Engine/Logs`, normally under `~/.local/share`.
+
+The sample writes a separate UTF-8 file for each launch. A normal run records startup, successful initialization and clean exit. On failure, look for `[Error]` and the stage that failed, followed by the exception and stack trace. Interactive Windows sessions also show an error dialog. A handled fatal error returns exit code 1.
+
+The sample also writes to standard error where available. If it cannot write the file, the window can still run. Logs stay local and remain until you delete them. Check for personal paths or other sensitive details before sharing a log.
+
 ## Try the input controls
 
 Move the pointer inside the window. The [Moga White theme](src/Divine.Engine.Desktop/Cursors/README.md) by moyash applies to the client area only. The operating system still owns the title bar and borders.

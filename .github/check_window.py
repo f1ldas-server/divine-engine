@@ -1,7 +1,9 @@
 """Exercise the actual desktop sample in an isolated 24-bit Xvfb display."""
 
+import os
 import re
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -119,11 +121,10 @@ def check_input(server, window, process):
     print("Verified Moga White hotspots, animation, mouse, keyboard, wheel, capture, Escape and focus loss.")
 
 
-def main():
-    sample = Path("samples/Divine.Window/bin/Release/net10.0/Divine.Window.dll")
+def check_window(command, environment, *, exercise_input):
     server = display.Display()
     try:
-        with subprocess.Popen(["dotnet", str(sample)]) as process:
+        with subprocess.Popen(command, env=environment) as process:
             try:
                 window = wait_for(process, lambda: find_window(server.screen().root), "window creation")
                 wait_for(process, lambda: has_frame(window, 1280, 720), "initial OpenGL frame")
@@ -131,7 +132,8 @@ def main():
                 server.sync()
                 wait_for(process, lambda: has_frame(window, 1344, 768), "new pixels after resize")
 
-                check_input(server, window, process)
+                if exercise_input:
+                    check_input(server, window, process)
 
                 window.send_event(protocol.event.ClientMessage(
                     window=window,
@@ -147,6 +149,42 @@ def main():
                     process.kill()
     finally:
         server.close()
+
+
+def main():
+    command = ["dotnet", "samples/Divine.Window/bin/Release/net10.0/Divine.Window.dll"]
+    with tempfile.TemporaryDirectory() as root:
+        environment = dict(os.environ, XDG_DATA_HOME=root)
+        folder = Path(root) / "Divine.Engine" / "Logs"
+        check_window(command, environment, exercise_input=True)
+        session, = folder.glob("*.log")
+        lines = session.read_text(encoding="utf-8").splitlines()
+        expected = ["Initializing application.", "Application initialized.", "Application stopped cleanly."]
+        if [line.partition("[Information] ")[2] for line in lines] != expected:
+            raise AssertionError(f"Unexpected lifecycle log: {lines}")
+        print("Verified one session log with startup, initialization and clean exit.")
+
+        for name, settings in [
+            ("unsupported OpenGL", {"MESA_GL_VERSION_OVERRIDE": "2.1"}),
+            ("missing display", {"DISPLAY": "", "WAYLAND_DISPLAY": "", "XDG_SESSION_TYPE": "x11"}),
+        ]:
+            existing = set(folder.glob("*.log"))
+            result = subprocess.run(command, env=dict(environment, **settings),
+                                    timeout=15, capture_output=True, text=True)
+            if result.returncode != 1 or "[Error] Initialization failed." not in result.stderr:
+                raise AssertionError(f"Expected a reported startup failure, got {result.returncode}: {result.stderr}")
+            failure, = set(folder.glob("*.log")) - existing
+            report = failure.read_text(encoding="utf-8")
+            if "[Error] Initialization failed." not in report or "stopped cleanly" in report or "OnInitialize" not in report:
+                raise AssertionError(f"Missing failure details: {report}")
+            print(f"Verified initialization failure, stack trace, stderr and exit code 1 for {name}.")
+
+        # A regular file in place of the application directory blocks log creation.
+        blocked = Path(root) / "blocked"
+        blocked.mkdir()
+        (blocked / "Divine.Engine").touch()
+        check_window(command, dict(environment, XDG_DATA_HOME=str(blocked)), exercise_input=False)
+        print("Verified window startup and clean exit with unavailable file logging.")
 
 
 if __name__ == "__main__":

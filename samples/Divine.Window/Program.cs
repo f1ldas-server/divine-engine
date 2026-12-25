@@ -1,51 +1,57 @@
+using Divine.Engine;
 using Divine.Engine.Desktop;
 using Divine.Engine.Input;
 
-var app = new WindowApplication("Divine Engine", 1280, 720) { ShowFrameStats = true };
-var cursors = WindowApplication.AvailableCursors;
-int selected = 0;
-float scroll = 0;
+return new SampleDiagnostics().Run(Start);
 
-app.InputUpdated += input =>
+static void Start(EngineLogger logger)
 {
-    if (!input.IsFocused)
-    {
-        scroll = 0;
-        app.Cursor = WindowCursor.Pointer;
-        return;
-    }
+    var app = new WindowApplication("Divine Engine", 1280, 720) { ShowFrameStats = true, Logger = logger };
+    var cursors = WindowApplication.AvailableCursors;
+    int selected = 0;
+    float scroll = 0;
 
-    if (input.Keyboard.WasPressed(Key.Escape))
-        app.SetCursorCaptured(false);
-    else if (input.Keyboard.WasPressed(Key.Tab))
-        app.SetCursorCaptured(!app.IsCursorCaptured);
-
-    if (input.Keyboard.WasPressed(Key.F2))
+    app.InputUpdated += input =>
     {
-        app.FrameRateLimit = app.FrameRateLimit switch
+        if (!input.IsFocused)
         {
-            null => 60,
-            60 => 144,
-            144 => 0,
-            _ => null
-        };
-    }
+            scroll = 0;
+            app.Cursor = WindowCursor.Pointer;
+            return;
+        }
 
-    scroll += input.ScrollDelta.Y;
-    int steps = (int)scroll;
-    scroll -= steps;
-    selected = (selected + steps % cursors.Count + cursors.Count) % cursors.Count;
-    if (input.Keyboard.WasPressed(Key.Home))
-    {
-        selected = 0;
-        scroll = 0;
-    }
+        if (input.Keyboard.WasPressed(Key.Escape))
+            app.SetCursorCaptured(false);
+        else if (input.Keyboard.WasPressed(Key.Tab))
+            app.SetCursorCaptured(!app.IsCursorCaptured);
 
-    app.Cursor = input.Mouse.IsDown(MouseButton.Left) ? WindowCursor.Hand
-        : input.Mouse.IsDown(MouseButton.Right) ? WindowCursor.Precise
-        : input.Mouse.IsDown(MouseButton.Middle) ? WindowCursor.Move
-        : input.Keyboard.IsDown(Key.F1) ? WindowCursor.Help
-        : cursors[selected];
-};
+        if (input.Keyboard.WasPressed(Key.F2))
+        {
+            app.FrameRateLimit = app.FrameRateLimit switch
+            {
+                null => 60,
+                60 => 144,
+                144 => 0,
+                _ => null
+            };
+        }
 
-app.Run();
+        scroll += input.ScrollDelta.Y;
+        int steps = (int)scroll;
+        scroll -= steps;
+        selected = (selected + steps % cursors.Count + cursors.Count) % cursors.Count;
+        if (input.Keyboard.WasPressed(Key.Home))
+        {
+            selected = 0;
+            scroll = 0;
+        }
+
+        app.Cursor = input.Mouse.IsDown(MouseButton.Left) ? WindowCursor.Hand
+            : input.Mouse.IsDown(MouseButton.Right) ? WindowCursor.Precise
+            : input.Mouse.IsDown(MouseButton.Middle) ? WindowCursor.Move
+            : input.Keyboard.IsDown(Key.F1) ? WindowCursor.Help
+            : cursors[selected];
+    };
+
+    app.Run();
+}

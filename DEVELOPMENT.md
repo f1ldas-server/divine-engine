@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 1, Milestone 5 is complete.** The desktop sample uses Moga White cursors and shows measured FPS and frame intervals. F2 cycles between VSync, two frame caps and uncapped presentation. Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 1, Milestone 6 is complete.** Applications can opt into lifecycle logging. The desktop sample writes [session logs](README.md#find-a-session-log) and reports managed failures. Read [AGENTS.md](AGENTS.md) before making changes.
 
-**Phase 1, Milestone 6 requires approval.** Add logging and error handling.
+**Phase 1, Milestone 7 requires approval.** Add configuration management.
 
 ## Repository contents
 
@@ -14,6 +14,8 @@
 | [EngineApplication](src/Divine.Engine/EngineApplication.cs) | Single-use run loop, stop requests and shutdown |
 | [Frame clock](src/Divine.Engine/FrameClock.cs) | Presentation timestamps, frame count, delta, FPS and software limits |
 | [Frame clock tests](tests/Divine.Engine.Tests/FrameClockTests.cs) | Deterministic timing, reset and pacing checks |
+| [Engine logger](src/Divine.Engine/EngineLogger.cs) | Log levels, UTC events and independent output callbacks |
+| [Logger tests](tests/Divine.Engine.Tests/EngineLoggerTests.cs) | Filtering, startup, cleanup, failure order and broken outputs |
 | [Lifecycle tests](tests/Divine.Engine.Tests/EngineApplicationTests.cs) | Callback ordering, cancellation, reentry and failure handling |
 | [Desktop project](src/Divine.Engine.Desktop/Divine.Engine.Desktop.csproj) | OpenTK dependencies and core project reference |
 | [WindowApplication](src/Divine.Engine.Desktop/WindowApplication.cs) | Native events, framebuffer presentation and disposal |
@@ -22,6 +24,7 @@
 | [Moga White cursors](src/Divine.Engine.Desktop/Cursors/README.md) | Embedded artwork, source credit and distribution caveat |
 | [Input tests](tests/Divine.Engine.Tests/InputStateTests.cs) | Headless state and focus checks |
 | [Window sample](samples/Divine.Window/Program.cs) | Runnable launcher, frame rate modes and cursor controls |
+| [Sample diagnostics](samples/Divine.Window/SampleDiagnostics.cs) | Local session files, standard error, exit code and Windows error dialog |
 | [Window smoke check](.github/check_window.py) | Virtual-display integration check |
 | [Test project](tests/Divine.Engine.Tests/Divine.Engine.Tests.csproj) | MSTest runner and project reference to the library |
 | [Assembly tests](tests/Divine.Engine.Tests/EngineAssemblyTests.cs) | Load, target framework, output type and dependency checks |
@@ -66,7 +69,8 @@ The separate desktop smoke step runs the built sample under Xvfb with Mesa softw
 
 ## Verification and limitations
 
-- [Milestone 5 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51833986228) built Release with zero warnings and zero errors. All 23 headless tests passed. Xvfb verified frame statistics, both caps, uncapped mode, switching back to VSync, Moga White hotspots, both animations, input, capture, focus loss, resize and clean exit.
+- [Milestone 6 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51835328607) built Release with zero warnings and zero errors. All 29 headless tests passed. Xvfb verified session files, normal shutdown, input, cursor animation and frame timing. Unsupported OpenGL and missing display checks verified stack traces, standard error and exit code 1. A blocked log path still allowed normal window operation.
+- The [desktop host](ARCHITECTURE.md#desktop-window) assumes sole ownership of the GLFW error callback. The Windows dialog needs a manual check on Windows. The sample keeps log files until manually removed.
 - Software caps are upper bounds. The virtual display cannot verify physical VSync or laptop performance. See [frame timing](ARCHITECTURE.md#frame-timing) for the reset and sampling rules.
 - No new packages or game changes. The engine uses physical key positions and client-area 32 × 32 cursors. The original Windows machine and high-DPI behavior remain unverified. Confirm the [artwork terms](src/Divine.Engine.Desktop/Cursors/README.md) before public distribution.
 - Direct fetch in the cloud failed certificate validation. The GitHub connector supplied the branch, history and file IDs for comparison. Keep certificate verification enabled.

@@ -23,8 +23,8 @@ Complete one approved milestone at a time. Stop for approval before moving on.
 | 3 | Window creation | Complete |
 | 4 | Input management | Complete |
 | 5 | Frame timing | Complete |
-| 6 | Logging and error handling | Awaiting approval |
-| 7 | Configuration management | Planned |
+| 6 | Logging and error handling | Complete |
+| 7 | Configuration management | Awaiting approval |
 
 ## Engine phases
 

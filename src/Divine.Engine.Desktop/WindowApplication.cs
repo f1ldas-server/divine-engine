@@ -9,6 +9,9 @@ namespace Divine.Engine.Desktop;
 /// <summary>Runs a single resizable OpenGL window on the process main thread.</summary>
 public sealed class WindowApplication : EngineApplication
 {
+    [ThreadStatic]
+    private static string? _glfwFailure;
+
     private readonly string _title;
     private readonly Vector2i _clientSize;
     private readonly FrameClock _clock = new(TimeProvider.System);
@@ -68,6 +71,14 @@ public sealed class WindowApplication : EngineApplication
 
     protected override void OnInitialize()
     {
+        // Never throw across GLFW's native callback boundary. The process-wide callback
+        // retains no window or logger. Surface the first error back on the owning thread.
+        _glfwFailure = null;
+        GLFWProvider.SetErrorCallback(static (code, description) =>
+            _glfwFailure ??= $"GLFW {code}: {description}");
+        GLFWProvider.EnsureInitialized();
+        CheckGlfw();
+
         _window = new NativeWindow(new NativeWindowSettings
         {
             Title = _title,
@@ -80,9 +91,11 @@ public sealed class WindowApplication : EngineApplication
             Vsync = FrameRateLimit is null ? VSyncMode.On : VSyncMode.Off
         });
 
+        CheckGlfw();
         _input = new WindowInput(_window);
         _input.ApplyCursor(Cursor);
         GL.ClearColor(10f / 255f, 18f / 255f, 32f / 255f, 1f);
+        CheckGlfw();
     }
 
     protected override void OnUpdate()
@@ -102,6 +115,7 @@ public sealed class WindowApplication : EngineApplication
             NativeWindow.ProcessWindowEvents(waitForEvents: false);
         }
 
+        CheckGlfw();
         if (window.IsExiting)
         {
             RequestStop();
@@ -114,6 +128,7 @@ public sealed class WindowApplication : EngineApplication
         // Framebuffer pixels can differ from logical window units on scaled displays.
         var size = window.FramebufferSize;
         _suspended = size.X <= 0 || size.Y <= 0 || window.WindowState == WindowState.Minimized;
+        CheckGlfw();
         if (_suspended)
         {
             _clock.Reset();
@@ -142,10 +157,22 @@ public sealed class WindowApplication : EngineApplication
             window.Title = FormattableString.Invariant(
                 $"{_title} | {Timing.FramesPerSecond:F1} FPS | {Timing.Delta.TotalMilliseconds:F2} ms | {mode}");
         }
+        CheckGlfw();
+    }
+
+    private static void CheckGlfw()
+    {
+        if (_glfwFailure is string message)
+        {
+            _glfwFailure = null;
+            throw new InvalidOperationException(message);
+        }
     }
 
     protected override void OnShutdown()
     {
+        // OpenTK may have already thrown a more specific exception for the same error.
+        _glfwFailure = null;
         try
         {
             _input?.Release();
@@ -156,5 +183,6 @@ public sealed class WindowApplication : EngineApplication
             _window?.Dispose();
             _window = null;
         }
+        CheckGlfw();
     }
 }
