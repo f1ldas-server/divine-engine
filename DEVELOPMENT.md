@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 1, Milestone 2 is complete.** The engine now runs a synchronous application lifecycle. Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 1, Milestone 3 is complete.** The desktop sample opens a resizable OpenGL window through the existing application lifecycle. Read [AGENTS.md](AGENTS.md) before making changes.
 
-**Phase 1, Milestone 3 requires approval.** Create the application window. Verify OpenTK and OpenGL compatibility before adding dependencies. Keep the existing lifecycle tests headless. Leave input and frame timing for subsequent milestones.
+**Phase 1, Milestone 4 requires approval.** Add input management. Keep the core independent of the desktop backend. Leave frame timing for Milestone 5.
 
 ## Repository contents
 
@@ -13,6 +13,10 @@
 | [Engine project](src/Divine.Engine/Divine.Engine.csproj) | Class library with no package or game dependencies |
 | [EngineApplication](src/Divine.Engine/EngineApplication.cs) | Single-use run loop, stop requests and shutdown |
 | [Lifecycle tests](tests/Divine.Engine.Tests/EngineApplicationTests.cs) | Callback ordering, cancellation, reentry and failure handling |
+| [Desktop project](src/Divine.Engine.Desktop/Divine.Engine.Desktop.csproj) | OpenTK dependencies and core project reference |
+| [WindowApplication](src/Divine.Engine.Desktop/WindowApplication.cs) | Native events, framebuffer presentation and disposal |
+| [Window sample](samples/Divine.Window/Program.cs) | Runnable launcher and default window dimensions |
+| [Window smoke check](.github/check_window.py) | Virtual-display integration check |
 | [Test project](tests/Divine.Engine.Tests/Divine.Engine.Tests.csproj) | MSTest runner and project reference to the library |
 | [Assembly tests](tests/Divine.Engine.Tests/EngineAssemblyTests.cs) | Load, target framework, output type and dependency checks |
 | [AGENTS.md](AGENTS.md) | Scope, ownership, Git workflow, verification and reporting rules |
@@ -27,13 +31,15 @@
 
 ## Dependencies and compatibility
 
-The library targets `net10.0` and sets its initial version to **0.1.0**. No release or compatible game revision exists yet. The SDK policy selects the latest stable .NET 10 feature band from 10.0.100 onward.
+The core library targets `net10.0` and sets its initial version to **0.1.0**. No release or compatible game revision exists yet. The SDK policy selects the latest stable .NET 10 feature band from 10.0.100 onward.
+
+The desktop library targets `net10.0` and uses OpenTK.Windowing.Desktop and OpenTK.Graphics 4.9.4. The sample references the desktop library. From the repository root, run `dotnet run --project samples/Divine.Window --configuration Release` on a desktop with OpenGL 3.3 core support.
 
 The test project uses Microsoft.NET.Test.Sdk 18.0.1 with MSTest.TestFramework and MSTest.TestAdapter 4.0.2. These packages stay in the test project. The following systems are planned.
 
 | Area | Planned technology |
 | --- | --- |
-| Window, input and rendering | OpenTK and OpenGL |
+| Input and rendering | OpenTK and OpenGL |
 | Physics | BepuPhysics v2 |
 | Debug interface | ImGui.NET |
 | Audio | OpenAL |
@@ -50,11 +56,12 @@ Run `python3 .github/check_docs.py` from the repository root with Python 3.9 or 
 
 CI restores [Divine.Engine.slnx](Divine.Engine.slnx), builds Release and runs VSTest without rebuilding. Keep all projects in the solution. Mark GPU-dependent tests with the `GPU` value for `Category` or `TestCategory` and run them separately on suitable hardware. See the [README](README.md) for local commands.
 
+The separate desktop smoke step runs the built sample under Xvfb with Mesa software OpenGL. The check uses the Ubuntu system Python with python3-xlib and a 24-bit X11 display. See the [CI workflow](.github/workflows/ci.yml) for the exact command.
+
 ## Verification and limitations
 
-- [Milestone 2 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51828797497) built Release on Ubuntu with zero warnings and zero errors. All 13 tests passed, including 11 lifecycle tests. No dependencies changed. Divine Syntax remains unintegrated.
-- Stop and cancellation are cooperative. The current callback must return before shutdown, and the loop has no frame limiter. See the [lifecycle contract](ARCHITECTURE.md#application-lifecycle).
-- The engine is a library with no executable or window. This milestone has not been tested on the original Windows machine.
+- [Milestone 3 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51829839370) built all four projects in Release mode with zero warnings and zero errors. All 13 headless tests passed. The desktop check confirmed the 1280 × 720 frame, a redraw at 1344 × 768 and a clean exit on a native close request.
+- Windows drivers, physical GPU behavior, high-DPI scaling and minimize/restore remain unverified. The sample only clears the window. It has no scene, input mapping or simulation clock. Divine Syntax remains unintegrated.
 - Direct fetch in the cloud failed certificate validation. The GitHub connector supplied the branch, history and file IDs for comparison. Keep certificate verification enabled.
 
 ### Resume on Windows
