@@ -28,16 +28,19 @@ In Visual Studio, right-click **Divine.Window** in Solution Explorer, choose **S
 
 The [sample](samples/Divine.Window/Program.cs) opens a resizable **Divine Engine** window with a 1280 × 720 client area. The solid dark navy background is intentional. Resize the window, minimize and restore it, then use the title bar's close button. The process should exit cleanly.
 
+After about half a second, the title shows measured FPS, the last frame interval in milliseconds and the active mode. Press **F2** to cycle through **VSync → 60 FPS → 144 FPS → uncapped → VSync**. Give each mode half a second to collect a fresh sample. A cap sets a maximum. Display drivers, load and timer precision can lower the actual rate.
+
 ## Try the input controls
 
-Move the pointer inside the window. The [OutLier theme](src/Divine.Engine.Desktop/Cursors/README.md) by 5h10 applies to the client area only. The operating system still owns the title bar and borders.
+Move the pointer inside the window. The [Moga White theme](src/Divine.Engine.Desktop/Cursors/README.md) by moyash applies to the client area only. The operating system still owns the title bar and borders.
 
 | Control | Result |
 | --- | --- |
-| Mouse wheel | Cycle through all 21 cursor shapes, including animated Busy and Working |
+| Mouse wheel | Cycle through all 17 cursor shapes, including animated Busy and Working |
 | Home | Return to the default pointer |
 | Hold left, right or middle mouse | Show the hand, precision or move cursor until released |
 | Hold F1 | Show the help cursor |
+| F2 | Cycle through frame rate modes |
 | Tab | Toggle mouse capture. The cursor disappears while captured. |
 | Escape or switch away | Release capture |
 

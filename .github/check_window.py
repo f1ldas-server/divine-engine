@@ -1,5 +1,6 @@
 """Exercise the actual desktop sample in an isolated 24-bit Xvfb display."""
 
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -22,7 +23,7 @@ def wait_for(process, check, description):
 
 def find_window(root):
     for window in root.query_tree().children:
-        if window.get_attributes().map_state == X.IsViewable and window.get_wm_name() == "Divine Engine":
+        if window.get_attributes().map_state == X.IsViewable and (window.get_wm_name() or "").startswith("Divine Engine"):
             return window
     return None
 
@@ -49,7 +50,7 @@ def check_input(server, window, process):
         def matches():
             image = cursor()
             return (image.width, image.height, image.xhot, image.yhot) == (32, 32, x, y) and any(image.cursor_image)
-        wait_for(process, matches, f"OutLier cursor with hotspot ({x}, {y})")
+        wait_for(process, matches, f"Moga White cursor with hotspot ({x}, {y})")
 
     def send(kind, code):
         xtest.fake_input(server, kind, code)
@@ -62,36 +63,60 @@ def check_input(server, window, process):
         send(X.KeyPress, key(name))
         send(X.KeyRelease, key(name))
 
-    expect_cursor(1, 1)
+    def expect_rate(mode, maximum=None):
+        def matches():
+            title = window.get_wm_name() or ""
+            match = re.fullmatch(r"Divine Engine \| (\d+\.\d) FPS \| (\d+\.\d+) ms \| (.+)", title)
+            if not match or match[3] != mode:
+                return False
+            fps = float(match[1])
+            if maximum and (fps > maximum or float(match[2]) < 1000 / maximum - 0.01):
+                raise AssertionError(f"Frame cap exceeded: {title}")
+            return fps > 0
+
+        wait_for(process, matches, f"frame statistics in {mode} mode")
+
+    expect_rate("VSync")
+    for mode, limit in [("Cap 60", 60), ("Cap 144", 144), ("Uncapped", None), ("VSync", None)]:
+        tap("F2")
+        expect_rate(mode, limit)
+    print("Verified FPS, frame time, 60 and 144 FPS caps, uncapped mode and return to VSync.")
+
+    expect_cursor(8, 4)
     send(X.ButtonPress, 1)
-    expect_cursor(7, 2)
+    expect_cursor(12, 4)
     send(X.ButtonRelease, 1)
-    expect_cursor(1, 1)
+    expect_cursor(8, 4)
     send(X.KeyPress, key("F1"))
-    expect_cursor(1, 2)
+    expect_cursor(2, 11)
     send(X.KeyRelease, key("F1"))
-    expect_cursor(1, 1)
+    expect_cursor(8, 4)
     send(X.ButtonPress, 4)
     send(X.ButtonRelease, 4)
-    expect_cursor(7, 2)
-    for _ in range(9):
+    expect_cursor(12, 4)
+    for _ in range(5):
         send(X.ButtonPress, 4)
         send(X.ButtonRelease, 4)
-    expect_cursor(9, 9)
+    expect_cursor(16, 16)
     first = cursor().cursor_image
     wait_for(process, lambda: cursor().cursor_image != first, "animated Busy cursor")
+    send(X.ButtonPress, 4)
+    send(X.ButtonRelease, 4)
+    expect_cursor(2, 11)
+    first = cursor().cursor_image
+    wait_for(process, lambda: cursor().cursor_image != first, "animated Working cursor")
     tap("Home")
-    expect_cursor(1, 1)
+    expect_cursor(8, 4)
     tap("Tab")
     wait_for(process, lambda: not any(cursor().cursor_image), "hidden cursor during capture")
     tap("Escape")
-    expect_cursor(1, 1)
+    expect_cursor(8, 4)
     tap("Tab")
     wait_for(process, lambda: not any(cursor().cursor_image), "second capture")
     server.screen().root.set_input_focus(X.RevertToParent, X.CurrentTime)
     server.sync()
-    expect_cursor(1, 1)
-    print("Verified OutLier hotspots, animation, mouse, keyboard, wheel, capture, Escape and focus loss.")
+    expect_cursor(8, 4)
+    print("Verified Moga White hotspots, animation, mouse, keyboard, wheel, capture, Escape and focus loss.")
 
 
 def main():

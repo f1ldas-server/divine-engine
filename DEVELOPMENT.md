@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 1, Milestone 4 is complete.** The desktop sample exposes keyboard, mouse, scroll and capture state and uses the supplied cursor theme. Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 1, Milestone 5 is complete.** The desktop sample uses Moga White cursors and shows measured FPS and frame intervals. F2 cycles between VSync, two frame caps and uncapped presentation. Read [AGENTS.md](AGENTS.md) before making changes.
 
-**Phase 1, Milestone 5 requires approval.** Add frame timing. Keep future fixed simulation steps separate from window updates and display timing.
+**Phase 1, Milestone 6 requires approval.** Add logging and error handling.
 
 ## Repository contents
 
@@ -12,14 +12,16 @@
 | [global.json](global.json) | Stable .NET 10 SDK selection |
 | [Engine project](src/Divine.Engine/Divine.Engine.csproj) | Class library with no package or game dependencies |
 | [EngineApplication](src/Divine.Engine/EngineApplication.cs) | Single-use run loop, stop requests and shutdown |
+| [Frame clock](src/Divine.Engine/FrameClock.cs) | Presentation timestamps, frame count, delta, FPS and software limits |
+| [Frame clock tests](tests/Divine.Engine.Tests/FrameClockTests.cs) | Deterministic timing, reset and pacing checks |
 | [Lifecycle tests](tests/Divine.Engine.Tests/EngineApplicationTests.cs) | Callback ordering, cancellation, reentry and failure handling |
 | [Desktop project](src/Divine.Engine.Desktop/Divine.Engine.Desktop.csproj) | OpenTK dependencies and core project reference |
 | [WindowApplication](src/Divine.Engine.Desktop/WindowApplication.cs) | Native events, framebuffer presentation and disposal |
 | [Input state](src/Divine.Engine/Input/InputState.cs) and [codes](src/Divine.Engine/Input/Key.cs) | Per-update transitions, motion and wheel deltas |
 | [Window input](src/Divine.Engine.Desktop/WindowInput.cs) | Native events, focus and cursor capture |
-| [OutLier cursors](src/Divine.Engine.Desktop/Cursors/README.md) | Embedded artwork, source credit and distribution caveat |
+| [Moga White cursors](src/Divine.Engine.Desktop/Cursors/README.md) | Embedded artwork, source credit and distribution caveat |
 | [Input tests](tests/Divine.Engine.Tests/InputStateTests.cs) | Headless state and focus checks |
-| [Window sample](samples/Divine.Window/Program.cs) | Runnable launcher and cursor controls |
+| [Window sample](samples/Divine.Window/Program.cs) | Runnable launcher, frame rate modes and cursor controls |
 | [Window smoke check](.github/check_window.py) | Virtual-display integration check |
 | [Test project](tests/Divine.Engine.Tests/Divine.Engine.Tests.csproj) | MSTest runner and project reference to the library |
 | [Assembly tests](tests/Divine.Engine.Tests/EngineAssemblyTests.cs) | Load, target framework, output type and dependency checks |
@@ -64,12 +66,15 @@ The separate desktop smoke step runs the built sample under Xvfb with Mesa softw
 
 ## Verification and limitations
 
-- [Milestone 4 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51832383335) built Release with zero warnings and zero errors. All 18 headless tests passed. Xvfb verified custom cursor hotspots, animation, keyboard and mouse controls, scrolling, capture, Escape, focus loss, resize and clean exit.
+- [Milestone 5 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51833986228) built Release with zero warnings and zero errors. All 23 headless tests passed. Xvfb verified frame statistics, both caps, uncapped mode, switching back to VSync, Moga White hotspots, both animations, input, capture, focus loss, resize and clean exit.
+- Software caps are upper bounds. The virtual display cannot verify physical VSync or laptop performance. See [frame timing](ARCHITECTURE.md#frame-timing) for the reset and sampling rules.
 - No new packages or game changes. The engine uses physical key positions and client-area 32 × 32 cursors. The original Windows machine and high-DPI behavior remain unverified. Confirm the [artwork terms](src/Divine.Engine.Desktop/Cursors/README.md) before public distribution.
 - Direct fetch in the cloud failed certificate validation. The GitHub connector supplied the branch, history and file IDs for comparison. Keep certificate verification enabled.
 
 ### Resume on Windows
 
-The original Windows checkout disconnected during Milestone 4. Before editing it, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
+If using a downloaded ZIP, extract the updated archive into a fresh folder and run the [sample](README.md#open-the-sample-window) from the directory containing Divine.Engine.slnx.
+
+The original Windows Git checkout disconnected during Milestone 4. Before editing it, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
 
 On a clean `main` with no local-only commits, run `git merge --ff-only origin/main`. Preserve any local work and investigate divergence before proceeding. Confirm that `git rev-parse HEAD origin/main` prints identical IDs, then run `git fsck --full --strict` and the documentation check above.

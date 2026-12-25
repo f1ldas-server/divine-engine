@@ -7,7 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Cursors/OutLier.zip" LogicalName="OutLier.zip" />
+    <EmbeddedResource Include="Cursors/MogaWhite.zip" LogicalName="MogaWhite.zip" />
     <ProjectReference Include="../Divine.Engine/Divine.Engine.csproj" />
     <PackageReference Include="OpenTK.Windowing.Desktop" Version="4.9.4" />
     <PackageReference Include="OpenTK.Graphics" Version="4.9.4" />

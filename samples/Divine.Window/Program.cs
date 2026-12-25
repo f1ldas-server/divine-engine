@@ -1,8 +1,8 @@
 using Divine.Engine.Desktop;
 using Divine.Engine.Input;
 
-var app = new WindowApplication("Divine Engine", 1280, 720);
-var cursors = Enum.GetValues<WindowCursor>();
+var app = new WindowApplication("Divine Engine", 1280, 720) { ShowFrameStats = true };
+var cursors = WindowApplication.AvailableCursors;
 int selected = 0;
 float scroll = 0;
 
@@ -20,10 +20,21 @@ app.InputUpdated += input =>
     else if (input.Keyboard.WasPressed(Key.Tab))
         app.SetCursorCaptured(!app.IsCursorCaptured);
 
+    if (input.Keyboard.WasPressed(Key.F2))
+    {
+        app.FrameRateLimit = app.FrameRateLimit switch
+        {
+            null => 60,
+            60 => 144,
+            144 => 0,
+            _ => null
+        };
+    }
+
     scroll += input.ScrollDelta.Y;
     int steps = (int)scroll;
     scroll -= steps;
-    selected = (selected + steps % cursors.Length + cursors.Length) % cursors.Length;
+    selected = (selected + steps % cursors.Count + cursors.Count) % cursors.Count;
     if (input.Keyboard.WasPressed(Key.Home))
     {
         selected = 0;

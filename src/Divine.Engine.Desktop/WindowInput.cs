@@ -8,7 +8,7 @@ namespace Divine.Engine.Desktop;
 /// <summary>Translates callbacks on the window thread into update-scoped input.</summary>
 internal sealed class WindowInput
 {
-    private readonly OutLier _theme = new();
+    private readonly MogaWhite _theme = new();
     private readonly NativeWindow _window;
 
     public InputState State { get; } = new();
