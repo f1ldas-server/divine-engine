@@ -4,7 +4,8 @@ import subprocess
 import time
 from pathlib import Path
 
-from Xlib import X, display, protocol
+from Xlib import X, XK, display, protocol
+from Xlib.ext import xtest
 
 
 def wait_for(process, check, description):
@@ -35,6 +36,64 @@ def has_frame(window, width, height):
     return pixel.data[:3] == bytes((32, 18, 10))
 
 
+def check_input(server, window, process):
+    server.xfixes_query_version()
+    window.set_input_focus(X.RevertToParent, X.CurrentTime)
+    window.warp_pointer(200, 200)
+    server.sync()
+
+    def cursor():
+        return server.xfixes_get_cursor_image(window)
+
+    def expect_cursor(x, y):
+        def matches():
+            image = cursor()
+            return (image.width, image.height, image.xhot, image.yhot) == (32, 32, x, y) and any(image.cursor_image)
+        wait_for(process, matches, f"OutLier cursor with hotspot ({x}, {y})")
+
+    def send(kind, code):
+        xtest.fake_input(server, kind, code)
+        server.sync()
+
+    def key(name):
+        return server.keysym_to_keycode(XK.string_to_keysym(name))
+
+    def tap(name):
+        send(X.KeyPress, key(name))
+        send(X.KeyRelease, key(name))
+
+    expect_cursor(1, 1)
+    send(X.ButtonPress, 1)
+    expect_cursor(7, 2)
+    send(X.ButtonRelease, 1)
+    expect_cursor(1, 1)
+    send(X.KeyPress, key("F1"))
+    expect_cursor(1, 2)
+    send(X.KeyRelease, key("F1"))
+    expect_cursor(1, 1)
+    send(X.ButtonPress, 4)
+    send(X.ButtonRelease, 4)
+    expect_cursor(7, 2)
+    for _ in range(9):
+        send(X.ButtonPress, 4)
+        send(X.ButtonRelease, 4)
+    expect_cursor(9, 9)
+    first = cursor().cursor_image
+    wait_for(process, lambda: cursor().cursor_image != first, "animated Busy cursor")
+    tap("Home")
+    expect_cursor(1, 1)
+    tap("Tab")
+    wait_for(process, lambda: not any(cursor().cursor_image), "hidden cursor during capture")
+    tap("Escape")
+    expect_cursor(1, 1)
+    tap("Tab")
+    wait_for(process, lambda: not any(cursor().cursor_image), "second capture")
+    server.screen().root.set_input_focus(X.RevertToParent, X.CurrentTime)
+    server.sync()
+    expect_cursor(1, 1)
+    print("Verified OutLier hotspots, animation, mouse, keyboard, wheel, capture, Escape and focus loss.")
+
+
 def main():
     sample = Path("samples/Divine.Window/bin/Release/net10.0/Divine.Window.dll")
     server = display.Display()
@@ -46,6 +105,8 @@ def main():
                 window.configure(width=1344, height=768)
                 server.sync()
                 wait_for(process, lambda: has_frame(window, 1344, 768), "new pixels after resize")
+
+                check_input(server, window, process)
 
                 window.send_event(protocol.event.ClientMessage(
                     window=window,
