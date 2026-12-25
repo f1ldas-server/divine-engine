@@ -4,6 +4,8 @@
 
 ### Added
 
+- Desktop frame count, delta and FPS measurements with optional title bar statistics. F2 cycles between VSync, 60 FPS, 144 FPS and uncapped presentation in the sample.
+- Five clock tests and a virtual-display check for FPS reporting and mode switching.
 - Keyboard and mouse transitions, held state, pointer motion, two-axis scrolling and capture with automatic release on focus loss.
 - Moga White client-area cursors by moyash, including both animations. The desktop sample supports wheel selection, temporary cursor overrides and capture controls.
 - Headless input tests and a virtual-display check for native input and cursor behavior.

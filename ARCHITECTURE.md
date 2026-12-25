@@ -17,7 +17,7 @@ Divine Engine will provide reusable rendering, physics, input, audio, assets, si
 3. Check the stop flag and cancellation token before each `OnUpdate`. Any thread may call `RequestStop` repeatedly. The active callback must return before shutdown can begin.
 4. Once initialization starts, always invoke `OnShutdown` exactly once on the same thread. Cleanup must tolerate partial initialization. A single failure propagates to the caller. If cleanup also fails, an `AggregateException` carries the original failure first and the cleanup error second.
 
-The loop is unpaced. A callback that never returns will delay shutdown indefinitely. An update does not imply a rendered frame or a fixed interval of simulation time.
+The core loop leaves pacing to the application. A callback that never returns will delay shutdown indefinitely. An update does not imply a rendered frame or a fixed interval of simulation time.
 
 ## Desktop window
 
@@ -25,7 +25,15 @@ The loop is unpaced. A callback that never returns will delay shutdown indefinit
 
 Each update processes native events. A close request stops the loop before another swap. Minimized windows and empty framebuffers suspend presentation and wait for events for at most 100 ms at a time so cancellation can still be observed. When the drawable size changes, the viewport follows framebuffer pixels, which can differ from logical window dimensions on scaled displays.
 
-The desktop layer clears the color buffer and swaps with VSync enabled. No simulation clock is tied to swaps. Shutdown disposes the native window and its context on the owning thread.
+The desktop layer clears the color buffer before each swap. Shutdown disposes the native window and its context on the owning thread.
+
+## Frame timing
+
+[FrameClock](src/Divine.Engine/FrameClock.cs) uses monotonic timestamps after successful swaps. `WindowApplication.Timing` exposes the completed frame count, the interval between the last two swaps and the number of intervals per second measured over at least 500 ms. At startup, after suspension or after a mode change, the first frame has zero delta and FPS stays zero until the next sample. The frame count continues across resets. These measurements are independent of simulation time.
+
+Set `FrameRateLimit` on the window thread. The default (`null`) requests VSync. Zero disables pacing. Values from 1 to 1000 disable VSync and set a software cap. The window waits for events until another frame is due, at most 100 ms per wait. Early input wakes the window and reaches `InputUpdated` immediately. The window checks the remaining interval again before drawing. Late frames start a fresh interval without catch-up swaps.
+
+Set `ShowFrameStats` during construction to update the title on each new FPS sample. Only the sample enables this by default.
 
 ## Input and cursor lifetime
 
