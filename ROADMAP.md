@@ -1,0 +1,30 @@
+# Divine Engine roadmap
+
+## Phase 0 - Repository infrastructure
+
+| Milestone | Work | Status |
+| --- | --- | --- |
+| 1 | Verify GitHub identity and access | Verified |
+| 2 | Create private engine and game repositories | Verified |
+| 3 | Configure adjacent checkouts on main | Initialized locally while empty |
+| 4 | Establish the documentation and Git ignore rules | Current |
+| 5 | Write persistent development instructions in AGENTS.md | Awaiting approval |
+| 6 | Configure basic continuous integration | Planned |
+| 7 | Verify the initial project structure, commits and remote synchronization | Planned |
+
+Complete one approved milestone at a time. Stop for approval before moving on.
+
+## Engine phases
+
+| Phase | Goal | Scope |
+| --- | --- | --- |
+| 1 | Foundation | Begin with the solution and projects. Then add lifecycle, window, input, timing, logging, errors and configuration. |
+| 2 | Rendering | Shaders, meshes, textures, perspective camera, materials, lights, shadows, culling, instancing and level of detail. |
+| 3 | Entity component system | Entity IDs, component storage, systems, queries, scheduling, lifecycle, serialization and benchmarks. |
+| 4 | Physics | BepuPhysics v2, rigid bodies, shapes, contacts, raycasts, constraints, gravity and debugging. |
+| 5 | Terrain and planets | Noise, chunks, terrain meshes and detail levels, spherical surfaces, atmospheres, water and transitions. |
+| 6 | Astronomical systems | Double precision, floating origin, astronomical rendering, orbits, coordinate frames, partitioning and simulation detail. |
+| 7 | Simulation | Independent clock, fixed steps, time scaling, jobs, background work, detail levels, seeded randomness, events and persistence. |
+| 8 | Development tools | Inspector, hierarchy, object creation, console, profiler, memory, simulation controls and world inspection. |
+| 9 | Scripting | Roslyn, controlled API, custom components and systems, error handling, mod loading and examples. |
+| 10 | Validation | CPU and GPU profiling, memory, threading, entity benchmarks, long runs, save validation and stability. |
