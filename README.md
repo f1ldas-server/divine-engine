@@ -26,7 +26,22 @@ dotnet run --project samples/Divine.Window --configuration Release
 
 In Visual Studio, right-click **Divine.Window** in Solution Explorer, choose **Set as Startup Project**, then press **Ctrl+F5**.
 
-The [sample](samples/Divine.Window/Program.cs) opens a resizable **Divine Engine** window with a 1280 × 720 client area. The solid dark navy background is intentional. Resize the window, minimize and restore it, then use the title bar's close button. The process should exit cleanly. The sample has no scene or input controls yet.
+The [sample](samples/Divine.Window/Program.cs) opens a resizable **Divine Engine** window with a 1280 × 720 client area. The solid dark navy background is intentional. Resize the window, minimize and restore it, then use the title bar's close button. The process should exit cleanly.
+
+## Try the input controls
+
+Move the pointer inside the window. The [OutLier theme](src/Divine.Engine.Desktop/Cursors/README.md) by 5h10 applies to the client area only. The operating system still owns the title bar and borders.
+
+| Control | Result |
+| --- | --- |
+| Mouse wheel | Cycle through all 21 cursor shapes, including animated Busy and Working |
+| Home | Return to the default pointer |
+| Hold left, right or middle mouse | Show the hand, precision or move cursor until released |
+| Hold F1 | Show the help cursor |
+| Tab | Toggle mouse capture. The cursor disappears while captured. |
+| Escape or switch away | Release capture |
+
+The [sample](samples/Divine.Window/Program.cs) subscribes to `WindowApplication.InputUpdated`. Read `Keyboard` and `Mouse` with `WasPressed`, `IsDown` and `WasReleased`. Read `MousePosition`, `MouseDelta` and `ScrollDelta` during that callback. The same [InputState](src/Divine.Engine/Input/InputState.cs) is reused each update. Copy values if you need to keep them.
 
 ## Run the application lifecycle
 

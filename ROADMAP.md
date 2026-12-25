@@ -21,8 +21,8 @@ Complete one approved milestone at a time. Stop for approval before moving on.
 | 1 | .NET 10 solution, class library and headless tests | Complete |
 | 2 | Application lifecycle | Complete |
 | 3 | Window creation | Complete |
-| 4 | Input management | Awaiting approval |
-| 5 | Frame timing | Planned |
+| 4 | Input management | Complete |
+| 5 | Frame timing | Awaiting approval |
 | 6 | Logging and error handling | Planned |
 | 7 | Configuration management | Planned |
 

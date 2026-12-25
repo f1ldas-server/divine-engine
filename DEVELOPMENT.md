@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 1, Milestone 3 is complete.** The desktop sample opens a resizable OpenGL window through the existing application lifecycle. Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 1, Milestone 4 is complete.** The desktop sample exposes keyboard, mouse, scroll and capture state and uses the supplied cursor theme. Read [AGENTS.md](AGENTS.md) before making changes.
 
-**Phase 1, Milestone 4 requires approval.** Add input management. Keep the core independent of the desktop backend. Leave frame timing for Milestone 5.
+**Phase 1, Milestone 5 requires approval.** Add frame timing. Keep future fixed simulation steps separate from window updates and display timing.
 
 ## Repository contents
 
@@ -15,7 +15,11 @@
 | [Lifecycle tests](tests/Divine.Engine.Tests/EngineApplicationTests.cs) | Callback ordering, cancellation, reentry and failure handling |
 | [Desktop project](src/Divine.Engine.Desktop/Divine.Engine.Desktop.csproj) | OpenTK dependencies and core project reference |
 | [WindowApplication](src/Divine.Engine.Desktop/WindowApplication.cs) | Native events, framebuffer presentation and disposal |
-| [Window sample](samples/Divine.Window/Program.cs) | Runnable launcher and default window dimensions |
+| [Input state](src/Divine.Engine/Input/InputState.cs) and [codes](src/Divine.Engine/Input/Key.cs) | Per-update transitions, motion and wheel deltas |
+| [Window input](src/Divine.Engine.Desktop/WindowInput.cs) | Native events, focus and cursor capture |
+| [OutLier cursors](src/Divine.Engine.Desktop/Cursors/README.md) | Embedded artwork, source credit and distribution caveat |
+| [Input tests](tests/Divine.Engine.Tests/InputStateTests.cs) | Headless state and focus checks |
+| [Window sample](samples/Divine.Window/Program.cs) | Runnable launcher and cursor controls |
 | [Window smoke check](.github/check_window.py) | Virtual-display integration check |
 | [Test project](tests/Divine.Engine.Tests/Divine.Engine.Tests.csproj) | MSTest runner and project reference to the library |
 | [Assembly tests](tests/Divine.Engine.Tests/EngineAssemblyTests.cs) | Load, target framework, output type and dependency checks |
@@ -39,7 +43,7 @@ The test project uses Microsoft.NET.Test.Sdk 18.0.1 with MSTest.TestFramework an
 
 | Area | Planned technology |
 | --- | --- |
-| Input and rendering | OpenTK and OpenGL |
+| Rendering | OpenTK and OpenGL |
 | Physics | BepuPhysics v2 |
 | Debug interface | ImGui.NET |
 | Audio | OpenAL |
@@ -60,8 +64,8 @@ The separate desktop smoke step runs the built sample under Xvfb with Mesa softw
 
 ## Verification and limitations
 
-- [Milestone 3 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51829839370) built all four projects in Release mode with zero warnings and zero errors. All 13 headless tests passed. The desktop check confirmed the 1280 × 720 frame, a redraw at 1344 × 768 and a clean exit on a native close request.
-- Windows drivers, physical GPU behavior, high-DPI scaling and minimize/restore remain unverified. The sample only clears the window. It has no scene, input mapping or simulation clock. Divine Syntax remains unintegrated.
+- [Milestone 4 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51832383335) built Release with zero warnings and zero errors. All 18 headless tests passed. Xvfb verified custom cursor hotspots, animation, keyboard and mouse controls, scrolling, capture, Escape, focus loss, resize and clean exit.
+- No new packages or game changes. The engine uses physical key positions and client-area 32 × 32 cursors. The original Windows machine and high-DPI behavior remain unverified. Confirm the [artwork terms](src/Divine.Engine.Desktop/Cursors/README.md) before public distribution.
 - Direct fetch in the cloud failed certificate validation. The GitHub connector supplied the branch, history and file IDs for comparison. Keep certificate verification enabled.
 
 ### Resume on Windows

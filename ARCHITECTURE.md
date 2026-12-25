@@ -27,6 +27,16 @@ Each update processes native events. A close request stops the loop before anoth
 
 The desktop layer clears the color buffer and swaps with VSync enabled. No simulation clock is tied to swaps. Shutdown disposes the native window and its context on the owning thread.
 
+## Input and cursor lifetime
+
+[InputState](src/Divine.Engine/Input/InputState.cs) uses .NET vectors and engine-owned key and mouse codes. The [desktop adapter](src/Divine.Engine.Desktop/WindowInput.cs) feeds it OpenTK events on the window thread. Key values follow GLFW physical key positions with US layout names. Text entry and keyboard layout translation are outside this API.
+
+At the start of each update the window clears the previous edges and deltas. It pumps events, invokes `InputUpdated` and applies the selected cursor before presentation. Down state persists. A tap can produce both edges in one update. Repeated key-down events do not create extra presses. Pointer coordinates use window units, with the origin at top left. Movement and fractional scroll offsets accumulate independently.
+
+Focus loss releases held buttons and keys, cancels capture, clears pending presses and scroll, and ignores background input. After a focus or capture transition the first motion establishes a new baseline. Capture is explicit and must be requested again after refocusing.
+
+The desktop library embeds [OutLier](src/Divine.Engine.Desktop/Cursors/README.md) and caches the decoded cursor frames. It changes the native cursor only when the selected frame changes. Animation uses elapsed time independently of simulation. The sample owns the key bindings. Shutdown restores a standard cursor before disposing the window.
+
 ## Simulation and presentation
 
 - The simulation owns time and authoritative state. Pause, time acceleration and fixed steps belong to the simulation clock. Camera movement and frame rate must not advance the world.
