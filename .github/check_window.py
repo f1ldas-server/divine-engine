@@ -164,16 +164,20 @@ def main():
             raise AssertionError(f"Unexpected lifecycle log: {lines}")
         print("Verified one session log with startup, initialization and clean exit.")
 
-        # Ask Mesa for an older context than the sample requires.
-        result = subprocess.run(command, env=dict(environment, MESA_GL_VERSION_OVERRIDE="2.1"),
-                                timeout=15, capture_output=True, text=True)
-        if result.returncode != 1 or "[Error] Initialization failed." not in result.stderr:
-            raise AssertionError(f"Expected a reported startup failure, got {result.returncode}: {result.stderr}")
-        failure, = set(folder.glob("*.log")) - {session}
-        report = failure.read_text(encoding="utf-8")
-        if "[Error] Initialization failed." not in report or "stopped cleanly" in report or "OnInitialize" not in report:
-            raise AssertionError(f"Missing failure details: {report}")
-        print("Verified initialization failure, stack trace, stderr and exit code 1.")
+        for name, settings in [
+            ("unsupported OpenGL", {"MESA_GL_VERSION_OVERRIDE": "2.1"}),
+            ("missing display", {"DISPLAY": "", "WAYLAND_DISPLAY": "", "XDG_SESSION_TYPE": "x11"}),
+        ]:
+            existing = set(folder.glob("*.log"))
+            result = subprocess.run(command, env=dict(environment, **settings),
+                                    timeout=15, capture_output=True, text=True)
+            if result.returncode != 1 or "[Error] Initialization failed." not in result.stderr:
+                raise AssertionError(f"Expected a reported startup failure, got {result.returncode}: {result.stderr}")
+            failure, = set(folder.glob("*.log")) - existing
+            report = failure.read_text(encoding="utf-8")
+            if "[Error] Initialization failed." not in report or "stopped cleanly" in report or "OnInitialize" not in report:
+                raise AssertionError(f"Missing failure details: {report}")
+            print(f"Verified initialization failure, stack trace, stderr and exit code 1 for {name}.")
 
         # A regular file in place of the application directory blocks log creation.
         blocked = Path(root) / "blocked"
