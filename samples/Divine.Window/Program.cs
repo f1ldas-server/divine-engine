@@ -1,3 +1,40 @@
 using Divine.Engine.Desktop;
+using Divine.Engine.Input;
 
-new WindowApplication("Divine Engine", 1280, 720).Run();
+var app = new WindowApplication("Divine Engine", 1280, 720);
+var cursors = Enum.GetValues<WindowCursor>();
+int selected = 0;
+float scroll = 0;
+
+app.InputUpdated += input =>
+{
+    if (!input.IsFocused)
+    {
+        scroll = 0;
+        app.Cursor = WindowCursor.Pointer;
+        return;
+    }
+
+    if (input.Keyboard.WasPressed(Key.Escape))
+        app.SetCursorCaptured(false);
+    else if (input.Keyboard.WasPressed(Key.Tab))
+        app.SetCursorCaptured(!app.IsCursorCaptured);
+
+    scroll += input.ScrollDelta.Y;
+    int steps = (int)scroll;
+    scroll -= steps;
+    selected = (selected + steps % cursors.Length + cursors.Length) % cursors.Length;
+    if (input.Keyboard.WasPressed(Key.Home))
+    {
+        selected = 0;
+        scroll = 0;
+    }
+
+    app.Cursor = input.Mouse.IsDown(MouseButton.Left) ? WindowCursor.Hand
+        : input.Mouse.IsDown(MouseButton.Right) ? WindowCursor.Precise
+        : input.Mouse.IsDown(MouseButton.Middle) ? WindowCursor.Move
+        : input.Keyboard.IsDown(Key.F1) ? WindowCursor.Help
+        : cursors[selected];
+};
+
+app.Run();

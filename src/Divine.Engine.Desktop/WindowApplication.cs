@@ -1,3 +1,4 @@
+using Divine.Engine.Input;
 using OpenTK.Graphics.OpenGL4;
 using OpenTK.Mathematics;
 using OpenTK.Windowing.Common;
@@ -13,6 +14,22 @@ public sealed class WindowApplication : EngineApplication
     private NativeWindow? _window;
     private Vector2i _viewportSize;
     private bool _suspended;
+    private WindowInput? _input;
+
+    /// <summary>Raised after native events and before presentation. Read the live state here.</summary>
+    public event Action<InputState>? InputUpdated;
+
+    /// <summary>The theme shape to display while the cursor is free.</summary>
+    public WindowCursor Cursor { get; set; } = WindowCursor.Pointer;
+
+    public bool IsCursorCaptured => _input?.Captured ?? false;
+
+    /// <summary>Call on the window thread during InputUpdated. Focus loss always releases capture.</summary>
+    public void SetCursorCaptured(bool captured)
+    {
+        var input = _input ?? throw new InvalidOperationException("The window is not running.");
+        input.SetCapture(captured);
+    }
 
     public WindowApplication(string title, int width, int height)
     {
@@ -38,12 +55,16 @@ public sealed class WindowApplication : EngineApplication
             Vsync = VSyncMode.On
         });
 
+        _input = new WindowInput(_window);
+        _input.ApplyCursor(Cursor);
         GL.ClearColor(10f / 255f, 18f / 255f, 32f / 255f, 1f);
     }
 
     protected override void OnUpdate()
     {
         var window = _window!;
+        var input = _input!;
+        input.State.BeginUpdate();
         if (_suspended)
         {
             // A bounded wait avoids spinning and still observes external cancellation.
@@ -51,6 +72,7 @@ public sealed class WindowApplication : EngineApplication
         }
         else
         {
+            window.NewInputFrame();
             NativeWindow.ProcessWindowEvents(waitForEvents: false);
         }
 
@@ -59,6 +81,9 @@ public sealed class WindowApplication : EngineApplication
             RequestStop();
             return;
         }
+
+        InputUpdated?.Invoke(input.State);
+        input.ApplyCursor(Cursor);
 
         // Framebuffer pixels can differ from logical window units on scaled displays.
         var size = window.FramebufferSize;
@@ -80,7 +105,15 @@ public sealed class WindowApplication : EngineApplication
 
     protected override void OnShutdown()
     {
-        _window?.Dispose();
-        _window = null;
+        try
+        {
+            _input?.Release();
+        }
+        finally
+        {
+            _input = null;
+            _window?.Dispose();
+            _window = null;
+        }
     }
 }
