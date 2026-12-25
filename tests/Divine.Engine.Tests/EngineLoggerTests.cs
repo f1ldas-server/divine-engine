@@ -16,7 +16,7 @@ public sealed class EngineLoggerTests
         logger.Write(LogLevel.Warning, "retrying");
         logger.Write(LogLevel.Error, "load failed", error);
 
-        Assert.AreEqual(2, entries.Count);
+        Assert.HasCount(2, entries);
         Assert.AreEqual(LogLevel.Warning, entries[0].Level);
         Assert.AreEqual(TimeSpan.Zero, entries[0].Timestamp.Offset);
         Assert.IsNull(entries[0].Exception);
@@ -44,7 +44,7 @@ public sealed class EngineLoggerTests
     {
         var entries = new List<LogEntry>();
         new Probe { Logger = new EngineLogger(entries.Add) }.Run(new CancellationToken(true));
-        Assert.AreEqual(0, entries.Count);
+        Assert.IsEmpty(entries);
     }
 
     [TestMethod]
@@ -60,7 +60,7 @@ public sealed class EngineLoggerTests
 
         Assert.AreSame(failure, Assert.ThrowsExactly<InvalidOperationException>(() => app.Run()));
         Assert.AreEqual(1, app.Shutdowns);
-        Assert.AreEqual(2, entries.Count);
+        Assert.HasCount(2, entries);
         Assert.AreEqual("Initialization failed.", entries[1].Message);
         Assert.AreSame(failure, entries[1].Exception);
     }
@@ -77,7 +77,7 @@ public sealed class EngineLoggerTests
         };
 
         var aggregate = Assert.ThrowsExactly<AggregateException>(() => app.Run());
-        Assert.AreEqual(2, entries.Count);
+        Assert.HasCount(2, entries);
         Assert.AreEqual("Update failed.", entries[0].Message);
         Assert.AreEqual("Shutdown failed.", entries[1].Message);
         Assert.AreSame(aggregate.InnerExceptions[0], entries[0].Exception);
@@ -92,7 +92,7 @@ public sealed class EngineLoggerTests
         var app = new Probe { Logger = new EngineLogger(entries.Add), CleanupError = failure };
 
         Assert.AreSame(failure, Assert.ThrowsExactly<IOException>(() => app.Run()));
-        Assert.AreEqual(3, entries.Count);
+        Assert.HasCount(3, entries);
         Assert.AreEqual("Shutdown failed.", entries[^1].Message);
         Assert.AreSame(failure, entries[^1].Exception);
     }
