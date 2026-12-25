@@ -14,6 +14,18 @@
 
 Complete one approved milestone at a time. Stop for approval before moving on.
 
+## Phase 1 - Engine foundation
+
+| Milestone | Work | Status |
+| --- | --- | --- |
+| 1 | .NET 10 solution, class library and headless tests | Complete |
+| 2 | Application lifecycle | Awaiting approval |
+| 3 | Window creation | Planned |
+| 4 | Input management | Planned |
+| 5 | Frame timing | Planned |
+| 6 | Logging and error handling | Planned |
+| 7 | Configuration management | Planned |
+
 ## Engine phases
 
 | Phase | Goal | Scope |

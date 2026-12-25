@@ -4,6 +4,10 @@
 
 Divine Engine will provide reusable rendering, physics, input, audio, assets, simulation infrastructure, procedural generation, scripting and development tools. The dependency direction is **Divine Syntax → Divine Engine**. The engine must build and run its own tests without a game checkout.
 
+## Project boundary
+
+[Divine.Engine.slnx](Divine.Engine.slnx) groups the library under `src` and its tests under `tests`. The SDK builds `Divine.Engine.dll` with the version defined in its project file. The library has no package dependencies. The test project references the library directly and owns the test packages. This keeps the first build independent of any window system, GPU or game checkout.
+
 ## Simulation and presentation
 
 - The simulation owns time and authoritative state. Pause, time acceleration and fixed steps belong to the simulation clock. Camera movement and frame rate must not advance the world.
