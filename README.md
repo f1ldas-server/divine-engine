@@ -8,7 +8,7 @@ The target is .NET 10 in Visual Studio on Windows 11. The reference laptop has a
 
 Keep `divine-engine` and `divine-syntax` as siblings under the same parent directory. Open a terminal at this repository's root and run `git status --short --branch` to check the branch and local changes. Use `git log -2 --oneline` to inspect recent work.
 
-The checkout currently contains documentation and Git configuration only. There is no solution to open, executable to launch or test suite to run.
+Run `python3 .github/check_docs.py` from the repository root with Python 3.9 or later to check required files and local documentation links. On Windows, use `py -3 .github/check_docs.py`. [GitHub Actions](.github/workflows/ci.yml) runs this check on pushes and pull requests to `main`. There is no .NET solution or executable yet.
 
 - [Development status](DEVELOPMENT.md) records verification results, limitations and the next milestone.
 - [Architecture](ARCHITECTURE.md) defines ownership and dependency boundaries.

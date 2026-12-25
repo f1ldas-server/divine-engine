@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 0, Milestone 6** adds GitHub Actions CI for documentation and future headless .NET checks. Follow [AGENTS.md](AGENTS.md) before making changes.
+**Phase 0, Milestone 7** verified the initial repository structure and history against GitHub from the cloud checkout. The original Windows checkout still needs verification. Read [AGENTS.md](AGENTS.md) before making changes.
 
-**Phase 0, Milestone 7 requires approval.** Verify the initial project structure, commit history and synchronization with GitHub in both repositories. Check the original Windows working trees before syncing them. Stop before Phase 1.
+**Next, pending approval** — Engine Phase 1, Milestone 1. Create the .NET 10 solution and project structure. Leave the application lifecycle and window for later milestones.
 
 ## Repository contents
 
@@ -43,9 +43,12 @@ With a C# project present, CI installs the .NET 10 SDK, restores each tracked so
 
 ## Verification and limitations
 
-- Milestone 6 local checks passed for workflow YAML, Bash syntax, valid documentation, broken links and missing or empty files. A simulated CLI verified target selection and failure propagation for restore, build and test. No solution or project exists yet, so actual .NET compilation and tests remain unverified.
+- The cloud checkout and private GitHub branch `main` agreed on all nine tracked files and the four commits through `f222b79` before the milestone report. The working tree was clean. Git integrity and documentation checks passed. [GitHub Actions](https://github.com/f1ldas-server/divine-engine/actions/runs/51826759120) passed and skipped the .NET steps because there are no C# projects.
+- Earlier checks covered ignore rules, broken documentation links, missing files, workflow syntax and simulated .NET command failures. Compilation and runtime behavior remain untested.
+- Direct fetch in the cloud failed certificate validation. The GitHub connector supplied the branch, history and file IDs for comparison. Keep certificate verification enabled.
 
-- Milestone 5 checks covered Markdown links, milestone consistency and Git diff whitespace. The cloud workspace matched the GitHub history. The original Windows checkout disconnected during Milestone 4 and still needs a sync check before local edits.
-- Git for Windows 2.56.1 passed local integrity checks. Ignore checks covered seven generated or private paths and eight paths that should remain trackable, including source, assets and dependency lockfiles.
-- For a local check, run `git fsck --full`, then `git diff --check HEAD~1 HEAD`. Use `git check-ignore -v src/App/obj/project.assets.json` to confirm that the build output rule matches.
-- Direct Git operations in the initial workspace could not resolve github.com. The empty repositories were initialized locally. The GitHub connector can inspect remote branches and publish commits. Compare the remote branch tip with `git rev-parse HEAD` before editing if direct fetch remains unavailable.
+### Resume on Windows
+
+The original Windows checkout disconnected during Milestone 4. Before editing it, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
+
+On a clean `main` with no local-only commits, run `git merge --ff-only origin/main`. Preserve any local work and investigate divergence before proceeding. Confirm that `git rev-parse HEAD origin/main` prints identical IDs, then run `git fsck --full --strict` and the documentation check above.
