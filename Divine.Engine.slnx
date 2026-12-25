@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Divine.Engine/Divine.Engine.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Divine.Engine.Tests/Divine.Engine.Tests.csproj" />
+  </Folder>
+</Solution>
