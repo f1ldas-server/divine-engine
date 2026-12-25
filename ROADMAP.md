@@ -7,9 +7,9 @@
 | 1 | Verify GitHub identity and access | Verified |
 | 2 | Create private engine and game repositories | Verified |
 | 3 | Configure adjacent checkouts on main | Initialized locally while empty |
-| 4 | Establish the documentation and Git ignore rules | Current |
-| 5 | Write persistent development instructions in AGENTS.md | Awaiting approval |
-| 6 | Configure basic continuous integration | Planned |
+| 4 | Establish the documentation and Git ignore rules | Complete |
+| 5 | Write persistent development instructions in [AGENTS.md](AGENTS.md) | Complete |
+| 6 | Configure basic continuous integration | Awaiting approval |
 | 7 | Verify the initial project structure, commits and remote synchronization | Planned |
 
 Complete one approved milestone at a time. Stop for approval before moving on.
