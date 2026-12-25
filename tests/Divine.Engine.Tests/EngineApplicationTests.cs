@@ -17,7 +17,8 @@ public sealed class EngineApplicationTests
             Update = self =>
             {
                 Assert.AreEqual(thread, Environment.CurrentManagedThreadId);
-                Assert.IsTrue(++updates <= 3, "The loop ignored a stop request.");
+                updates++;
+                Assert.IsLessThanOrEqualTo(3, updates, "The loop ignored a stop request.");
                 if (updates == 3)
                 {
                     self.RequestStop();
@@ -77,7 +78,8 @@ public sealed class EngineApplicationTests
             Initialize = () => { },
             Update = _ =>
             {
-                Assert.AreEqual(1, ++updates);
+                updates++;
+                Assert.AreEqual(1, updates);
                 cancellation.Cancel();
             },
             Shutdown = () => shutdowns++
@@ -122,7 +124,8 @@ public sealed class EngineApplicationTests
             Initialize = () => { },
             Update = _ =>
             {
-                Assert.AreEqual(1, ++updates);
+                updates++;
+                Assert.AreEqual(1, updates);
                 entered.SetResult();
                 Assert.IsTrue(resume.Wait(timeout));
             },
