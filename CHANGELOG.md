@@ -4,6 +4,8 @@
 
 ### Added
 
+- [EngineApplication](src/Divine.Engine/EngineApplication.cs) with startup, synchronous updates, cooperative stop requests, cancellation and guaranteed shutdown after initialization begins.
+- Eleven headless lifecycle tests, including partial startup cleanup and simultaneous execution and shutdown failures.
 - [Divine.Engine.slnx](Divine.Engine.slnx) with a .NET 10 class library versioned 0.1.0, a stable SDK selection policy and a headless MSTest project.
 - Assembly checks for the target framework, library output and direct references to game or test assemblies.
 - Initial README, development status, phased roadmap and architecture decisions for the simulation engine and its public API boundary.

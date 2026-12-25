@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 1, Milestone 1 is complete.** The .NET 10 solution builds a standalone engine library and a separate headless test project. Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 1, Milestone 2 is complete.** The engine now runs a synchronous application lifecycle. Read [AGENTS.md](AGENTS.md) before making changes.
 
-**Next, pending approval** — Phase 1, Milestone 2. Implement and test the application lifecycle. Leave window creation for Milestone 3.
+**Phase 1, Milestone 3 requires approval.** Create the application window. Verify OpenTK and OpenGL compatibility before adding dependencies. Keep the existing lifecycle tests headless. Leave input and frame timing for subsequent milestones.
 
 ## Repository contents
 
@@ -11,6 +11,8 @@
 | [Divine.Engine.slnx](Divine.Engine.slnx) | Visual Studio and CLI solution |
 | [global.json](global.json) | Stable .NET 10 SDK selection |
 | [Engine project](src/Divine.Engine/Divine.Engine.csproj) | Class library with no package or game dependencies |
+| [EngineApplication](src/Divine.Engine/EngineApplication.cs) | Single-use run loop, stop requests and shutdown |
+| [Lifecycle tests](tests/Divine.Engine.Tests/EngineApplicationTests.cs) | Callback ordering, cancellation, reentry and failure handling |
 | [Test project](tests/Divine.Engine.Tests/Divine.Engine.Tests.csproj) | MSTest runner and project reference to the library |
 | [Assembly tests](tests/Divine.Engine.Tests/EngineAssemblyTests.cs) | Load, target framework, output type and dependency checks |
 | [AGENTS.md](AGENTS.md) | Scope, ownership, Git workflow, verification and reporting rules |
@@ -50,8 +52,9 @@ CI restores [Divine.Engine.slnx](Divine.Engine.slnx), builds Release and runs VS
 
 ## Verification and limitations
 
-- [Milestone 1 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51827541266) restored both projects on Ubuntu with SDK 10.0.405. The Release build produced both DLLs with zero warnings and zero errors. Both assembly tests passed, with none skipped.
-- The SDK generates the assembly metadata. No runtime API, application loop or window exists yet. The original Windows checkout and Visual Studio have not been tested for this milestone.
+- [Milestone 2 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51828797497) built Release on Ubuntu with zero warnings and zero errors. All 13 tests passed, including 11 lifecycle tests. No dependencies changed. Divine Syntax remains unintegrated.
+- Stop and cancellation are cooperative. The current callback must return before shutdown, and the loop has no frame limiter. See the [lifecycle contract](ARCHITECTURE.md#application-lifecycle).
+- The engine is a library with no executable or window. This milestone has not been tested on the original Windows machine.
 - Direct fetch in the cloud failed certificate validation. The GitHub connector supplied the branch, history and file IDs for comparison. Keep certificate verification enabled.
 
 ### Resume on Windows

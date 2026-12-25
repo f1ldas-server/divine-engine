@@ -16,7 +16,13 @@ dotnet test Divine.Engine.slnx --configuration Release --no-build
 
 On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests**.
 
-The Release build produces `src/Divine.Engine/bin/Release/net10.0/Divine.Engine.dll`. The two headless tests load the library and check its framework, output type and dependency boundaries. The library has no application entry point or window yet. You can build it without Divine Syntax or a GPU.
+The Release build produces `src/Divine.Engine/bin/Release/net10.0/Divine.Engine.dll`. The tests exercise the engine without a game checkout, GPU or window. This milestone provides a library. There is no standalone executable yet.
+
+## Run the application lifecycle
+
+Derive from [EngineApplication](src/Divine.Engine/EngineApplication.cs) and implement `OnInitialize`, `OnUpdate` and `OnShutdown`. Call `Run` once per instance. It blocks the caller until a stop request, cancellation or error. Release resources in `OnShutdown`, including anything acquired before an initialization failure.
+
+For a working example, see the [lifecycle tests](tests/Divine.Engine.Tests/EngineApplicationTests.cs). To run only those tests from the solution root, use `dotnet test Divine.Engine.slnx --configuration Release --filter FullyQualifiedName~EngineApplicationTests`.
 
 ## Repository checks
 
