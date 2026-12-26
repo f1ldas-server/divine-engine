@@ -8,7 +8,9 @@ internal sealed class TriangleRenderer(WindowApplication window)
         #version 330 core
         layout(location = 0) in vec3 position;
         layout(location = 1) in vec3 vertexColor;
+        layout(location = 2) in vec2 texCoord;
         uniform float aspect;
+        out vec2 uv;
         out vec3 tint;
 
         void main()
@@ -16,32 +18,44 @@ internal sealed class TriangleRenderer(WindowApplication window)
             vec2 scale = min(vec2(1.0), vec2(1.0 / aspect, aspect));
             gl_Position = vec4(position.xy * scale, position.z, 1.0);
             tint = vertexColor;
+            uv = texCoord;
         }
         """;
 
     private const string FragmentSource = """
         #version 330 core
         in vec3 tint;
+        in vec2 uv;
+        uniform sampler2D sunset;
+        uniform float showTexture;
         out vec4 color;
 
         void main()
         {
-            color = vec4(tint, 1.0);
+            color = showTexture > 0.5 ? texture(sunset, uv) : vec4(tint, 1.0);
         }
         """;
 
     private ShaderProgram? _program;
     private Mesh? _triangle;
     private Mesh? _gem;
+    private Texture2D? _sunset;
 
+    public bool ShowTexture { get; set; }
     public bool ShowGem { get; set; }
 
     private static MeshVertex Vertex(float x, float y, byte r, byte g, byte b) =>
-        new(new Vector3(x, y, 0), new Vector3(r, g, b) / 255f);
+        new(new Vector3(x, y, 0), new Vector3(r, g, b) / 255f,
+            new Vector2(0.5f + x / 1.38f, 0.5f - y / 1.38f));
 
     public void Initialize()
     {
         _program = window.CreateShaderProgram(VertexSource, FragmentSource);
+        using var image = typeof(TriangleRenderer).Assembly.GetManifestResourceStream("Divine.Window.Sunset.png")
+            ?? throw new InvalidOperationException("The sample sunset texture is missing.");
+        _sunset = window.LoadTexture2D(image, TextureFilter.Nearest);
+        _program.SetTexture("sunset", _sunset);
+
         _triangle = window.CreateMesh(
         [
             Vertex(0, 0.72f, 47, 225, 245),
@@ -72,6 +86,7 @@ internal sealed class TriangleRenderer(WindowApplication window)
     public void Draw(int width, int height)
     {
         _program!.SetFloat("aspect", (float)width / height);
+        _program.SetFloat("showTexture", ShowTexture ? 1f : 0f);
         (ShowGem ? _gem : _triangle)!.Draw();
     }
 
@@ -79,6 +94,7 @@ internal sealed class TriangleRenderer(WindowApplication window)
     {
         _gem?.Dispose();
         _triangle?.Dispose();
+        _sunset?.Dispose();
         _program?.Dispose();
     }
 }

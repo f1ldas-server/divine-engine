@@ -7,6 +7,8 @@ public sealed class ShaderProgram : IDisposable
 {
     private readonly WindowApplication _window;
     private readonly Dictionary<string, int> _floats = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _samplers = new(StringComparer.Ordinal);
+    private readonly int _unitCount;
     private int _handle;
 
     internal ShaderProgram(WindowApplication window, string vertexSource, string fragmentSource)
@@ -16,6 +18,7 @@ public sealed class ShaderProgram : IDisposable
         _window = window;
         window.RequireGraphicsContext();
 
+        _unitCount = GL.GetInteger(GetPName.MaxCombinedTextureImageUnits);
         _handle = GL.CreateProgram();
         if (_handle == 0)
             throw new InvalidOperationException("OpenGL could not create a shader program.");
@@ -35,11 +38,11 @@ public sealed class ShaderProgram : IDisposable
             for (int i = 0; i < count; i++)
             {
                 string name = GL.GetActiveUniform(_handle, i, out int size, out var type);
-                if (type == ActiveUniformType.Float && size == 1 && !name.Contains('['))
+                if (size == 1 && !name.Contains('[') && type is ActiveUniformType.Float or ActiveUniformType.Sampler2D)
                 {
                     int location = GL.GetUniformLocation(_handle, name);
                     if (location >= 0)
-                        _floats.Add(name, location);
+                        (type == ActiveUniformType.Float ? _floats : _samplers).Add(name, location);
                 }
             }
         }
@@ -98,6 +101,23 @@ public sealed class ShaderProgram : IDisposable
             throw new ArgumentException($"No active scalar float uniform named '{name}'.", nameof(name));
         Use();
         GL.Uniform1(location, value);
+    }
+
+    /// <summary>Bind the program and leave the texture bound to the selected sampler unit.</summary>
+    public void SetTexture(string name, Texture2D texture, int unit = 0)
+    {
+        ObjectDisposedException.ThrowIf(_handle == 0, this);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(texture);
+        if ((uint)unit >= (uint)_unitCount)
+            throw new ArgumentOutOfRangeException(nameof(unit));
+        if (!_samplers.TryGetValue(name, out int location))
+            throw new ArgumentException($"No active sampler2D uniform named '{name}'.", nameof(name));
+
+        _window.RequireGraphicsContext();
+        texture.Bind(_window, unit);
+        GL.UseProgram(_handle);
+        GL.Uniform1(location, unit);
     }
 
     /// <summary>Release the program on the window thread before the context is destroyed.</summary>

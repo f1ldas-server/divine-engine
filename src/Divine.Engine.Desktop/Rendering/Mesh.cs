@@ -4,12 +4,15 @@ using OpenTK.Graphics.OpenGL4;
 
 namespace Divine.Engine.Desktop.Rendering;
 
-/// <summary>Interleaved XYZ position and linear RGB color at shader locations 0 and 1.</summary>
+/// <summary>Interleaved XYZ position, RGB color and UV coordinates at shader locations 0, 1 and 2.</summary>
 [StructLayout(LayoutKind.Sequential)]
-public readonly struct MeshVertex(Vector3 position, Vector3 color)
+public readonly struct MeshVertex(Vector3 position, Vector3 color, Vector2 texCoord)
 {
+    public MeshVertex(Vector3 position, Vector3 color) : this(position, color, Vector2.Zero) { }
+
     public readonly Vector3 Position = position;
     public readonly Vector3 Color = color;
+    public readonly Vector2 TexCoord = texCoord;
 }
 
 /// <summary>Static indexed triangles owned by the creating window's OpenGL context.</summary>
@@ -38,8 +41,9 @@ public sealed class Mesh : IDisposable
         int indexBytes = checked(indices.Length * sizeof(uint));
         foreach (ref readonly var vertex in vertices.AsSpan())
         {
-            if (!IsFinite(vertex.Position) || !IsFinite(vertex.Color))
-                throw new ArgumentException("Positions and colors must be finite.", nameof(vertices));
+            if (!IsFinite(vertex.Position) || !IsFinite(vertex.Color)
+                || !float.IsFinite(vertex.TexCoord.X) || !float.IsFinite(vertex.TexCoord.Y))
+                throw new ArgumentException("Positions, colors and texture coordinates must be finite.", nameof(vertices));
         }
         foreach (uint index in indices)
         {
@@ -68,6 +72,9 @@ public sealed class Mesh : IDisposable
             GL.VertexAttribPointer(1, 3, VertexAttribPointerType.Float, false, stride,
                 Marshal.OffsetOf<MeshVertex>(nameof(MeshVertex.Color)));
             GL.EnableVertexAttribArray(1);
+            GL.VertexAttribPointer(2, 2, VertexAttribPointerType.Float, false, stride,
+                Marshal.OffsetOf<MeshVertex>(nameof(MeshVertex.TexCoord)));
+            GL.EnableVertexAttribArray(2);
 
             // The element buffer binding belongs to the VAO. Keep it attached.
             Upload(BufferTarget.ElementArrayBuffer, _indices, indexBytes, indices);

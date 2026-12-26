@@ -35,6 +35,9 @@ static void Start(EngineLogger logger)
         if (input.Keyboard.WasPressed(Key.M))
             renderer.ShowGem = !renderer.ShowGem;
 
+        if (input.Keyboard.WasPressed(Key.T))
+            renderer.ShowTexture = !renderer.ShowTexture;
+
         if (input.Keyboard.WasPressed(Key.F2))
         {
             app.FrameRateLimit = app.FrameRateLimit switch

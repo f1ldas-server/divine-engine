@@ -41,6 +41,21 @@ public sealed class WindowApplication : EngineApplication
     /// <summary>Upload static triangles on the window thread. Input arrays may be reused after upload.</summary>
     public Mesh CreateMesh(MeshVertex[] vertices, uint[] indices) => new(this, vertices, indices);
 
+    /// <summary>Upload tightly packed RGBA8 rows, top first. The array can be reused after upload.</summary>
+    public Texture2D CreateTexture2D(int width, int height, byte[] rgba, TextureFilter filter = TextureFilter.Linear) =>
+        new(this, width, height, rgba, filter);
+
+    /// <summary>Decode a trusted image from a readable, seekable stream. The caller owns the stream.</summary>
+    public Texture2D LoadTexture2D(Stream stream, TextureFilter filter = TextureFilter.Linear)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        if (!stream.CanRead || !stream.CanSeek)
+            throw new ArgumentException("A readable, seekable image stream is required.", nameof(stream));
+        RequireGraphicsContext();
+        var image = StbImageSharp.ImageResult.FromStream(stream, StbImageSharp.ColorComponents.RedGreenBlueAlpha);
+        return CreateTexture2D(image.Width, image.Height, image.Data, filter);
+    }
+
     internal void RequireGraphicsContext()
     {
         if (_graphicsThread != Thread.CurrentThread || _window?.Context.IsCurrent != true)

@@ -31,7 +31,7 @@ def find_window(root):
     return None
 
 
-def has_frame(window, width, height, *, gem=False):
+def has_frame(window, width, height, *, gem=False, textured=False):
     geometry = window.get_geometry()
     if (geometry.width, geometry.height) != (width, height):
         return False
@@ -44,6 +44,11 @@ def has_frame(window, width, height, *, gem=False):
     # edge at mid-height too, so a missing aspect correction can't pass.
     x, y = width // 2, height // 2
     side = min(width, height)
+    if textured:
+        # Sun, lake reflection and right edge (a mountain on the wider gem).
+        return (matches(x, y - side // 10, (152, 236, 255))
+                and matches(x, y + side // 20, (144, 113, 255))
+                and matches(x + side // 4, y, (75, 25, 23) if gem else (32, 18, 10)))
     if gem:
         # Sample the centroids of the two outer crown faces and the last
         # lower face. They require both shared vertices and the final indices.
@@ -101,8 +106,13 @@ def check_input(server, window, process):
 
     tap("m")
     wait_for(process, lambda: has_frame(window, 1344, 768, gem=True), "indexed gem")
+    tap("t")
+    wait_for(process, lambda: has_frame(window, 1344, 768, gem=True, textured=True), "textured gem")
     tap("m")
+    wait_for(process, lambda: has_frame(window, 1344, 768, textured=True), "textured triangle")
+    tap("t")
     wait_for(process, lambda: has_frame(window, 1344, 768), "original triangle")
+    print("Verified sunset orientation, texture switching and reuse on both meshes.")
     print("Verified indexed gem facets and switching back to the triangle.")
 
     expect_rate("VSync")
