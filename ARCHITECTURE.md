@@ -55,13 +55,21 @@ The desktop host raises `GraphicsInitialized` once the context is ready. It rais
 
 ## Indexed meshes
 
-[Mesh](src/Divine.Engine.Desktop/Rendering/Mesh.cs) owns a vertex array, an interleaved static vertex buffer and a 32-bit unsigned element buffer. The public vertex format pairs XYZ position at location 0 with RGB color at location 1. The desktop library owns the OpenGL handles. The core library stays independent of OpenTK.
+[Mesh](src/Divine.Engine.Desktop/Rendering/Mesh.cs) owns a vertex array, an interleaved static vertex buffer and a 32-bit unsigned element buffer. The public vertex format uses XYZ position at location 0, RGB color at location 1 and UV texture coordinates at location 2. The desktop library owns the OpenGL handles. The core library stays independent of OpenTK.
 
 Creation validates finite components, buffer sizes, complete triangles and index bounds before accessing OpenGL. Upload restores the previous vertex array and array buffer. Each vertex array keeps its own element binding. A failed upload releases any allocated objects. The source arrays stay with the caller.
 
 `Draw` binds the mesh's vertex array and submits all indices with the active shader. It leaves the array bound. Creation, drawing and disposal require the creating window's current context on its owning thread. Dispose before context shutdown. Repeated disposal is safe.
 
 The [sample renderer](samples/Divine.Window/TriangleRenderer.cs) uses the same aspect uniform for the original triangle and the gem. Changing the selection chooses a different mesh for the next draw.
+
+## Textures
+
+[Texture2D](src/Divine.Engine.Desktop/Rendering/Texture2D.cs) owns one static RGBA8 image in the creating window. Upload checks the byte count and device size limit. It restores the texture binding, pixel unpack buffer and unpack layout on exit. The caller retains the source array or stream. Image decoding runs synchronously on the window thread before the device size check. Use trusted assets of known size.
+
+The first input row maps to V = 0. No row flip or color space conversion is requested. Sampling uses clamped edges and either linear or nearest filtering with a single mip level.
+
+`SetTexture` uses cached locations for active, non-array `sampler2D` uniforms. It validates the unit against the context limit, binds the texture and program, sets the uniform and preserves the active texture selector. Texture bindings belong to the context. Rebind when another draw has replaced a texture on the same unit. The program does not own the texture. Dispose each texture on the owning thread before graphics shutdown ends.
 
 ## Frame timing
 

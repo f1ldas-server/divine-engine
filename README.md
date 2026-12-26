@@ -14,7 +14,7 @@ dotnet build Divine.Engine.slnx --configuration Release --no-restore
 dotnet test Divine.Engine.slnx --configuration Release --no-build --filter "Category!=GPU&TestCategory!=GPU"
 ```
 
-On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests** on a desktop with OpenGL 3.3 support. To run just the graphics tests from the command line, use `dotnet test Divine.Engine.slnx -c Release --no-build --filter "TestCategory=GPU"`. Three small test windows open and close automatically.
+On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests** on a desktop with OpenGL 3.3 support. To run just the graphics tests from the command line, use `dotnet test Divine.Engine.slnx -c Release --no-build --filter "TestCategory=GPU"`. Four small test windows open and close automatically.
 
 ## Open the sample window
 
@@ -26,7 +26,7 @@ dotnet run --project samples/Divine.Window --configuration Release
 
 In Visual Studio, right-click **Divine.Window** in Solution Explorer, choose **Set as Startup Project**, then press **Ctrl+F5**.
 
-The [sample](samples/Divine.Window/Program.cs) opens by default in a resizable **Divine Engine** window with a 1280 × 720 client area. Look for a triangle with a cyan tip and blue and pink corners on a dark navy background. Resize the window from landscape to portrait. The triangle should keep its shape. Press **M** to see a faceted blue and purple gem. Press **M** again to restore the triangle. Minimize and restore the window, then use the title bar's close button. The process should exit cleanly.
+The [sample](samples/Divine.Window/Program.cs) opens by default in a resizable **Divine Engine** window with a 1280 × 720 client area. Look for a triangle with a cyan tip and blue and pink corners on a dark navy background. Resize the window from landscape to portrait. The triangle should keep its shape. Press **M** to see a faceted blue and purple gem. Press **T** to toggle the sunset texture. Press **M** again to restore the triangle with the same texture setting. Minimize and restore the window, then use the title bar's close button. The process should exit cleanly.
 
 After about half a second, the title shows measured FPS, the last frame interval in milliseconds and the active mode. Press **F2** to cycle through **VSync → 60 FPS → 144 FPS → uncapped → VSync**. Give each mode half a second to collect a fresh sample. A cap sets a maximum. Display drivers, load and timer precision can lower the actual rate.
 
@@ -48,6 +48,15 @@ The [sample renderer](samples/Divine.Window/TriangleRenderer.cs) uploads both sh
 2. Supply three zero-based indices per triangle. For a quad with four corners in counterclockwise order, the triangles can use corners 0, 1, 2 and 0, 2, 3. The arrays can be reused after upload.
 3. In `Rendering`, bind a shader with a `vec3` position at location 0 and a `vec3` color at location 1. Call `mesh.Draw()` after setting uniforms. The mesh remains bound until you draw another mesh, bind a different vertex array or dispose it.
 4. Dispose each mesh during `GraphicsShutdown` on the window thread. See the [mesh lifetime rules](ARCHITECTURE.md#indexed-meshes).
+
+## Draw a texture
+
+Press **T** in the sample to see the [sunset](samples/Divine.Window/Sunset.png). The sun should sit above its reflection on both shapes. Press **T** again to return to the original colors.
+
+1. During `GraphicsInitialized`, pass a readable, seekable stream containing a trusted PNG to `window.LoadTexture2D(stream)`. Close the stream after loading. For generated pixels use `window.CreateTexture2D(width, height, rgba)` with four bytes per pixel, starting at the top left. Both calls default to linear filtering. Pass `TextureFilter.Nearest` for crisp pixel art.
+2. Supply a third `MeshVertex` argument of type `System.Numerics.Vector2`. These UV coordinates run from (0, 0) at the top left to (1, 1) at the bottom right. The two-argument constructor defaults to (0, 0).
+3. Pass the `vec2` at location 2 through the vertex shader and sample the texture in the fragment shader. Call `program.SetTexture("sunset", texture)` before drawing with the sample shader. The binding persists until replaced or disposed.
+4. Dispose the texture during `GraphicsShutdown`. See the [complete renderer](samples/Divine.Window/TriangleRenderer.cs) and [texture lifetime rules](ARCHITECTURE.md#textures).
 
 ## Configure the sample
 

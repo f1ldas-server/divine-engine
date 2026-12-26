@@ -4,6 +4,9 @@
 
 ### Added
 
+- Static RGBA8 textures from image streams or pixel arrays, optional mesh UVs and named shader sampler bindings.
+- Press T in the desktop sample to toggle a pixel-art sunset on either mesh. Tests cover image orientation, alpha, texture units and resource cleanup.
+
 - Static indexed meshes with XYZ positions, RGB colors, validation and explicit OpenGL resource cleanup.
 - The sample now draws the original triangle through mesh buffers. Press M to switch to a gem with shared vertices.
 - Mesh validation, OpenGL resource lifetime tests and a virtual-display check for facet colors and shape switching.
