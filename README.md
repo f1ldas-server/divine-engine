@@ -16,6 +16,14 @@ dotnet test Divine.Engine.slnx --configuration Release --no-build --filter "Cate
 
 On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests** on a desktop with OpenGL 3.3 support. To run just the graphics tests from the command line, use `dotnet test Divine.Engine.slnx -c Release --no-build --filter "TestCategory=GPU"`. Eight small test windows open and close automatically.
 
+## Use entity IDs
+
+Create an [EntityRegistry](src/Divine.Engine/Ecs/EntityRegistry.cs) from `Divine.Engine.Ecs` for each independent set of entities. Call `Create()` to get an [EntityId](src/Divine.Engine/Ecs/EntityId.cs). Keep the entire ID when you store a reference or use a dictionary key. Check `IsAlive(id)` before acting on an old reference. Call `Destroy(id)` to release the slot. `Count` reports how many IDs are live.
+
+For example, a deleted object might have used slot 12 at generation 1. Its replacement can reuse slot 12 at generation 2. Passing the first ID to `Destroy` returns false and leaves the replacement alive. IDs from another registry and `EntityId.None` also fail this check.
+
+Use one owning thread per registry. IDs are local to the running registry and should stay out of save files. The [entity registry tests](tests/Divine.Engine.Tests/EntityRegistryTests.cs) show the API in use. Run just those tests with `dotnet test Divine.Engine.slnx -c Release --filter FullyQualifiedName~EntityRegistryTests`.
+
 ## Open the sample window
 
 With the .NET 10 SDK and an OpenGL 3.3 core-capable driver, run this from the repository root.

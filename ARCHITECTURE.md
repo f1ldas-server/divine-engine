@@ -163,6 +163,14 @@ Focus loss releases held buttons and keys, cancels capture, clears pending press
 
 The desktop library embeds [Moga White](src/Divine.Engine.Desktop/Cursors/README.md) and caches the decoded cursor frames. It changes the native cursor only when the selected frame changes. Animation uses elapsed time independently of simulation. The sample owns the key bindings. Shutdown restores a standard cursor before disposing the window.
 
+## Entity identity
+
+The core [EntityId](src/Divine.Engine/Ecs/EntityId.cs) is an immutable value. Equality and hashing include the issuing registry, the zero-based slot index and the generation. The default ID is reserved. Registry tags are assigned once at construction with an atomic increment and a checked conversion to 32 bits. A tag distinguishes independent registries within the running engine. It carries no persistent identity across runs.
+
+[EntityRegistry](src/Divine.Engine/Ecs/EntityRegistry.cs) stores slots in a growable list. Each slot contains a generation and either an occupied marker or a link in the free list. Creation takes an available slot first and advances its generation, or appends a slot at generation one. Destroying an entity invalidates the occupied marker immediately. At the maximum generation the slot is retired permanently. Other live IDs retain their indices even when the list grows.
+
+Validation and destruction take constant time. Allocation takes amortized constant time. The table retains its capacity for reuse. Access each registry from one owning thread. Future component stores must check the full ID before using the index. Rendering visibility has no effect on identity.
+
 ## Simulation and presentation
 
 - The simulation owns time and authoritative state. Pause, time acceleration and fixed steps belong to the simulation clock. Camera movement and frame rate must not advance the world.
