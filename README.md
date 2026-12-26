@@ -54,6 +54,12 @@ In [Divine.Window](samples/Divine.Window/CameraDemo.cs), press **C** for 3D and 
 4. Before drawing, call `program.SetShadowedLights(ambient, map)` for shadows or `program.SetLights` for direct lighting alone. Call one of these before the first draw so the depth and material samplers use separate units.
 5. Dispose the map during graphics shutdown. See [shadow map conventions](ARCHITECTURE.md#shadows) for coverage, filtering and limits.
 
+## Try frustum culling
+
+Press **C** then **V** to open the [441-tower scene](samples/Divine.Window/CullingDemo.cs). The title shows how many towers the sample submitted for drawing. Hold the camera still and press **F**. The count changes while the picture stays the same. Orbit, zoom or resize to change which towers fit the view. Press **V** again to return to the cube.
+
+For a mesh transformed by a single matrix, pass the shader, uniform name and `model * view * projection` to `mesh.DrawIfVisible`. It returns true when it submits a draw. If your object also needs material changes or other uniforms, test `mesh.Bounds.IntersectsFrustum` first and only set those values and call `mesh.Draw()` when the test passes. See [bounds and clipping](ARCHITECTURE.md#frustum-culling) for limitations.
+
 ## Use a shader program
 
 The [triangle renderer](samples/Divine.Window/TriangleRenderer.cs) contains both GLSL 330 sources and a complete draw call. Subscribe to the following events before calling `WindowApplication.Run()`.
@@ -137,14 +143,16 @@ Move the pointer inside the window. The [Moga White theme](src/Divine.Engine.Des
 | Hold F1 | Show the help cursor |
 | F2 | Cycle through frame rate modes |
 | M in 2D | Switch between the triangle and the indexed gem |
-| T | Toggle the texture for the current view |
-| 1 / 2 / 3 in 3D | Select Sunset, Lagoon or Magma |
+| T in 2D or on the cube | Toggle the texture |
+| 1 / 2 / 3 on the cube | Select Sunset, Lagoon or Magma |
 | C | Switch between 2D and the [3D camera demo](#try-the-perspective-camera) |
-| Left drag or arrows in 3D | Orbit the cube |
+| V in 3D | Switch between the cube and [441 towers](#try-frustum-culling) |
+| F in the tower view | Toggle frustum culling |
+| Left drag or arrows in 3D | Orbit the scene |
 | Wheel or W/S in 3D | Move closer or farther away |
-| L in 3D | Toggle lighting |
-| H while lit | Toggle shadows |
-| P while lit | Start or pause the sun and lamps |
+| L on the cube | Toggle lighting |
+| H on the lit cube | Toggle shadows |
+| P on the lit cube | Start or pause the sun and lamps |
 | R in 3D | Reset the camera and stop the lamps at their starting positions |
 | Tab | Toggle mouse capture. The cursor disappears while captured. |
 | Escape or switch away | Release capture |

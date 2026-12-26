@@ -99,9 +99,17 @@ The returned RGB factor combines ambient and Lambert diffuse light. A point ligh
 
 Each point light reserves six 90° perspective layers in +X, −X, +Y, −Y, +Z, −Z order. The near distance is one thousandth of the light's range. The far distance equals the range. Allocation scales with resolution squared times one plus six layers per requested point light. Only opaque triangles cast shadows. Materials, transparency and vertex shader deformations are ignored in this pass.
 
-`Render` draws each caster with its model matrix and each light's view-projection matrix. The caller retains ownership of meshes. The pass restores the draw framebuffer, viewport, program, vertex array, depth settings, culling and scissor enable state. The map stores its lights and matrices together. Reuse it across camera or material changes and refresh it when casters, coverage or lights change.
+`Render` tests each caster against each light layer independently. Always pass the full caster set because an object outside the camera can cast a visible shadow. `LastDrawCount` counts submissions across all layers of the last successful render. The caller retains ownership of meshes. The pass restores the draw framebuffer, viewport, program, vertex array, depth settings, culling and scissor enable state. The map stores its lights and matrices together. Reuse it across camera or material changes and refresh it when casters, coverage or lights change.
 
 `SetShadowedLights` uses texture unit 1 for depth comparisons and leaves unit 0 available for materials. The fragment helper offsets receivers along their normals and averages a 3 × 3 neighborhood of linearly filtered depth comparisons. Visibility scales each direct light separately. Ambient light remains unchanged. Finite resolution and the offset can soften edges or separate a shadow slightly from its caster. Point-light filtering clamps to each face at seams.
+
+## Frustum culling
+
+[BoundingBox](src/Divine.Engine/Rendering/BoundingBox.cs) stores local, axis-aligned minimum and maximum positions. A mesh computes these once from referenced vertices during upload. With System.Numerics row vectors, the six OpenGL clip planes come from column W plus or minus columns X, Y and Z of `model * view * projection`. Testing the furthest local corner along each plane handles rotation, negative scale and shear without transforming eight corners or dividing by W. The test allows a small scale-dependent rounding margin near each plane.
+
+`Mesh.DrawIfVisible` skips the matrix upload and draw when one plane excludes the whole box. Passing the test means potentially visible. A loose box or a mesh behind another object may still draw. For shaders that move vertices beyond the original bounds, test a larger box yourself or use unconditional `Mesh.Draw`. Culling only affects rendering. It never pauses simulation or changes scene membership.
+
+The tower sample sets `WindowApplication.DrawCounts` to submitted and total tower draws. The window formats these optional numbers when refreshing the frame stats title. The sample clears them when leaving that view.
 
 ## Perspective camera
 

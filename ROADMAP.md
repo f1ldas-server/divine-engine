@@ -37,7 +37,8 @@ Complete one approved milestone at a time. Stop for approval before moving on.
 | 5 | Materials | Complete |
 | 6 | Lights | Complete |
 | 7 | Shadows | Complete |
-| 8 | Culling | Awaiting approval |
+| 8 | Culling | Complete |
+| 9 | Instancing | Awaiting approval |
 
 ## Engine phases
 

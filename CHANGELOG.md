@@ -4,6 +4,9 @@
 
 ### Added
 
+- Indexed mesh bounds and optional frustum culling for camera draws. Shadow maps now skip casters outside individual light layers.
+- Press C then V to orbit 441 towers. Press F to toggle culling and compare submitted draws in the window title.
+
 - Filtered shadow maps for directional and point lights. The desktop sample reuses depth layers while the lights and cube stay still.
 - Press H while lighting is enabled to toggle shadows and P to move the sun and lamps together.
 
