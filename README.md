@@ -60,6 +60,12 @@ Press **C** then **V** to open the [441-tower scene](samples/Divine.Window/Culli
 
 For a mesh transformed by a single matrix, pass the shader, uniform name and `model * view * projection` to `mesh.DrawIfVisible`. It returns true when it submits a draw. If your object also needs material changes or other uniforms, test `mesh.Bounds.IntersectsFrustum` first and only set those values and call `mesh.Draw()` when the test passes. See [bounds and clipping](ARCHITECTURE.md#frustum-culling) for limitations.
 
+## Try instancing
+
+Press **C** then **V**. The [tower scene](samples/Divine.Window/CullingDemo.cs) starts with instancing and culling on. Press **I** to switch between one draw for the whole batch and one draw per tower. Press **F** to include all 441 towers or just those in view. The window title shows the number of submitted towers out of 441 and the number of draw calls compared with drawing each submitted tower separately.
+
+To batch copies of one mesh, use a vertex shader with a `mat4` input starting at location 4 and optional `vec4` data at location 8. Bind the shader and material once. Fill a reusable `MeshInstance[]` with transforms and any extra per-copy values such as tint. Pass the array and the number of populated entries to `mesh.DrawInstanced`. Keep separate batches for different meshes or materials. See [instance layout and ownership](ARCHITECTURE.md#instancing).
+
 ## Use a shader program
 
 The [triangle renderer](samples/Divine.Window/TriangleRenderer.cs) contains both GLSL 330 sources and a complete draw call. Subscribe to the following events before calling `WindowApplication.Run()`.
@@ -148,6 +154,7 @@ Move the pointer inside the window. The [Moga White theme](src/Divine.Engine.Des
 | C | Switch between 2D and the [3D camera demo](#try-the-perspective-camera) |
 | V in 3D | Switch between the cube and [441 towers](#try-frustum-culling) |
 | F in the tower view | Toggle frustum culling |
+| I in the tower view | Toggle [instancing](#try-instancing) |
 | Left drag or arrows in 3D | Orbit the scene |
 | Wheel or W/S in 3D | Move closer or farther away |
 | L on the cube | Toggle lighting |

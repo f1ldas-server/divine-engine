@@ -63,6 +63,14 @@ Creation validates finite components, buffer sizes, complete triangles and index
 
 The [sample renderer](samples/Divine.Window/TriangleRenderer.cs) uses the same aspect uniform for the original triangle and the gem. Changing the selection chooses a different mesh for the next draw.
 
+## Instancing
+
+[Mesh.DrawInstanced](src/Divine.Engine.Desktop/Rendering/Mesh.cs) draws a caller-supplied batch using the active shader and render state. Pass an array and a count from zero to the array length. Zero skips submission. The first nonempty batch creates a second vertex array that shares the mesh's vertex and index buffers. This keeps instancing attributes and divisors separate from ordinary draws. The mesh owns and releases both arrays and the instance buffer.
+
+Each 80-byte `MeshInstance` supplies the four rows of a System.Numerics matrix as four GLSL columns at locations 4 through 7, followed by a custom vector at location 8. A divisor of one advances these attributes once per copy. The shader decides how to use the matrix. The [tower demo](samples/Divine.Window/CullingDemo.cs) precomputes the local-to-clip transform and packs the original tower ID and floor count into the first two vector components. The ID stays stable when culling changes the order of visible instances.
+
+Each nonempty call streams the populated prefix into the same OpenGL buffer object, submits one indexed instanced draw, restores the previous array buffer binding and leaves the instanced vertex array bound. The caller can immediately reuse its managed array. Callers handle visibility, grouping and ordering. The existing shadow pass still submits its own individual caster draws.
+
 ## Textures
 
 [Texture2D](src/Divine.Engine.Desktop/Rendering/Texture2D.cs) owns one static RGBA8 image in the creating window. Upload checks the byte count and device size limit. It restores the texture binding, pixel unpack buffer and unpack layout on exit. The caller retains the source array or stream. Image decoding runs synchronously on the window thread before the device size check. Use trusted assets of known size.
@@ -109,7 +117,7 @@ Each point light reserves six 90° perspective layers in +X, −X, +Y, −Y, +Z,
 
 `Mesh.DrawIfVisible` skips the matrix upload and draw when one plane excludes the whole box. Passing the test means potentially visible. A loose box or a mesh behind another object may still draw. For shaders that move vertices beyond the original bounds, test a larger box yourself or use unconditional `Mesh.Draw`. Culling only affects rendering. It never pauses simulation or changes scene membership.
 
-The tower sample sets `WindowApplication.DrawCounts` to submitted and total tower draws. The window formats these optional numbers when refreshing the frame stats title. The sample clears them when leaving that view.
+The tower sample sets `WindowApplication.InstanceCounts` to submitted and total towers, and `DrawCounts` to actual calls and the equivalent individual draw count. The window formats these optional numbers when refreshing the frame stats title. The sample clears them when leaving that view.
 
 ## Perspective camera
 

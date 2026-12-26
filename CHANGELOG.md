@@ -4,6 +4,9 @@
 
 ### Added
 
+- Indexed mesh instancing with a transform and four custom values per copy. The tower scene can draw the entire visible batch in one call.
+- Press I in the tower scene to compare instanced and individual draws. The title now tracks instances and draw calls separately.
+
 - Indexed mesh bounds and optional frustum culling for camera draws. Shadow maps now skip casters outside individual light layers.
 - Press C then V to orbit 441 towers. Press F to toggle culling and compare submitted draws in the window title.
 

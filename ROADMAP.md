@@ -38,7 +38,8 @@ Complete one approved milestone at a time. Stop for approval before moving on.
 | 6 | Lights | Complete |
 | 7 | Shadows | Complete |
 | 8 | Culling | Complete |
-| 9 | Instancing | Awaiting approval |
+| 9 | Instancing | Complete |
+| 10 | Level of detail | Awaiting approval |
 
 ## Engine phases
 
