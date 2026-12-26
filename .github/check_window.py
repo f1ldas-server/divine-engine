@@ -123,7 +123,17 @@ def check_input(server, window, process):
     tap("c")
     wait_for(process, lambda: pixel_matches(window, 576, 385, (152, 236, 255))
              and pixel_matches(window, 820, 360, (134, 142, 133)), "perspective sunset cube")
+    tap("2")
+    wait_for(process, lambda: pixel_matches(window, 576, 385, (122, 201, 224))
+             and pixel_matches(window, 672, 384, (156, 140, 16)), "lagoon material")
+    tap("3")
+    wait_for(process, lambda: pixel_matches(window, 576, 385, (13, 57, 245))
+             and pixel_matches(window, 672, 384, (11, 79, 255)), "magma material")
     tap("t")
+    wait_for(process, lambda: pixel_matches(window, 672, 384, (26, 82, 255)), "solid magma")
+    tap("2")
+    wait_for(process, lambda: pixel_matches(window, 672, 384, (209, 224, 38)), "solid lagoon")
+    tap("1")
 
     def initial_view(width=1344):
         x = width // 2
@@ -150,8 +160,17 @@ def check_input(server, window, process):
         send(X.KeyRelease, key("Right"))
     tap("r")
     wait_for(process, initial_view, "camera reset")
+    # Replace the shared texture on unit zero just before returning to 2D.
+    tap("3")
+    tap("t")
+    wait_for(process, lambda: pixel_matches(window, 672, 384, (11, 79, 255)), "restored magma")
     tap("c")
     wait_for(process, lambda: has_frame(window, 1344, 768), "restored 2D triangle")
+    tap("t")
+    wait_for(process, lambda: has_frame(window, 1344, 768, textured=True), "restored 2D sunset")
+    tap("t")
+    wait_for(process, lambda: has_frame(window, 1344, 768), "plain triangle")
+    print("Verified three materials, solid tints and texture rebinding between 3D and 2D.")
     print("Verified perspective, occlusion, portrait resize, zoom, orbit, reset and return to 2D.")
 
     expect_rate("VSync")

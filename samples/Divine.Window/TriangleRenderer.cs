@@ -26,13 +26,14 @@ internal sealed class TriangleRenderer(WindowApplication window)
         #version 330 core
         in vec3 tint;
         in vec2 uv;
-        uniform sampler2D sunset;
-        uniform float showTexture;
+        uniform vec4 baseColor;
+        uniform sampler2D baseTexture;
+        uniform float useBaseTexture;
         out vec4 color;
 
         void main()
         {
-            color = showTexture > 0.5 ? texture(sunset, uv) : vec4(tint, 1.0);
+            color = baseColor * (useBaseTexture > 0.5 ? texture(baseTexture, uv) : vec4(tint, 1.0));
         }
         """;
 
@@ -40,6 +41,8 @@ internal sealed class TriangleRenderer(WindowApplication window)
     private Mesh? _triangle;
     private Mesh? _gem;
     private Texture2D? _sunset;
+    private readonly Material _plain = new(Vector4.One);
+    private Material? _landscape;
 
     public CameraDemo Camera { get; } = new(window);
     public bool ShowTexture { get; set; }
@@ -49,14 +52,19 @@ internal sealed class TriangleRenderer(WindowApplication window)
         new(new Vector3(x, y, 0), new Vector3(r, g, b) / 255f,
             new Vector2(0.5f + x / 1.38f, 0.5f - y / 1.38f));
 
+    internal static Texture2D LoadTexture(WindowApplication window, string name)
+    {
+        using var image = typeof(TriangleRenderer).Assembly.GetManifestResourceStream($"Divine.Window.{name}.png")
+            ?? throw new InvalidOperationException($"The sample texture {name} is missing.");
+        return window.LoadTexture2D(image, TextureFilter.Nearest);
+    }
+
     public void Initialize()
     {
         _program = window.CreateShaderProgram(VertexSource, FragmentSource);
-        using var image = typeof(TriangleRenderer).Assembly.GetManifestResourceStream("Divine.Window.Sunset.png")
-            ?? throw new InvalidOperationException("The sample sunset texture is missing.");
-        _sunset = window.LoadTexture2D(image, TextureFilter.Nearest);
-        _program.SetTexture("sunset", _sunset);
-        Camera.Initialize(_sunset);
+        _sunset = LoadTexture(window, "Sunset");
+        _landscape = new Material(Vector4.One, _sunset);
+        Camera.Initialize(_landscape);
 
         _triangle = window.CreateMesh(
         [
@@ -94,7 +102,7 @@ internal sealed class TriangleRenderer(WindowApplication window)
         }
 
         _program!.SetFloat("aspect", (float)width / height);
-        _program.SetFloat("showTexture", ShowTexture ? 1f : 0f);
+        _program.SetMaterial(ShowTexture ? _landscape! : _plain);
         (ShowGem ? _gem : _triangle)!.Draw();
     }
 

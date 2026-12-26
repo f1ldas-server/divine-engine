@@ -26,12 +26,14 @@ internal sealed class CameraDemo(WindowApplication window)
         #version 330 core
         in vec3 tint;
         in vec2 uv;
-        uniform sampler2D sunset;
-        uniform float mode;
+        uniform vec4 baseColor;
+        uniform sampler2D baseTexture;
+        uniform float useBaseTexture;
+        uniform float drawGrid;
         out vec4 color;
         void main()
         {
-            if (mode > 1.5)
+            if (drawGrid > 0.5)
             {
                 // A fixed world-space grid makes changes in distance and angle visible.
                 vec2 line = abs(fract(uv - 0.5) - 0.5) / fwidth(uv);
@@ -42,10 +44,12 @@ internal sealed class CameraDemo(WindowApplication window)
                 return;
             }
 
-            vec3 face = mode > 0.5 ? texture(sunset, uv).rgb * tint : tint;
+            vec4 face = baseColor * vec4(tint, 1.0);
+            if (useBaseTexture > 0.5)
+                face *= texture(baseTexture, uv);
             vec2 edge = min(uv, 1.0 - uv) / fwidth(uv);
             float inside = smoothstep(0.0, 1.6, min(edge.x, edge.y));
-            color = vec4(mix(vec3(0.55, 0.86, 1.0), face, inside), 1.0);
+            color = vec4(mix(vec3(0.55, 0.86, 1.0), face.rgb, inside), face.a);
         }
         """;
 
@@ -56,14 +60,23 @@ internal sealed class CameraDemo(WindowApplication window)
     private float _yaw, _pitch, _distance;
     private Vector3 _movement;
     private bool _textured = true;
+    private Texture2D? _lagoon, _magma;
+    private (Material Textured, Material Solid)[] _presets = [];
+    private int _selected;
 
     public bool Active { get; private set; }
 
-    public void Initialize(Texture2D sunset)
+    public void Initialize(Material sunset)
     {
         Reset();
         _program = window.CreateShaderProgram(VertexSource, FragmentSource);
-        _program.SetTexture("sunset", sunset);
+        _lagoon = TriangleRenderer.LoadTexture(window, "Lagoon");
+        _magma = TriangleRenderer.LoadTexture(window, "Magma");
+        _presets = [
+            (sunset, new Material(Vector4.One)),
+            (new Material(new Vector4(0.88f, 1f, 1f, 1f), _lagoon), new Material(new Vector4(0.15f, 0.88f, 0.82f, 1f))),
+            (new Material(new Vector4(1f, 0.9f, 0.8f, 1f), _magma), new Material(new Vector4(1f, 0.32f, 0.1f, 1f)))
+        ];
         _cube = CreateCube();
 
         static MeshVertex Ground(float x, float z) => new(new Vector3(x, -1.3f, z), Vector3.One, new Vector2(x, z));
@@ -119,6 +132,12 @@ internal sealed class CameraDemo(WindowApplication window)
         if (!Active)
             return;
 
+        if (keys.WasPressed(Key.D1))
+            _selected = 0;
+        if (keys.WasPressed(Key.D2))
+            _selected = 1;
+        if (keys.WasPressed(Key.D3))
+            _selected = 2;
         if (keys.WasPressed(Key.T))
             _textured = !_textured;
         if (keys.WasPressed(Key.R))
@@ -150,9 +169,11 @@ internal sealed class CameraDemo(WindowApplication window)
         var eye = new Vector3(radius * MathF.Sin(_yaw), _distance * MathF.Sin(_pitch), radius * MathF.Cos(_yaw));
         _camera.LookAt(eye, Vector3.Zero, Vector3.UnitY);
         _program!.SetMatrix4("viewProjection", _camera.GetViewProjection((float)width / height));
-        _program.SetFloat("mode", _textured ? 1 : 0);
+        var preset = _presets[_selected];
+        _program.SetMaterial(_textured ? preset.Textured : preset.Solid);
+        _program.SetFloat("drawGrid", 0);
         _cube!.Draw();
-        _program.SetFloat("mode", 2);
+        _program.SetFloat("drawGrid", 1);
         _grid!.Draw();
     }
 
@@ -160,6 +181,8 @@ internal sealed class CameraDemo(WindowApplication window)
     {
         _grid?.Dispose();
         _cube?.Dispose();
+        _magma?.Dispose();
+        _lagoon?.Dispose();
         _program?.Dispose();
     }
 }

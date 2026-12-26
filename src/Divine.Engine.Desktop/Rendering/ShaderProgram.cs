@@ -10,6 +10,8 @@ public sealed class ShaderProgram : IDisposable
     private readonly Dictionary<string, int> _floats = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _samplers = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _matrices = new(StringComparer.Ordinal);
+    private readonly int _baseColor = -1;
+    private readonly bool _invalidMaterial;
     private readonly int _unitCount;
     private int _handle;
 
@@ -42,6 +44,13 @@ public sealed class ShaderProgram : IDisposable
                 string name = GL.GetActiveUniform(_handle, i, out int size, out var type);
                 if (size != 1 || name.Contains('['))
                     continue;
+
+                // Only SetMaterial reserves these names. Other shader APIs remain unrestricted.
+                if (name == "baseColor" && type == ActiveUniformType.FloatVec4)
+                    _baseColor = GL.GetUniformLocation(_handle, name);
+                if ((name == "baseTexture" && type != ActiveUniformType.Sampler2D)
+                    || (name == "useBaseTexture" && type != ActiveUniformType.Float))
+                    _invalidMaterial = true;
 
                 var locations = type switch
                 {
@@ -113,6 +122,35 @@ public sealed class ShaderProgram : IDisposable
             throw new ArgumentException($"No active scalar float uniform named '{name}'.", nameof(name));
         Use();
         GL.Uniform1(location, value);
+    }
+
+    /// <summary>
+    /// Bind an unlit material. Shaders use vec4 baseColor and optionally the pair
+    /// sampler2D baseTexture and float useBaseTexture. Unit zero is reserved for the color map.
+    /// </summary>
+    public void SetMaterial(Material material)
+    {
+        ObjectDisposedException.ThrowIf(_handle == 0, this);
+        ArgumentNullException.ThrowIfNull(material);
+
+        bool hasMap = _samplers.TryGetValue("baseTexture", out int sampler);
+        bool hasSwitch = _floats.TryGetValue("useBaseTexture", out int enabled);
+        if (_baseColor < 0 || _invalidMaterial || hasMap != hasSwitch)
+            throw new InvalidOperationException("Expected vec4 baseColor and either both or neither of sampler2D baseTexture and float useBaseTexture.");
+        if (!hasMap && material.BaseTexture != null)
+            throw new InvalidOperationException("This shader only accepts solid materials.");
+
+        // Check the context and resource lifetime before changing any program state.
+        _window.RequireGraphicsContext();
+        material.BaseTexture?.Bind(_window, 0);
+        GL.UseProgram(_handle);
+        var rgba = material.BaseColor;
+        GL.Uniform4(_baseColor, rgba.X, rgba.Y, rgba.Z, rgba.W);
+        if (hasMap)
+        {
+            GL.Uniform1(sampler, 0);
+            GL.Uniform1(enabled, material.BaseTexture == null ? 0f : 1f);
+        }
     }
 
     /// <summary>Send a System.Numerics row-vector transform to a GLSL mat4 for matrix * column vector.</summary>
