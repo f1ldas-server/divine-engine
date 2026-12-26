@@ -79,6 +79,9 @@ public sealed class WindowApplication : EngineApplication
     /// <summary>Optional application-reported draw counts for the frame stats title.</summary>
     public (int Submitted, int Total)? DrawCounts { get; set; }
 
+    /// <summary>Optional instance count before and after culling, reported as submitted / total.</summary>
+    public (int Submitted, int Total)? InstanceCounts { get; set; }
+
     /// <summary>Set on the window thread. Null requests VSync, zero is uncapped, 1–1000 caps FPS.</summary>
     public int? FrameRateLimit
     {
@@ -220,9 +223,10 @@ public sealed class WindowApplication : EngineApplication
                 0 => "Uncapped",
                 int cap => $"Cap {cap}"
             };
+            string instances = InstanceCounts is { } batch ? $" | Instances {batch.Submitted}/{batch.Total}" : "";
             string counts = DrawCounts is { } draws ? $" | Draws {draws.Submitted}/{draws.Total}" : "";
             window.Title = FormattableString.Invariant(
-                $"{_title} | {Timing.FramesPerSecond:F1} FPS | {Timing.Delta.TotalMilliseconds:F2} ms | {mode}{counts}");
+                $"{_title} | {Timing.FramesPerSecond:F1} FPS | {Timing.Delta.TotalMilliseconds:F2} ms | {mode}{instances}{counts}");
         }
         CheckGlfw();
     }

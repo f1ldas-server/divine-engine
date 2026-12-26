@@ -145,29 +145,45 @@ def check_input(server, window, process):
 
     wait_for(process, initial_view, "three visible cube faces")
 
-    def tower_count():
-        match = re.search(r"Draws (\d+)/441$", window.get_wm_name() or "")
-        return int(match[1]) if match else -1
+    def tower_counts():
+        match = re.search(r"Instances (\d+)/441 \| Draws (\d+)/(\d+)$", window.get_wm_name() or "")
+        if not match or match[1] != match[3]:
+            return -1, -1
+        return int(match[1]), int(match[2])
 
-    def tower_frame():
-        return window.get_image(0, 0, 1344, 768, X.ZPixmap, 0xFFFFFF).data
+    def tower_frame(width=1344):
+        return window.get_image(0, 0, width, 768, X.ZPixmap, 0xFFFFFF).data
+
+    def batched(limit):
+        count, calls = tower_counts()
+        return count if calls == 1 and 0 < count < limit else None
 
     tap("v")
-    wait_for(process, lambda: 0 < tower_count() < 441, "culled towers")
-    submitted = tower_count()
+    submitted = wait_for(process, lambda: batched(441), "culled tower batch")
     frame = tower_frame()
     if len(set(frame[::4])) < 16:
         raise AssertionError("Expected a visible city")
-    tap("f")
-    wait_for(process, lambda: tower_count() == 441, "all towers")
-    if frame != tower_frame():
-        raise AssertionError("Culling changed the rendered city")
-    tap("f")
-    wait_for(process, lambda: tower_count() == submitted, "restored culling")
+
+    # Same camera and tower IDs in all four combinations of instancing and culling.
+    for key_name, instances, draws in (("i", submitted, submitted), ("f", 441, 441),
+                                       ("i", 441, 1), ("f", submitted, 1)):
+        tap(key_name)
+        wait_for(process, lambda: tower_counts() == (instances, draws), f"{instances} towers in {draws} draws")
+        if frame != tower_frame():
+            raise AssertionError(f"Image changed with {instances} towers in {draws} draws")
+
     window.configure(width=576, height=768)
     server.sync()
-    wait_for(process, lambda: 0 < tower_count() < submitted, "narrower tower view")
-    print(f"Verified culling: {submitted}/441 draws, identical pixels, {tower_count()} draws in portrait.")
+    narrow = wait_for(process, lambda: batched(submitted), "narrower tower batch")
+    portrait = tower_frame(576)
+    tap("i")
+    wait_for(process, lambda: tower_counts() == (narrow, narrow), "individual portrait draws")
+    if portrait != tower_frame(576):
+        raise AssertionError("Instancing changed the portrait image")
+    tap("i")
+    wait_for(process, lambda: tower_counts() == (narrow, 1), "restored instancing")
+    print(f"Verified culling: {submitted}/441 towers, {narrow} towers in portrait.")
+    print(f"Verified instancing: 1 draw for {submitted}, 441 and {narrow} towers, identical pixels.")
     window.configure(width=1344, height=768)
     server.sync()
     tap("v")

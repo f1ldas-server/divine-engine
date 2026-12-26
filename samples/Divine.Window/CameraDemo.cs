@@ -162,7 +162,7 @@ internal sealed class CameraDemo(WindowApplication window)
         {
             Active = !Active;
             _city.Active = false;
-            window.DrawCounts = null;
+            window.DrawCounts = window.InstanceCounts = null;
             window.DepthTestingEnabled = Active;
         }
         if (!Active)
@@ -171,12 +171,14 @@ internal sealed class CameraDemo(WindowApplication window)
         if (keys.WasPressed(Key.V))
         {
             _city.Active = !_city.Active;
-            window.DrawCounts = null;
+            window.DrawCounts = window.InstanceCounts = null;
         }
         if (_city.Active)
         {
             if (keys.WasPressed(Key.F))
                 _city.Enabled = !_city.Enabled;
+            if (keys.WasPressed(Key.I))
+                _city.Instanced = !_city.Instanced;
         }
         else
         {
