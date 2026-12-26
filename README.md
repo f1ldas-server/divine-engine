@@ -52,30 +52,41 @@ To destroy matches or change which entities qualify, take a snapshot first with 
 
 ## Run ECS systems
 
-Implement [IEcsSystem](src/Divine.Engine/Ecs/SystemGroup.cs) on a class and register the instance with `registry.Systems.Add`. Call `Update` on the registry's owning thread with the simulation time to advance. Each call runs the systems once in registration order. A later system sees the changes made by earlier ones.
+Implement [IEcsSystem](src/Divine.Engine/Ecs/SystemGroup.cs) on a class and register the instance with `registry.Systems.Add`. Call `Update` on the registry's owning thread with the simulation time to advance. Each call runs the systems once. By default they run in registration order.
 
-This console example moves every unpaused entity that has both position and velocity. The system keeps its query even when new entities join the registry. The example needs only a reference to the core library.
+### Schedule systems
+
+Use `AddDependency(report, movement)` when the report needs the position **after** movement. Register both instances first. If several systems are ready, the earliest registered one runs next.
+
+This console example registers the report first. The dependency makes movement run first, so the report prints `12` on the first update and `12` again after the entity is paused. The example needs only a reference to the core library.
 
 ```csharp
 using System;
 using Divine.Engine.Ecs;
 
 var registry = new EntityRegistry();
-var movement = new MoveSystem(registry);
-registry.Systems.Add(movement);
 var id = registry.Create();
+var report = new ReportSystem(id);
+var movement = new MoveSystem(registry);
+registry.Systems.Add(report);
+registry.Systems.Add(movement);
+registry.Systems.AddDependency(report, movement);
 registry.Components<Position>().Add(id, new Position(10));
 registry.Components<Velocity>().Add(id, new Velocity(8));
 
 registry.Systems.Update(TimeSpan.FromMilliseconds(250));
 registry.Components<Paused>().Add(id, default);
 registry.Systems.Update(TimeSpan.FromSeconds(1));
-Console.WriteLine(registry.Components<Position>().Get(id).X); // 12
-registry.Systems.Remove(movement);
 
 readonly record struct Position(double X);
 readonly record struct Velocity(double X);
 readonly record struct Paused;
+
+sealed class ReportSystem(EntityId id) : IEcsSystem
+{
+    public void Update(EntityRegistry registry, TimeSpan deltaTime) =>
+        Console.WriteLine(registry.Components<Position>().Get(id).X);
+}
 
 sealed class MoveSystem(EntityRegistry owner) : IEcsSystem
 {
@@ -94,7 +105,9 @@ sealed class MoveSystem(EntityRegistry owner) : IEcsSystem
 }
 ```
 
-Keep the system instance for removal. Change the group only between updates. Passing zero still runs each system, so skip the call to pause. If a system throws, the remaining systems skip that update and earlier writes remain in place. See the [system tests](tests/Divine.Engine.Tests/SystemGroupTests.cs) for failure recovery and registration examples.
+Change the schedule only between updates. Call `RemoveDependency(report, movement)` to drop that rule. Removing a system clears every rule involving it. Adding a duplicate rule returns false. A circular dependency throws `InvalidOperationException` and leaves the previous schedule intact. See the [scheduling tests](tests/Divine.Engine.Tests/SystemSchedulingTests.cs) for examples with multiple prerequisites.
+
+Passing zero still runs each system, so skip the call to pause the whole group. If a system throws, the remaining systems skip that update and earlier writes remain in place. See the [system tests](tests/Divine.Engine.Tests/SystemGroupTests.cs) for failure recovery and registration examples.
 
 ## Open the sample window
 

@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 3, Milestone 4 (queries) is complete on the feature branch.** Systems can [filter entities by component](README.md#query-entities-by-component) and reuse the filter across updates. Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 3, Milestone 5 (scheduling) is complete.** Systems can [declare prerequisites](README.md#schedule-systems) and run in a deterministic order. Read [AGENTS.md](AGENTS.md) before making changes.
 
-Existing APIs remain compatible. Queries add no dependencies or game changes. **Phase 3, Milestone 5 (scheduling) awaits approval.**
+Existing groups keep registration order by default. Scheduling adds no packages or game changes. **Phase 3, Milestone 6 (lifecycle) awaits approval.**
 
 ## Repository contents
 
@@ -13,7 +13,8 @@ Existing APIs remain compatible. Queries add no dependencies or game changes. **
 | [Engine project](src/Divine.Engine/Divine.Engine.csproj) | Class library with no package or game dependencies |
 | [Entity queries](src/Divine.Engine/Ecs/EntityQuery.cs) | Reusable filters, ID matching and iteration over the smallest required store |
 | [Query tests](tests/Divine.Engine.Tests/EntityQueryTests.cs) | Required and excluded types, membership changes, sparse storage, ID reuse and system integration |
-| [ECS systems](src/Divine.Engine/Ecs/SystemGroup.cs) | System interface, registry membership and ordered updates |
+| [ECS systems](src/Divine.Engine/Ecs/SystemGroup.cs) | System interface, group membership, dependency ordering and cached execution |
+| [Scheduling tests](tests/Divine.Engine.Tests/SystemSchedulingTests.cs) | Tie breaking, cycles, rule changes, registry isolation, failures and query integration |
 | [System tests](tests/Divine.Engine.Tests/SystemGroupTests.cs) | Component writes, isolation, slot reuse, membership, reentry and failure recovery |
 | [Component store](src/Divine.Engine/Ecs/ComponentStore.cs) | Typed values, paged slot lookup and dense storage |
 | [Component tests](tests/Divine.Engine.Tests/ComponentStoreTests.cs) | Copy semantics, invalid IDs, compaction, removal and slot reuse |
@@ -108,6 +109,9 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 ## Verification and limitations
 
+- Phase 3, Milestone 5 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 99 headless tests and 11 OpenGL tests. Run the seven new checks with `dotnet test Divine.Engine.slnx -c Release --filter FullyQualifiedName~SystemSchedulingTests`.
+- [Scheduling](ARCHITECTURE.md#system-scheduling) orders registered instances on one owning thread. Change rules between updates. Each new rule is checked for cycles immediately. The host still supplies the simulation interval and decides when to update.
+
 - Phase 3, Milestone 4 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 92 headless tests and 11 OpenGL tests. Run the seven new checks with `dotnet test Divine.Engine.slnx -c Release --filter FullyQualifiedName~EntityQueryTests`. The 100,000-entity case verifies filtering, destruction and repopulation after compaction. It does not measure performance.
 - [Entity queries](ARCHITECTURE.md#entity-queries) require at least one component type. Match order is unspecified. Replacing values is safe while iterating. Copy the IDs with `ToArray()` before adding or removing filtered components or destroying matches.
 
@@ -116,7 +120,7 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 - [Phase 3, Milestone 2 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51957058466) built .NET 10 Release with zero warnings and errors. All 79 headless tests, 11 software OpenGL tests and the Xvfb desktop check passed. Six new tests cover [component storage](ARCHITECTURE.md#component-storage). One attaches positions to 100,000 entities, replaces half the population and checks every position afterward. This measures correctness only. Native Windows hardware remains untested.
 - [Phase 3, Milestone 1 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51956064953) built .NET 10 Release with zero warnings and errors. All 73 headless and 11 software OpenGL tests and the Xvfb desktop check passed. Six new tests cover [entity identity](ARCHITECTURE.md#entity-identity). One test creates 100,000 IDs, releases half, reuses all 50,000 freed slots and checks every original ID. This is a correctness test. Native Windows hardware remains untested.
-- Use one owning thread per registry. IDs last only for the running registry. Components are non-nullable value types. Reads return shallow copies. Destroying an entity visits all registered stores. Scheduling and saved-world identifiers remain future work.
+- Use one owning thread per registry. IDs last only for the running registry. Components are non-nullable value types. Reads return shallow copies. Destroying an entity visits all registered stores. Saved-world identifiers remain future work.
 - [Globe descent CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51955209422) built .NET 10 Release with zero warnings and errors. All 67 headless and 11 software OpenGL tests passed. Xvfb checked clouds, a surface horizon, the cutaway, automatic travel toward the core and the return to orbit. The sample uses existing mesh and shader APIs with no dependency or game changes. The procedural patch is local and the cutaway is illustrative. Native Windows performance remains untested.
 - [Phase 2, Milestone 10 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51953614166) built .NET 10 Release with zero warnings and errors. All 67 headless and 11 software OpenGL tests passed. Xvfb verified 37,632 triangles compared with 848,256 at full detail in the starting view, and 24,416 triangles from far away. Native Windows hardware and FPS impact remain untested.
 - [Mesh level of detail](ARCHITECTURE.md#mesh-level-of-detail) switches between supplied variants without blending. The globe is a rendering example. Planetary terrain streaming, simulation detail and shadow level selection are outside this milestone. No new dependencies or game changes.
@@ -154,7 +158,7 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 If using a downloaded ZIP, extract the updated archive into a fresh folder and run the [sample](README.md#open-the-sample-window) from the directory containing Divine.Engine.slnx.
 
-The Windows checkout fast-forwarded local `main` from `33316ca` to `6b6d0be` before the systems milestone. This includes [PR #19](https://github.com/f1ldas-server/divine-engine/pull/19) and its predecessors. The local and remote IDs matched, and `git fsck --full --strict` and the documentation check passed. The systems branch starts at that merge. The query branch starts at systems commit `d380b35` from [PR #20](https://github.com/f1ldas-server/divine-engine/pull/20).
+The scheduling branch starts at `699998c` on `main`. That merge includes both [systems](https://github.com/f1ldas-server/divine-engine/pull/20) and [queries](https://github.com/f1ldas-server/divine-engine/pull/21). The Windows checkout matched GitHub before scheduling work began.
 
 Before resuming, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
 
