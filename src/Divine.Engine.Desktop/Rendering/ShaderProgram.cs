@@ -13,6 +13,7 @@ public sealed class ShaderProgram : IDisposable
     private readonly int _baseColor = -1;
     private readonly bool _invalidMaterial;
     private readonly int _unitCount;
+    private LightUniforms? _lights;
     private int _handle;
 
     internal ShaderProgram(WindowApplication window, string vertexSource, string fragmentSource)
@@ -125,7 +126,7 @@ public sealed class ShaderProgram : IDisposable
     }
 
     /// <summary>
-    /// Bind an unlit material. Shaders use vec4 baseColor and optionally the pair
+    /// Bind a material. Shaders use vec4 baseColor and optionally the pair
     /// sampler2D baseTexture and float useBaseTexture. Unit zero is reserved for the color map.
     /// </summary>
     public void SetMaterial(Material material)
@@ -151,6 +152,24 @@ public sealed class ShaderProgram : IDisposable
             GL.Uniform1(sampler, 0);
             GL.Uniform1(enabled, material.BaseTexture == null ? 0f : 1f);
         }
+    }
+
+    /// <summary>Replace all lights. Supply linear RGB ambient, an optional sun and up to four point lights.</summary>
+    public void SetLights(Vector3 ambient, DirectionalLight sun = default, ReadOnlySpan<PointLight> points = default)
+    {
+        ObjectDisposedException.ThrowIf(_handle == 0, this);
+        if (!Lighting.Finite(ambient) || ambient.X < 0 || ambient.Y < 0 || ambient.Z < 0)
+            throw new ArgumentOutOfRangeException(nameof(ambient));
+        if (points.Length > Lighting.MaxPointLights)
+            throw new ArgumentOutOfRangeException(nameof(points));
+        foreach (var point in points)
+            if (point.Range <= 0)
+                throw new ArgumentException("Point lights must have a positive range.", nameof(points));
+
+        _window.RequireGraphicsContext();
+        _lights ??= new LightUniforms(_handle);
+        GL.UseProgram(_handle);
+        _lights.Upload(ambient, sun, points);
     }
 
     /// <summary>Send a System.Numerics row-vector transform to a GLSL mat4 for matrix * column vector.</summary>

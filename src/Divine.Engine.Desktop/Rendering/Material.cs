@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace Divine.Engine.Desktop.Rendering;
 
-/// <summary>Reusable unlit surface parameters. The caller retains ownership of the optional texture.</summary>
+/// <summary>Reusable surface parameters for lit or unlit shaders. The caller retains ownership of the optional texture.</summary>
 public sealed class Material
 {
     /// <summary>RGBA multiplier in the range [0, 1]. Blending is controlled separately.</summary>

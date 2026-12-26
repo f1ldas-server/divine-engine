@@ -144,6 +144,22 @@ def check_input(server, window, process):
                 and pixel_matches(window, x - 282, 384, (32, 18, 10)))
 
     wait_for(process, initial_view, "three visible cube faces")
+    def lit_view():
+        return (pixel_matches(window, 494, 431, (147, 167, 255))
+                and pixel_matches(window, 820, 430, (255, 255, 81))
+                and pixel_matches(window, 672, 238, (255, 247, 236))
+                and pixel_matches(window, 323, 565, (48, 49, 70)))
+
+    tap("l")
+    wait_for(process, lit_view, "warm and cool lights on the cube and floor")
+    tap("p")
+    wait_for(process, lambda: not pixel_matches(window, 494, 431, (147, 167, 255)), "orbiting lights")
+    tap("r")
+    wait_for(process, lit_view, "reset light positions")
+    tap("l")
+    wait_for(process, initial_view, "restored unlit cube")
+    print("Verified light colors, floor illumination, movement, reset and unlit mode.")
+
     # Keep height fixed. Changing aspect should preserve the projected cube size.
     for width in (576, 1344):
         window.configure(width=width, height=768)

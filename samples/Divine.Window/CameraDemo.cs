@@ -11,28 +11,44 @@ internal sealed class CameraDemo(WindowApplication window)
         layout(location = 0) in vec3 position;
         layout(location = 1) in vec3 vertexColor;
         layout(location = 2) in vec2 texCoord;
+        layout(location = 3) in vec3 normal;
         uniform mat4 viewProjection;
+        out vec3 worldPosition;
+        out vec3 worldNormal;
         out vec3 tint;
         out vec2 uv;
         void main()
         {
             gl_Position = viewProjection * vec4(position, 1.0);
+            worldPosition = position;
+            worldNormal = normal;
             tint = vertexColor;
             uv = texCoord;
         }
         """;
 
-    private const string FragmentSource = """
-        #version 330 core
+    private static readonly string FragmentSource = "#version 330 core\n" + Lighting.FragmentSource + "\n" + """
+        in vec3 worldPosition;
+        in vec3 worldNormal;
         in vec3 tint;
         in vec2 uv;
         uniform vec4 baseColor;
         uniform sampler2D baseTexture;
         uniform float useBaseTexture;
         uniform float drawGrid;
+        uniform float lit;
+        uniform float lamp;
         out vec4 color;
         void main()
         {
+            if (lamp > 0.5)
+            {
+                vec3 rgb = divinePointColor[int(lamp) - 1];
+                color = vec4(mix(rgb / max(max(rgb.r, rgb.g), rgb.b), vec3(1.0), 0.4) * tint, 1.0);
+                return;
+            }
+
+            vec3 light = lit > 0.5 ? divineLight(worldPosition, worldNormal) : vec3(1.0);
             if (drawGrid > 0.5)
             {
                 // A fixed world-space grid makes changes in distance and angle visible.
@@ -40,16 +56,22 @@ internal sealed class CameraDemo(WindowApplication window)
                 float fade = 1.0 - smoothstep(1.0, 9.0, length(uv));
                 float grid = 1.0 - smoothstep(0.0, 1.2, min(line.x, line.y));
                 vec3 navy = vec3(10, 18, 32) / 255.0;
-                color = vec4(navy + vec3(0.10, 0.21, 0.36) * fade * grid, 1.0);
+                vec3 lines = vec3(0.10, 0.21, 0.36) * fade * grid;
+                vec3 floorColor = navy + lines;
+                if (lit > 0.5)
+                    floorColor = mix(navy, (vec3(0.18) + lines) * sqrt(light), fade);
+                color = vec4(floorColor, 1.0);
                 return;
             }
 
-            vec4 face = baseColor * vec4(tint, 1.0);
+            // The unlit view retains the original painted face tints for comparison.
+            vec4 face = baseColor * vec4(lit > 0.5 ? sqrt(light) : tint, 1.0);
             if (useBaseTexture > 0.5)
                 face *= texture(baseTexture, uv);
             vec2 edge = min(uv, 1.0 - uv) / fwidth(uv);
             float inside = smoothstep(0.0, 1.6, min(edge.x, edge.y));
-            color = vec4(mix(vec3(0.55, 0.86, 1.0), face.rgb, inside), face.a);
+            vec3 rim = lit > 0.5 ? 0.85 * sqrt(light) : vec3(0.55, 0.86, 1.0);
+            color = vec4(mix(rim, face.rgb, inside), face.a);
         }
         """;
 
@@ -63,6 +85,9 @@ internal sealed class CameraDemo(WindowApplication window)
     private Texture2D? _lagoon, _magma;
     private (Material Textured, Material Solid)[] _presets = [];
     private int _selected;
+    private static readonly DirectionalLight Sun = new(new Vector3(0.5f, -1f, -0.2f), new Vector3(0.80f, 0.87f, 1f), 1.15f);
+    private bool _lit, _animateLights;
+    private float _lightAngle;
 
     public bool Active { get; private set; }
 
@@ -79,7 +104,7 @@ internal sealed class CameraDemo(WindowApplication window)
         ];
         _cube = CreateCube();
 
-        static MeshVertex Ground(float x, float z) => new(new Vector3(x, -1.3f, z), Vector3.One, new Vector2(x, z));
+        static MeshVertex Ground(float x, float z) => new(new Vector3(x, -1.3f, z), Vector3.One, new Vector2(x, z), Vector3.UnitY);
         _grid = window.CreateMesh([
             Ground(-10, -10), Ground(-10, 10), Ground(10, 10), Ground(10, -10)
         ], [0, 1, 2, 0, 2, 3]);
@@ -94,10 +119,10 @@ internal sealed class CameraDemo(WindowApplication window)
         {
             Vector3 center = Vector3.Cross(right, up);
             uint i = (uint)vertices.Count;
-            vertices.Add(new(center - right + up, color, Vector2.Zero));
-            vertices.Add(new(center - right - up, color, Vector2.UnitY));
-            vertices.Add(new(center + right - up, color, Vector2.One));
-            vertices.Add(new(center + right + up, color, Vector2.UnitX));
+            vertices.Add(new(center - right + up, color, Vector2.Zero, center));
+            vertices.Add(new(center - right - up, color, Vector2.UnitY, center));
+            vertices.Add(new(center + right - up, color, Vector2.One, center));
+            vertices.Add(new(center + right + up, color, Vector2.UnitX, center));
             indices.AddRange([i, i + 1, i + 2, i, i + 2, i + 3]);
         }
 
@@ -115,6 +140,8 @@ internal sealed class CameraDemo(WindowApplication window)
         _yaw = 0.56f;
         _pitch = 0.40f;
         _distance = 5.6f;
+        _lightAngle = 0;
+        _animateLights = false;
     }
 
     public void UpdateInput(InputState input)
@@ -132,6 +159,10 @@ internal sealed class CameraDemo(WindowApplication window)
         if (!Active)
             return;
 
+        if (keys.WasPressed(Key.L))
+            _lit = !_lit;
+        if (keys.WasPressed(Key.P) && _lit)
+            _animateLights = !_animateLights;
         if (keys.WasPressed(Key.D1))
             _selected = 0;
         if (keys.WasPressed(Key.D2))
@@ -168,13 +199,38 @@ internal sealed class CameraDemo(WindowApplication window)
         float radius = _distance * MathF.Cos(_pitch);
         var eye = new Vector3(radius * MathF.Sin(_yaw), _distance * MathF.Sin(_pitch), radius * MathF.Cos(_yaw));
         _camera.LookAt(eye, Vector3.Zero, Vector3.UnitY);
-        _program!.SetMatrix4("viewProjection", _camera.GetViewProjection((float)width / height));
+        var viewProjection = _camera.GetViewProjection((float)width / height);
+        _program!.SetMatrix4("viewProjection", viewProjection);
+        _program.SetFloat("lit", _lit ? 1 : 0);
+        _program.SetFloat("lamp", 0);
+        Span<PointLight> lamps = stackalloc PointLight[2];
+        if (_lit)
+        {
+            if (_animateLights)
+                _lightAngle = (_lightAngle + dt * 0.9f) % MathF.Tau;
+            var orbit = Matrix4x4.CreateRotationY(_lightAngle);
+            lamps[0] = new(Vector3.Transform(new Vector3(-1.6f, -0.25f, 1.8f), orbit), new(1f, 0.17f, 0.035f), 4, 6);
+            lamps[1] = new(Vector3.Transform(new Vector3(2.1f, -0.25f, -0.3f), orbit), new(0.025f, 0.55f, 1f), 4, 6);
+            _program.SetLights(new Vector3(0.045f, 0.055f, 0.09f), Sun, lamps);
+        }
+
         var preset = _presets[_selected];
         _program.SetMaterial(_textured ? preset.Textured : preset.Solid);
         _program.SetFloat("drawGrid", 0);
         _cube!.Draw();
         _program.SetFloat("drawGrid", 1);
         _grid!.Draw();
+        if (_lit)
+        {
+            // Draw small markers at the actual light positions using the same mesh.
+            for (int i = 0; i < lamps.Length; i++)
+            {
+                var model = Matrix4x4.CreateScale(0.085f) * Matrix4x4.CreateTranslation(lamps[i].Position);
+                _program.SetMatrix4("viewProjection", model * viewProjection);
+                _program.SetFloat("lamp", i + 1);
+                _cube.Draw();
+            }
+        }
     }
 
     public void Shutdown()

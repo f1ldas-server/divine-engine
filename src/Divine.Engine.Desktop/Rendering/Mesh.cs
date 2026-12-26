@@ -4,15 +4,17 @@ using OpenTK.Graphics.OpenGL4;
 
 namespace Divine.Engine.Desktop.Rendering;
 
-/// <summary>Interleaved XYZ position, RGB color and UV coordinates at shader locations 0, 1 and 2.</summary>
+/// <summary>Position, color, UV and normal at locations 0 through 3. Missing normals default to zero.</summary>
 [StructLayout(LayoutKind.Sequential)]
-public readonly struct MeshVertex(Vector3 position, Vector3 color, Vector2 texCoord)
+public readonly struct MeshVertex(Vector3 position, Vector3 color, Vector2 texCoord, Vector3 normal)
 {
+    public MeshVertex(Vector3 position, Vector3 color, Vector2 texCoord) : this(position, color, texCoord, Vector3.Zero) { }
     public MeshVertex(Vector3 position, Vector3 color) : this(position, color, Vector2.Zero) { }
 
     public readonly Vector3 Position = position;
     public readonly Vector3 Color = color;
     public readonly Vector2 TexCoord = texCoord;
+    public readonly Vector3 Normal = normal;
 }
 
 /// <summary>Static indexed triangles owned by the creating window's OpenGL context.</summary>
@@ -41,9 +43,9 @@ public sealed class Mesh : IDisposable
         int indexBytes = checked(indices.Length * sizeof(uint));
         foreach (ref readonly var vertex in vertices.AsSpan())
         {
-            if (!IsFinite(vertex.Position) || !IsFinite(vertex.Color)
+            if (!IsFinite(vertex.Position) || !IsFinite(vertex.Color) || !IsFinite(vertex.Normal)
                 || !float.IsFinite(vertex.TexCoord.X) || !float.IsFinite(vertex.TexCoord.Y))
-                throw new ArgumentException("Positions, colors and texture coordinates must be finite.", nameof(vertices));
+                throw new ArgumentException("Positions, colors, normals and texture coordinates must be finite.", nameof(vertices));
         }
         foreach (uint index in indices)
         {
@@ -75,6 +77,9 @@ public sealed class Mesh : IDisposable
             GL.VertexAttribPointer(2, 2, VertexAttribPointerType.Float, false, stride,
                 Marshal.OffsetOf<MeshVertex>(nameof(MeshVertex.TexCoord)));
             GL.EnableVertexAttribArray(2);
+            GL.VertexAttribPointer(3, 3, VertexAttribPointerType.Float, false, stride,
+                Marshal.OffsetOf<MeshVertex>(nameof(MeshVertex.Normal)));
+            GL.EnableVertexAttribArray(3);
 
             // The element buffer binding belongs to the VAO. Keep it attached.
             Upload(BufferTarget.ElementArrayBuffer, _indices, indexBytes, indices);
