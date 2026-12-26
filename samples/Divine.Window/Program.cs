@@ -20,6 +20,7 @@ static void Start(EngineLogger logger)
 
     app.InputUpdated += input =>
     {
+        renderer.Camera.UpdateInput(input);
         if (!input.IsFocused)
         {
             scroll = 0;
@@ -32,10 +33,10 @@ static void Start(EngineLogger logger)
         else if (input.Keyboard.WasPressed(Key.Tab))
             app.SetCursorCaptured(!app.IsCursorCaptured);
 
-        if (input.Keyboard.WasPressed(Key.M))
+        if (!renderer.Camera.Active && input.Keyboard.WasPressed(Key.M))
             renderer.ShowGem = !renderer.ShowGem;
 
-        if (input.Keyboard.WasPressed(Key.T))
+        if (!renderer.Camera.Active && input.Keyboard.WasPressed(Key.T))
             renderer.ShowTexture = !renderer.ShowTexture;
 
         if (input.Keyboard.WasPressed(Key.F2))
@@ -49,7 +50,7 @@ static void Start(EngineLogger logger)
             };
         }
 
-        scroll += input.ScrollDelta.Y;
+        scroll = renderer.Camera.Active ? 0 : scroll + input.ScrollDelta.Y;
         int steps = (int)scroll;
         scroll -= steps;
         selected = (selected + steps % cursors.Count + cursors.Count) % cursors.Count;

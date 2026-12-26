@@ -41,6 +41,7 @@ internal sealed class TriangleRenderer(WindowApplication window)
     private Mesh? _gem;
     private Texture2D? _sunset;
 
+    public CameraDemo Camera { get; } = new(window);
     public bool ShowTexture { get; set; }
     public bool ShowGem { get; set; }
 
@@ -55,6 +56,7 @@ internal sealed class TriangleRenderer(WindowApplication window)
             ?? throw new InvalidOperationException("The sample sunset texture is missing.");
         _sunset = window.LoadTexture2D(image, TextureFilter.Nearest);
         _program.SetTexture("sunset", _sunset);
+        Camera.Initialize(_sunset);
 
         _triangle = window.CreateMesh(
         [
@@ -85,6 +87,12 @@ internal sealed class TriangleRenderer(WindowApplication window)
 
     public void Draw(int width, int height)
     {
+        if (Camera.Active)
+        {
+            Camera.Draw(width, height);
+            return;
+        }
+
         _program!.SetFloat("aspect", (float)width / height);
         _program.SetFloat("showTexture", ShowTexture ? 1f : 0f);
         (ShowGem ? _gem : _triangle)!.Draw();
@@ -92,6 +100,7 @@ internal sealed class TriangleRenderer(WindowApplication window)
 
     public void Shutdown()
     {
+        Camera.Shutdown();
         _gem?.Dispose();
         _triangle?.Dispose();
         _sunset?.Dispose();

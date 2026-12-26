@@ -31,14 +31,18 @@ def find_window(root):
     return None
 
 
+def pixel_matches(window, x, y, expected):
+    # Xvfb on the x64 runner stores pixels in BGR order with a padding byte.
+    pixel = window.get_image(x, y, 1, 1, X.ZPixmap, 0xFFFFFF)
+    return all(abs(actual - target) <= 2 for actual, target in zip(pixel.data[:3], expected))
+
+
 def has_frame(window, width, height, *, gem=False, textured=False):
     geometry = window.get_geometry()
     if (geometry.width, geometry.height) != (width, height):
         return False
-    # Xvfb on the x64 runner stores pixels in BGR order with a padding byte.
     def matches(x, y, expected):
-        pixel = window.get_image(x, y, 1, 1, X.ZPixmap, 0xFFFFFF)
-        return all(abs(actual - target) <= 2 for actual, target in zip(pixel.data[:3], expected))
+        return pixel_matches(window, x, y, expected)
 
     # The centroid interpolates all three vertex colors equally. Check the right
     # edge at mid-height too, so a missing aspect correction can't pass.
@@ -114,6 +118,34 @@ def check_input(server, window, process):
     wait_for(process, lambda: has_frame(window, 1344, 768), "original triangle")
     print("Verified sunset orientation, texture switching and reuse on both meshes.")
     print("Verified indexed gem facets and switching back to the triangle.")
+
+    # Sample the two sun discs, then use the solid faces to check camera movement.
+    tap("c")
+    wait_for(process, lambda: pixel_matches(window, 576, 385, (152, 236, 255))
+             and pixel_matches(window, 820, 360, (134, 142, 133)), "perspective sunset cube")
+    tap("t")
+
+    def initial_view():
+        return (pixel_matches(window, 672, 384, (255, 255, 255))
+                and pixel_matches(window, 820, 360, (224, 153, 133))
+                and pixel_matches(window, 672, 238, (255, 242, 217))
+                and pixel_matches(window, 390, 384, (32, 18, 10)))
+
+    wait_for(process, initial_view, "three visible cube faces")
+    for _ in range(3):
+        send(X.ButtonPress, 4)
+        send(X.ButtonRelease, 4)
+    wait_for(process, lambda: pixel_matches(window, 390, 384, (255, 255, 255)), "camera zoom")
+    send(X.KeyPress, key("Right"))
+    try:
+        wait_for(process, lambda: pixel_matches(window, 672, 384, (224, 153, 133)), "camera orbit")
+    finally:
+        send(X.KeyRelease, key("Right"))
+    tap("r")
+    wait_for(process, initial_view, "camera reset")
+    tap("c")
+    wait_for(process, lambda: has_frame(window, 1344, 768), "restored 2D triangle")
+    print("Verified perspective, occlusion, zoom, orbit, reset and return to 2D.")
 
     expect_rate("VSync")
     for mode, limit in [("Cap 60", 60), ("Cap 144", 144), ("Uncapped", None), ("VSync", None)]:

@@ -20,7 +20,11 @@ public sealed class WindowApplication : EngineApplication
     private Thread? _graphicsThread;
     private Vector2i _viewportSize;
     private bool _suspended;
+    private bool _depthActive;
     private WindowInput? _input;
+
+    /// <summary>Enable depth testing and clear depth before each draw. Off by default for 2D applications.</summary>
+    public bool DepthTestingEnabled { get; set; }
 
     /// <summary>Raised after native events and before presentation. Read the live state here.</summary>
     public event Action<InputState>? InputUpdated;
@@ -126,6 +130,7 @@ public sealed class WindowApplication : EngineApplication
             API = ContextAPI.OpenGL,
             APIVersion = new Version(3, 3),
             Profile = ContextProfile.Core,
+            DepthBits = 24,
             Flags = ContextFlags.ForwardCompatible,
             Vsync = FrameRateLimit is null ? VSyncMode.On : VSyncMode.Off
         });
@@ -185,7 +190,19 @@ public sealed class WindowApplication : EngineApplication
             _viewportSize = size;
         }
 
-        GL.Clear(ClearBufferMask.ColorBufferBit);
+        if (_depthActive != DepthTestingEnabled)
+        {
+            _depthActive = DepthTestingEnabled;
+            if (_depthActive)
+                GL.Enable(EnableCap.DepthTest);
+            else
+                GL.Disable(EnableCap.DepthTest);
+        }
+
+        var clear = ClearBufferMask.ColorBufferBit;
+        if (_depthActive)
+            clear |= ClearBufferMask.DepthBufferBit;
+        GL.Clear(clear);
         Rendering?.Invoke(size.X, size.Y);
         window.Context.SwapBuffers();
         if (_clock.Presented() && ShowFrameStats)

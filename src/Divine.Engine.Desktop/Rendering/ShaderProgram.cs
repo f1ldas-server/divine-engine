@@ -1,3 +1,4 @@
+using System.Numerics;
 using OpenTK.Graphics.OpenGL4;
 
 namespace Divine.Engine.Desktop.Rendering;
@@ -8,6 +9,7 @@ public sealed class ShaderProgram : IDisposable
     private readonly WindowApplication _window;
     private readonly Dictionary<string, int> _floats = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _samplers = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _matrices = new(StringComparer.Ordinal);
     private readonly int _unitCount;
     private int _handle;
 
@@ -38,11 +40,21 @@ public sealed class ShaderProgram : IDisposable
             for (int i = 0; i < count; i++)
             {
                 string name = GL.GetActiveUniform(_handle, i, out int size, out var type);
-                if (size == 1 && !name.Contains('[') && type is ActiveUniformType.Float or ActiveUniformType.Sampler2D)
+                if (size != 1 || name.Contains('['))
+                    continue;
+
+                var locations = type switch
+                {
+                    ActiveUniformType.Float => _floats,
+                    ActiveUniformType.Sampler2D => _samplers,
+                    ActiveUniformType.FloatMat4 => _matrices,
+                    _ => null
+                };
+                if (locations != null)
                 {
                     int location = GL.GetUniformLocation(_handle, name);
                     if (location >= 0)
-                        (type == ActiveUniformType.Float ? _floats : _samplers).Add(name, location);
+                        locations.Add(name, location);
                 }
             }
         }
@@ -101,6 +113,24 @@ public sealed class ShaderProgram : IDisposable
             throw new ArgumentException($"No active scalar float uniform named '{name}'.", nameof(name));
         Use();
         GL.Uniform1(location, value);
+    }
+
+    /// <summary>Send a System.Numerics row-vector transform to a GLSL mat4 for matrix * column vector.</summary>
+    public void SetMatrix4(string name, in Matrix4x4 value)
+    {
+        ObjectDisposedException.ThrowIf(_handle == 0, this);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (!_matrices.TryGetValue(name, out int location))
+            throw new ArgumentException($"No active mat4 uniform named '{name}'.", nameof(name));
+
+        // GL reads the rows as columns, transposing the transform exactly once.
+        var matrix = new OpenTK.Mathematics.Matrix4(
+            value.M11, value.M12, value.M13, value.M14,
+            value.M21, value.M22, value.M23, value.M24,
+            value.M31, value.M32, value.M33, value.M34,
+            value.M41, value.M42, value.M43, value.M44);
+        Use();
+        GL.UniformMatrix4(location, false, ref matrix);
     }
 
     /// <summary>Bind the program and leave the texture bound to the selected sampler unit.</summary>
