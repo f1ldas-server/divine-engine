@@ -24,6 +24,24 @@ For example, a deleted object might have used slot 12 at generation 1. Its repla
 
 Use one owning thread per registry. IDs are local to the running registry and should stay out of save files. The [entity registry tests](tests/Divine.Engine.Tests/EntityRegistryTests.cs) show the API in use. Run just those tests with `dotnet test Divine.Engine.slnx -c Release --filter FullyQualifiedName~EntityRegistryTests`.
 
+## Store entity components
+
+A component holds one kind of data about an entity. Define a C# struct for each kind, such as position or velocity. Call `registry.Components<T>()` with that type to get its [component store](src/Divine.Engine/Ecs/ComponentStore.cs). Each registry keeps a single store per type. An entity can have one position, one velocity, both or neither.
+
+| Operation | Behavior |
+| --- | --- |
+| `Add(id, value)` | Attaches the component. A duplicate throws `InvalidOperationException` and preserves the original. |
+| `Set(id, value)` | Adds or replaces the component. |
+| `Has(id)` | Checks whether the entity has this type. |
+| `TryGet(id, out value)` | Returns true and a copy when present. Returns false and the default value when missing. |
+| `Get(id)` | Returns a copy or throws `KeyNotFoundException` when missing. |
+| `Remove(id)` | Detaches this type and returns whether it existed. The entity stays alive. |
+| `Count` | Counts entities with this type in this registry. |
+
+Use `Set` to write back an edited copy. A component containing zeroes can still be present, so use the result of `TryGet` to check. Invalid IDs behave like missing components for reads and removal. Both writes reject invalid IDs with `ArgumentException`. Destroying an entity removes its components before its slot can be reused.
+
+See the [component tests](tests/Divine.Engine.Tests/ComponentStoreTests.cs) for complete examples. Run them with `dotnet test Divine.Engine.slnx -c Release --filter FullyQualifiedName~ComponentStoreTests`.
+
 ## Open the sample window
 
 With the .NET 10 SDK and an OpenGL 3.3 core-capable driver, run this from the repository root.

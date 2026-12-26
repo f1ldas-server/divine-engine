@@ -169,7 +169,15 @@ The core [EntityId](src/Divine.Engine/Ecs/EntityId.cs) is an immutable value. Eq
 
 [EntityRegistry](src/Divine.Engine/Ecs/EntityRegistry.cs) stores slots in a growable list. Each slot contains a generation and either an occupied marker or a link in the free list. Creation takes an available slot first and advances its generation, or appends a slot at generation one. Destroying an entity invalidates the occupied marker immediately. At the maximum generation the slot is retired permanently. Other live IDs retain their indices even when the list grows.
 
-Validation and destruction take constant time. Allocation takes amortized constant time. The table retains its capacity for reuse. Access each registry from one owning thread. Future component stores must check the full ID before using the index. Rendering visibility has no effect on identity.
+ID validation takes constant time. Allocation takes amortized constant time. The table retains its capacity for reuse. Access each registry and its stores from one owning thread. Rendering visibility has no effect on identity.
+
+## Component storage
+
+The registry creates one [ComponentStore](src/Divine.Engine/Ecs/ComponentStore.cs) per requested non-nullable value type. Each store has two dense lists, one for owners and one for values. A sparse index maps the entity slot to the dense row plus one, reserving zero for absence. Each page covers 1,024 slots and is allocated on the first write in that range. The page directory grows to cover the highest slot used by the type.
+
+Every access validates the full ID with the registry before indexing a page. Reads return a struct copy. Reference fields still point to the same objects. Storage does not dispose resources contained in a component. Row positions are internal because removing a component moves the last row into its place and updates the moved entity's index. Reads, replacement and removal take constant time. New entries can grow the lists or page directory. Allocated pages and list capacity stay available for reuse.
+
+Destroying a live entity visits each registered store before invalidating the slot. This costs one removal check per registered component type, independent of the entity count. Stale and foreign IDs cannot touch the new occupant. Removing a single component leaves the entity and its other components alive.
 
 ## Simulation and presentation
 

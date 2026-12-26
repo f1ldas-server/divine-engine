@@ -4,6 +4,8 @@
 
 ### Added
 
+- Typed component stores for entities. Attach, read, update and remove struct values independently. Destroying an entity clears all its components before its slot is reused.
+
 - Runtime entity IDs and a headless registry for creating, validating and releasing them. A reused slot receives a new generation, so stale references cannot delete its new occupant.
 
 - The globe camera now travels past the cloud layer to local terrain and an illustrated interior. Press P in the globe view for an automatic descent or use the wheel to travel either way.
