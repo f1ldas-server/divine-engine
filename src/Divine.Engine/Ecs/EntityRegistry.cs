@@ -1,7 +1,7 @@
 namespace Divine.Engine.Ecs;
 
 /// <summary>
-/// Issues entity IDs and owns their component stores. Use a single owning thread per registry.
+/// Issues entity IDs and owns their component stores and systems. Use a single owning thread per registry.
 /// </summary>
 public sealed class EntityRegistry
 {
@@ -17,8 +17,28 @@ public sealed class EntityRegistry
     private readonly Dictionary<Type, IComponentStore> _stores = [];
     private int _freeHead = End;
 
+    public EntityRegistry() => Systems = new SystemGroup(this);
+
+    /// <summary>Systems that run when the host explicitly updates this registry's group.</summary>
+    public SystemGroup Systems { get; }
+
     /// <summary>Number of currently live IDs.</summary>
     public int Count { get; private set; }
+
+    // A single sequence lets each query detect changes to any of its stores without a version array.
+    internal long MembershipVersion { get; private set; }
+    internal long RecordMembershipChange() => ++MembershipVersion;
+
+    /// <summary>Build a reusable query for entities carrying this component type.</summary>
+    public EntityQuery Query<T>() where T : struct => new(this, [Components<T>()], []);
+
+    /// <summary>Build a reusable query for entities carrying both component types.</summary>
+    public EntityQuery Query<TFirst, TSecond>() where TFirst : struct where TSecond : struct
+    {
+        var first = Components<TFirst>();
+        var second = Components<TSecond>();
+        return new(this, ReferenceEquals(first, second) ? [first] : [first, second], []);
+    }
 
     /// <summary>Return this registry's shared store for the component type, creating it on first use.</summary>
     public ComponentStore<T> Components<T>() where T : struct
