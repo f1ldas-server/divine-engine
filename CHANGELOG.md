@@ -4,6 +4,8 @@
 
 ### Added
 
+- The globe camera now travels past the cloud layer to local terrain and an illustrated interior. Press P in the globe view for an automatic descent or use the wheel to travel either way.
+
 - Screen-space mesh level of detail with frustum culling, a configurable switching margin and support for instanced batches.
 - Press C then G to explore a globe with 108 moons. Press B to see detail colors and D to compare triangle counts with full detail.
 

@@ -129,6 +129,12 @@ Larger projected sizes select finer meshes. On first use, pass −1 for the prev
 
 The [globe demo](samples/Divine.Window/LodDemo.cs) uses thresholds of 340 and 70 pixels and meshes with 9,024, 1,520 and 224 triangles. It reports submitted and equivalent full-detail counts through `WindowApplication.TriangleCounts`. Full-detail mode still culls and updates automatic history. The demo changes geometry in discrete steps. There is no mesh generation from arbitrary assets, blending between variants, terrain streaming or simulation throttling.
 
+### Globe descent
+
+[CameraDemo](samples/Divine.Window/CameraDemo.cs) extends zoom past the orbit limit only for the globe. It holds the orbital direction at a positive radius and passes the remaining travel separately to [PlanetDescent](samples/Divine.Window/PlanetDescent.cs). Automatic travel uses presentation time and stops near the core. Manual zoom cancels it. Reversing the path returns to the original instanced scene.
+
+The near view replaces the sphere with a curved 256 × 256 cell patch centered under the camera. Its vertex shader uses the orbital terrain noise, adds smaller ridges and estimates normals from nearby heights. The shader measures clearance from the surface at the center of the patch. A spherical cloud layer, horizon haze and sky provide atmospheric cues. The final view traces a widening shaft and a luminous sphere to illustrate the interior. This is a sample-only cutaway. There is no physical excavation, terrain streaming or simulation state. Orbit statistics are cleared while the near view is active.
+
 ## Perspective camera
 
 [PerspectiveCamera](src/Divine.Engine/Rendering/PerspectiveCamera.cs) uses System.Numerics in the core library. The default eye is at the origin looking down negative Z with positive Y up. `LookAt` replaces the pose only after validating it. The vertical field of view is in degrees. The lens requires positive, ordered near and far distances. Near and far map to OpenGL normalized depth −1 and +1 respectively. Compute the aspect ratio from drawable framebuffer pixels on each draw.

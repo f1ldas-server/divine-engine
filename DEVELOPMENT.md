@@ -1,6 +1,6 @@
 # Divine Engine development
 
-**Phase 2, Rendering, is complete on the feature branch.** Milestone 10 adds screen-space level of detail. Press **C** then **G** in the [desktop sample](README.md#try-level-of-detail), **B** for level colors and **D** to compare with full detail. Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 2, Rendering, is complete on the feature branch.** Milestone 10 adds screen-space level of detail. Press **C** then **G** in the [desktop sample](README.md#try-level-of-detail), **P** to descend through the atmosphere or **R** to reset. In orbit use **B** for level colors and **D** to compare with full detail. Read [AGENTS.md](AGENTS.md) before making changes.
 
 Existing mesh, instancing and shader APIs remain compatible. Level selection is opt-in. **Phase 3, Milestone 1 (entity IDs) awaits approval.**
 
@@ -28,6 +28,7 @@ Existing mesh, instancing and shader APIs remain compatible. Level selection is 
 | [Bounding boxes](src/Divine.Engine/Rendering/BoundingBox.cs) | Headless six-plane test for transformed local bounds |
 | [LOD selector](src/Divine.Engine/Rendering/LodSelector.cs) | Projected bounds, visibility, pixel thresholds and hysteresis |
 | [Mesh LOD group](src/Divine.Engine.Desktop/Rendering/MeshLodGroup.cs) | Non-owning variant references and shared bounds |
+| [Planet descent](samples/Divine.Window/PlanetDescent.cs) | Local terrain patch, sky, clouds and a reversible interior cutaway |
 | [Globe demo](samples/Divine.Window/LodDemo.cs) | Three sphere meshes, instance batches and triangle counts |
 | [LOD tests](tests/Divine.Engine.Tests/LodTests.cs) | Thresholds, clipping, lens changes, history and variant bounds |
 | [Instance data and draw API](src/Divine.Engine.Desktop/Rendering/Mesh.cs) | Shared geometry, separate instance attributes and one indexed draw per batch |
@@ -98,6 +99,7 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 ## Verification and limitations
 
+- [Globe descent CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51955209422) built .NET 10 Release with zero warnings and errors. All 67 headless and 11 software OpenGL tests passed. Xvfb checked clouds, a surface horizon, the cutaway, automatic travel toward the core and the return to orbit. The sample uses existing mesh and shader APIs with no dependency or game changes. The procedural patch is local and the cutaway is illustrative. Native Windows performance remains untested.
 - [Phase 2, Milestone 10 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51953614166) built .NET 10 Release with zero warnings and errors. All 67 headless and 11 software OpenGL tests passed. Xvfb verified 37,632 triangles compared with 848,256 at full detail in the starting view, and 24,416 triangles from far away. Native Windows hardware and FPS impact remain untested.
 - [Mesh level of detail](ARCHITECTURE.md#mesh-level-of-detail) switches between supplied variants without blending. The globe is a rendering example. Planetary terrain streaming, simulation detail and shadow level selection are outside this milestone. No new dependencies or game changes.
 - [Phase 2, Milestone 9 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51952439155) built .NET 10 Release with zero warnings and errors. All 62 headless and ten software OpenGL tests passed. Xvfb verified identical images when switching to one tower draw from 156 draws with culling, 441 without culling and 83 in portrait. Native Windows hardware and FPS gains remain untested.
