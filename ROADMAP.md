@@ -35,7 +35,8 @@ Complete one approved milestone at a time. Stop for approval before moving on.
 | 3 | Textures | Complete |
 | 4 | Perspective camera | Complete |
 | 5 | Materials | Complete |
-| 6 | Lights | Awaiting approval |
+| 6 | Lights | Complete |
+| 7 | Shadows | Awaiting approval |
 
 ## Engine phases
 

@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 2, Milestone 5 is complete.** Press **C** in the [desktop sample](README.md#switch-materials) and use **1**, **2** or **3** to switch materials. Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 2, Milestone 6 is complete.** Press **C** in the [desktop sample](README.md#try-the-lights), then **L** for lighting and **P** to animate the lamps. Read [AGENTS.md](AGENTS.md) before making changes.
 
-Existing shaders can continue using their own uniforms. The material API is optional. **Phase 2, Milestone 6 (lights) awaits approval.**
+Existing vertex constructors and unlit shaders still work. Normals increase the vertex stride from 32 to 44 bytes. Rebuild consumers and update any custom code that assumes the old memory layout. **Phase 2, Milestone 7 (shadows) awaits approval.**
 
 ## Repository contents
 
@@ -25,7 +25,9 @@ Existing shaders can continue using their own uniforms. The material API is opti
 | [Perspective camera](src/Divine.Engine/Rendering/PerspectiveCamera.cs) | Right-handed view, vertical field of view and OpenGL projection |
 | [Camera tests](tests/Divine.Engine.Tests/PerspectiveCameraTests.cs) | Lens, pose, aspect ratio, shader matrix and depth checks |
 | [Camera demo](samples/Divine.Window/CameraDemo.cs) | Orbit and zoom controls, cube, [Lagoon](samples/Divine.Window/Lagoon.png) and [Magma](samples/Divine.Window/Magma.png) surfaces and reference grid |
-| [Material](src/Divine.Engine.Desktop/Rendering/Material.cs) | Shared unlit color and optional 2D texture |
+| [Lights](src/Divine.Engine.Desktop/Rendering/Lighting.cs) | Directional and point lights, shared diffuse GLSL and cached uniforms |
+| [Lighting tests](tests/Divine.Engine.Tests/LightingTests.cs) | Light and normal validation, GPU readback, range and replacement |
+| [Material](src/Divine.Engine.Desktop/Rendering/Material.cs) | Shared surface color and optional 2D texture |
 | [Material tests](tests/Divine.Engine.Tests/MaterialTests.cs) | Channel validation, shader compatibility, binding and resource lifetime |
 | [Shader program](src/Divine.Engine.Desktop/Rendering/ShaderProgram.cs) | Vertex and fragment compilation, linking, binding, matrices, float uniforms, 2D samplers and materials |
 | [Mesh](src/Divine.Engine.Desktop/Rendering/Mesh.cs) | Static vertex and index buffers, drawing and disposal |
@@ -81,12 +83,15 @@ Run `python3 .github/check_docs.py` from the repository root with Python 3.9 or 
 
 CI restores [Divine.Engine.slnx](Divine.Engine.slnx), builds Release and runs VSTest without rebuilding. Keep all projects in the solution. Mark GPU-dependent tests with the `GPU` value for `Category` or `TestCategory` and run them separately on suitable hardware. See the [README](README.md) for local commands.
 
-The separate desktop step runs the GPU tests and then the built sample under Xvfb with Mesa software OpenGL. The sample check uses the Ubuntu system Python with python3-xlib and a 24-bit X11 display. It samples the triangle and background before and after a resize, then verifies three gem facets, the sunset on both shapes and the return to the original triangle. The 3D check samples visible cube faces, resizes the window, zooms, orbits, resets and switches back to 2D. It also checks changing materials on the cube and restoring the sunset on the triangle. See the [CI workflow](.github/workflows/ci.yml) for the exact commands.
+The separate desktop step runs the GPU tests and then the built sample under Xvfb with Mesa software OpenGL. The sample check uses the Ubuntu system Python with python3-xlib and a 24-bit X11 display. It samples the triangle and background before and after a resize, then verifies three gem facets, the sunset on both shapes and the return to the original triangle. The 3D check samples visible cube faces, resizes the window, zooms, orbits, resets and switches back to 2D. It also checks light colors, lamp movement and reset, changing materials and restoring the sunset on the triangle. See the [CI workflow](.github/workflows/ci.yml) for the exact commands.
 
 ## Verification and limitations
 
+- [Phase 2, Milestone 6 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51948732695) built .NET 10 Release with zero warnings and errors. All 57 headless and seven software OpenGL tests passed. Xvfb verified colored illumination on the cube and grid, lamp motion, reset and restoration of the unlit view. Native Windows hardware remains untested for this milestone.
+- [Lights](ARCHITECTURE.md#lights) support ambient RGB, one sun and up to four local lights per draw. Lighting is diffuse with no shadows. No new dependencies, core library changes or game changes.
+
 - [Phase 2, Milestone 5 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51938407254) built .NET 10 Release with zero warnings and errors. All 54 headless and six software OpenGL tests passed. Xvfb verified all three cube presets, solid tints and restoration of the 2D sunset. Native Windows hardware remains untested for this milestone.
-- [Materials](ARCHITECTURE.md#materials) are unlit and support one optional color map on unit zero. The caller owns the texture. No new dependencies, core library changes or game changes.
+- [Materials](ARCHITECTURE.md#materials) support one optional color map on unit zero. The caller owns the texture. No new dependencies, core library changes or game changes.
 
 - [Phase 2, Milestone 4 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51937459568) built .NET 10 Release with zero warnings and errors. All 52 headless and five software OpenGL tests passed. Xvfb verified visible cube faces, portrait and landscape proportions, zoom, keyboard orbit, reset and the return to 2D. Native Windows hardware and mouse drag still need manual verification.
 - The [camera](ARCHITECTURE.md#perspective-camera) uses single-precision positions and finite clip planes. The demo limits pitch to stay above the grid. No new dependencies or game changes.
@@ -109,6 +114,6 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 If using a downloaded ZIP, extract the updated archive into a fresh folder and run the [sample](README.md#open-the-sample-window) from the directory containing Divine.Engine.slnx.
 
-The original Windows engine checkout was synchronized before Phase 2. Local `main` fast-forwarded to `33316ca` and passed `git fsck --full --strict`. The materials branch starts at camera commit `5b28285` from [PR #11](https://github.com/f1ldas-server/divine-engine/pull/11). The camera branch starts at texture commit `64f2460` from [PR #10](https://github.com/f1ldas-server/divine-engine/pull/10). The texture branch starts at mesh commit `578f346` from [PR #9](https://github.com/f1ldas-server/divine-engine/pull/9). The mesh branch starts at shader commit `0974dd2` from [PR #8](https://github.com/f1ldas-server/divine-engine/pull/8). The shader branch starts at the Phase 1 configuration commit `2f96dc4` from [PR #7](https://github.com/f1ldas-server/divine-engine/pull/7). Before resuming, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
+The original Windows engine checkout was synchronized before Phase 2. Local `main` fast-forwarded to `33316ca` and passed `git fsck --full --strict`. The lights branch starts at material commit `547ccdd` from [PR #12](https://github.com/f1ldas-server/divine-engine/pull/12). The materials branch starts at camera commit `5b28285` from [PR #11](https://github.com/f1ldas-server/divine-engine/pull/11). The camera branch starts at texture commit `64f2460` from [PR #10](https://github.com/f1ldas-server/divine-engine/pull/10). The texture branch starts at mesh commit `578f346` from [PR #9](https://github.com/f1ldas-server/divine-engine/pull/9). The mesh branch starts at shader commit `0974dd2` from [PR #8](https://github.com/f1ldas-server/divine-engine/pull/8). The shader branch starts at the Phase 1 configuration commit `2f96dc4` from [PR #7](https://github.com/f1ldas-server/divine-engine/pull/7). Before resuming, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
 
 On a clean `main` with no local-only commits, run `git merge --ff-only origin/main`. Preserve any local work and investigate divergence before proceeding. Confirm that `git rev-parse HEAD origin/main` prints identical IDs, then run `git fsck --full --strict` and the documentation check above.

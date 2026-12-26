@@ -14,7 +14,7 @@ dotnet build Divine.Engine.slnx --configuration Release --no-restore
 dotnet test Divine.Engine.slnx --configuration Release --no-build --filter "Category!=GPU&TestCategory!=GPU"
 ```
 
-On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests** on a desktop with OpenGL 3.3 support. To run just the graphics tests from the command line, use `dotnet test Divine.Engine.slnx -c Release --no-build --filter "TestCategory=GPU"`. Six small test windows open and close automatically.
+On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests** on a desktop with OpenGL 3.3 support. To run just the graphics tests from the command line, use `dotnet test Divine.Engine.slnx -c Release --no-build --filter "TestCategory=GPU"`. Seven small test windows open and close automatically.
 
 ## Open the sample window
 
@@ -37,6 +37,12 @@ Press **C** in [Divine.Window](samples/Divine.Window/Program.cs) to see a sunset
 The [camera demo](samples/Divine.Window/CameraDemo.cs) uses a 48° vertical field of view. Resize the window and watch the horizontal view expand or contract while the cube keeps its proportions. The grid stays behind the cube where the two overlap.
 
 For your own scene, enable `window.DepthTestingEnabled`, construct a `PerspectiveCamera` and call `LookAt` with the eye, target and up vector. During rendering, pass the framebuffer width divided by its height as a floating-point ratio to `GetViewProjection`. Upload the result with `ShaderProgram.SetMatrix4`. See [camera conventions](ARCHITECTURE.md#perspective-camera) for matrix order and clipping.
+
+## Try the lights
+
+Press **C** for the cube, **T** for solid faces and **L** to enable lighting. The small orange and blue cubes mark the point lights. Watch the warm and cool patches on the floor and cube as you press **P** to start or pause their orbit. Press **T** again to try the textured materials. **R** resets the camera and stops the lamps at their starting positions. **L** restores the original unlit view.
+
+To use lighting on a mesh, supply a fourth `MeshVertex` argument for the surface normal. Pass position and normal in world space to the fragment shader. Insert `Lighting.FragmentSource` after the version directive, multiply the surface color by the result of `divineLight` in linear space and call `ShaderProgram.SetLights` before drawing. The [full demo](samples/Divine.Window/CameraDemo.cs) shows how the lighting and material controls work together. See the [lighting conventions](ARCHITECTURE.md#lights) for details.
 
 ## Use a shader program
 
@@ -126,7 +132,9 @@ Move the pointer inside the window. The [Moga White theme](src/Divine.Engine.Des
 | C | Switch between 2D and the [3D camera demo](#try-the-perspective-camera) |
 | Left drag or arrows in 3D | Orbit the cube |
 | Wheel or W/S in 3D | Move closer or farther away |
-| R in 3D | Reset camera angle and distance |
+| L in 3D | Toggle lighting |
+| P while lit | Start or pause the lamps |
+| R in 3D | Reset the camera and stop the lamps at their starting positions |
 | Tab | Toggle mouse capture. The cursor disappears while captured. |
 | Escape or switch away | Release capture |
 

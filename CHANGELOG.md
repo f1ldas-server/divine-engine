@@ -4,6 +4,9 @@
 
 ### Added
 
+- Optional mesh normals and reusable diffuse lighting with ambient color, a directional light and up to four colored point lights.
+- Press L in the 3D demo to toggle lighting and P to start or pause the orbiting lamps. The mesh vertex stride is now 44 bytes. Rebuild consumers that assume the previous 32-byte layout.
+
 - Reusable unlit materials with an RGBA tint and optional texture. Shader programs validate the material uniforms before binding.
 - Press 1, 2 or 3 in the 3D demo to switch between Sunset, Lagoon and Magma. Press T for solid colors.
 

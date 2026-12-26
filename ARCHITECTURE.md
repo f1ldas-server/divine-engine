@@ -55,7 +55,7 @@ The desktop host raises `GraphicsInitialized` once the context is ready. It rais
 
 ## Indexed meshes
 
-[Mesh](src/Divine.Engine.Desktop/Rendering/Mesh.cs) owns a vertex array, an interleaved static vertex buffer and a 32-bit unsigned element buffer. The public vertex format uses XYZ position at location 0, RGB color at location 1 and UV texture coordinates at location 2. The desktop library owns the OpenGL handles. The core library stays independent of OpenTK.
+[Mesh](src/Divine.Engine.Desktop/Rendering/Mesh.cs) owns a vertex array, an interleaved static vertex buffer and a 32-bit unsigned element buffer. The public vertex format uses XYZ position at location 0, RGB color at location 1, UV texture coordinates at location 2 and a normal at location 3. The stride is 44 bytes. The two older constructors supply a zero normal. The desktop library owns the OpenGL handles. The core library stays independent of OpenTK.
 
 Creation validates finite components, buffer sizes, complete triangles and index bounds before accessing OpenGL. Upload restores the previous vertex array and array buffer. Each vertex array keeps its own element binding. A failed upload releases any allocated objects. The source arrays stay with the caller.
 
@@ -83,7 +83,15 @@ The first input row maps to V = 0. No row flip or color space conversion is requ
 | `baseTexture` | `sampler2D` | Texture unit zero |
 | `useBaseTexture` | `float` | 1 for textured, 0 for solid |
 
-A solid draw leaves the unit's texture binding untouched. The shader must skip sampling when `useBaseTexture` is zero. Applying a textured material restores its map on unit zero and preserves the active texture selector. Matrices and other uniforms remain independent. Materials do not enable blending or provide lighting. The [cube sample](samples/Divine.Window/CameraDemo.cs) multiplies the surface by the face's vertex tint.
+A solid draw leaves the unit's texture binding untouched. The shader must skip sampling when `useBaseTexture` is zero. Applying a textured material restores its map on unit zero and preserves the active texture selector. Matrices and other uniforms remain independent. Materials do not enable blending or provide lighting. The [cube sample](samples/Divine.Window/CameraDemo.cs) uses painted vertex tints when unlit and computes diffuse illumination when lit.
+
+## Lights
+
+[Lighting](src/Divine.Engine.Desktop/Rendering/Lighting.cs) supplies a GLSL 330 fragment helper. Pass world-space position and normal to `divineLight`. If a model transforms the mesh, transform its normal by the inverse transpose of the linear part of the model matrix. The helper normalizes the interpolated normal. A zero normal receives only ambient light.
+
+`ShaderProgram.SetLights` replaces the ambient RGB, one optional directional light and up to four point lights. It checks active uniform types and sizes on first use and caches locations per program. Omitting the sun or the points clears their contribution. Light colors and intensity are finite, nonnegative linear values. A directional light's direction follows its rays. Each point light needs a finite world position and a positive finite range.
+
+The returned RGB factor combines ambient and Lambert diffuse light. A point light at distance d below range r uses attenuation `(1 - (d/r)²)² / (1 + d²)`. Coincident points have no direction and contribute zero. Light falls to zero at the range boundary. No occlusion, specular term or automatic color conversion is applied. The sample approximates gamma 2 by multiplying its display-space color by the square root of the lighting factor. The lamp orbit uses presentation time only.
 
 ## Perspective camera
 
