@@ -11,10 +11,10 @@ Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Ru
 ```sh
 dotnet restore Divine.Engine.slnx
 dotnet build Divine.Engine.slnx --configuration Release --no-restore
-dotnet test Divine.Engine.slnx --configuration Release --no-build
+dotnet test Divine.Engine.slnx --configuration Release --no-build --filter "Category!=GPU&TestCategory!=GPU"
 ```
 
-On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests**.
+On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests** on a desktop with OpenGL 3.3 support. To run just the graphics tests from the command line, use `dotnet test Divine.Engine.slnx -c Release --no-build --filter "TestCategory=GPU"`. Two small test windows open and close automatically.
 
 ## Open the sample window
 
@@ -26,9 +26,19 @@ dotnet run --project samples/Divine.Window --configuration Release
 
 In Visual Studio, right-click **Divine.Window** in Solution Explorer, choose **Set as Startup Project**, then press **Ctrl+F5**.
 
-The [sample](samples/Divine.Window/Program.cs) opens by default in a resizable **Divine Engine** window with a 1280 × 720 client area. The solid dark navy background is intentional. Resize the window, minimize and restore it, then use the title bar's close button. The process should exit cleanly.
+The [sample](samples/Divine.Window/Program.cs) opens by default in a resizable **Divine Engine** window with a 1280 × 720 client area. Look for a triangle with a cyan tip and blue and pink corners on a dark navy background. Resize the window from landscape to portrait. The triangle should keep its shape. Minimize and restore the window, then use the title bar's close button. The process should exit cleanly.
 
 After about half a second, the title shows measured FPS, the last frame interval in milliseconds and the active mode. Press **F2** to cycle through **VSync → 60 FPS → 144 FPS → uncapped → VSync**. Give each mode half a second to collect a fresh sample. A cap sets a maximum. Display drivers, load and timer precision can lower the actual rate.
+
+## Use a shader program
+
+The [triangle renderer](samples/Divine.Window/TriangleRenderer.cs) contains both GLSL 330 sources and a complete draw call. Subscribe to the following events before calling `WindowApplication.Run()`.
+
+1. In `GraphicsInitialized`, call `window.CreateShaderProgram(vertexSource, fragmentSource)`. Compilation and link failures include the stage and the driver's diagnostic in the exception.
+2. In `Rendering(width, height)`, call `program.Use()` before drawing. The sample calls `program.SetFloat("aspect", (float)width / height)`, which binds the program and updates the uniform in one step. The dimensions are in framebuffer pixels.
+3. In `GraphicsShutdown`, dispose the program and other graphics resources. Allow for partial initialization when a shader fails.
+
+Keep all three operations on the window thread. See the [shader lifetime rules](ARCHITECTURE.md#shader-programs) for details.
 
 ## Configure the sample
 

@@ -10,7 +10,7 @@
 | 4 | Establish the documentation and Git ignore rules | Complete |
 | 5 | Write persistent development instructions in [AGENTS.md](AGENTS.md) | Complete |
 | 6 | Configure basic continuous integration | Complete |
-| 7 | Verify the initial project structure, commits and remote synchronization | Verified on GitHub and in the cloud. Windows sync pending. |
+| 7 | Verify the initial project structure, commits and remote synchronization | Verified on GitHub, in the cloud and on Windows |
 
 Complete one approved milestone at a time. Stop for approval before moving on.
 
@@ -25,6 +25,13 @@ Complete one approved milestone at a time. Stop for approval before moving on.
 | 5 | Frame timing | Complete |
 | 6 | Logging and error handling | Complete |
 | 7 | Configuration management | Complete |
+
+## Phase 2 - Rendering
+
+| Milestone | Work | Status |
+| --- | --- | --- |
+| 1 | Shader programs | Complete |
+| 2 | Meshes | Awaiting approval |
 
 ## Engine phases
 

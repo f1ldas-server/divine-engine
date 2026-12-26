@@ -15,5 +15,6 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Divine.Engine/Divine.Engine.csproj" />
+    <ProjectReference Include="../../src/Divine.Engine.Desktop/Divine.Engine.Desktop.csproj" />
   </ItemGroup>
 </Project>

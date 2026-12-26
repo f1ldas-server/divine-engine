@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 1, Milestone 7 is complete.** Applications can opt into lifecycle logging. The desktop sample writes [session logs](README.md#find-a-session-log) and reports managed failures. Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 2, Milestone 1 is complete.** The desktop sample uses a [shader program](README.md#use-a-shader-program) to draw a triangle. Read [AGENTS.md](AGENTS.md) before making changes.
 
-The [sample](README.md#configure-the-sample) uses the package-free .NET 10 configuration store. Existing applications need no changes. **Phase 2, Milestone 1 (shaders) awaits approval.**
+The graphics callbacks are optional. Existing applications need no changes. **Phase 2, Milestone 2 (meshes) awaits approval.**
 
 ## Repository contents
 
@@ -22,6 +22,9 @@ The [sample](README.md#configure-the-sample) uses the package-free .NET 10 confi
 | [Lifecycle tests](tests/Divine.Engine.Tests/EngineApplicationTests.cs) | Callback ordering, cancellation, reentry and failure handling |
 | [Desktop project](src/Divine.Engine.Desktop/Divine.Engine.Desktop.csproj) | OpenTK dependencies and core project reference |
 | [WindowApplication](src/Divine.Engine.Desktop/WindowApplication.cs) | Native events, framebuffer presentation and disposal |
+| [Shader program](src/Divine.Engine.Desktop/Rendering/ShaderProgram.cs) | Vertex and fragment compilation, linking, binding and float uniforms |
+| [Triangle renderer](samples/Divine.Window/TriangleRenderer.cs) | GLSL sources, framebuffer aspect correction and procedural drawing |
+| [Shader tests](tests/Divine.Engine.Tests/ShaderProgramTests.cs) | Headless validation and separate OpenGL failure, recovery and lifetime checks |
 | [Input state](src/Divine.Engine/Input/InputState.cs) and [codes](src/Divine.Engine/Input/Key.cs) | Per-update transitions, motion and wheel deltas |
 | [Window input](src/Divine.Engine.Desktop/WindowInput.cs) | Native events, focus and cursor capture |
 | [Moga White cursors](src/Divine.Engine.Desktop/Cursors/README.md) | Embedded artwork, source credit and distribution caveat |
@@ -29,7 +32,7 @@ The [sample](README.md#configure-the-sample) uses the package-free .NET 10 confi
 | [Window sample](samples/Divine.Window/Program.cs) | Runnable launcher, frame rate modes and cursor controls |
 | [Sample diagnostics](samples/Divine.Window/SampleDiagnostics.cs) | Local session files, standard error, exit code and Windows error dialog |
 | [Window smoke check](.github/check_window.py) | Virtual-display integration check |
-| [Test project](tests/Divine.Engine.Tests/Divine.Engine.Tests.csproj) | MSTest runner and project reference to the library |
+| [Test project](tests/Divine.Engine.Tests/Divine.Engine.Tests.csproj) | MSTest runner and references to the core and desktop libraries |
 | [Assembly tests](tests/Divine.Engine.Tests/EngineAssemblyTests.cs) | Load, target framework, output type and dependency checks |
 | [AGENTS.md](AGENTS.md) | Scope, ownership, Git workflow, verification and reporting rules |
 | [README.md](README.md) | Project scope and local checkout instructions |
@@ -68,21 +71,23 @@ Run `python3 .github/check_docs.py` from the repository root with Python 3.9 or 
 
 CI restores [Divine.Engine.slnx](Divine.Engine.slnx), builds Release and runs VSTest without rebuilding. Keep all projects in the solution. Mark GPU-dependent tests with the `GPU` value for `Category` or `TestCategory` and run them separately on suitable hardware. See the [README](README.md) for local commands.
 
-The separate desktop smoke step runs the built sample under Xvfb with Mesa software OpenGL. The check uses the Ubuntu system Python with python3-xlib and a 24-bit X11 display. See the [CI workflow](.github/workflows/ci.yml) for the exact command.
+The separate desktop step runs the GPU tests and then the built sample under Xvfb with Mesa software OpenGL. The sample check uses the Ubuntu system Python with python3-xlib and a 24-bit X11 display. It samples the triangle and background before and after a resize. See the [CI workflow](.github/workflows/ci.yml) for the exact commands.
 
 ## Verification and limitations
+
+- Phase 2, Milestone 1 passed a Windows .NET 10.0.405 Release build with zero warnings and errors, 41 headless tests and two OpenGL tests. A local framebuffer check using the sample renderer on the RTX 2050 read RGB (119, 132, 245) at the centroid and (10, 18, 32) outside the triangle at 1280 × 720 and 480 × 720.
+- [Shader programs](ARCHITECTURE.md#shader-programs) accept source strings and expose scalar float updates. The sample uses an empty vertex array and generates positions in GLSL. The engine has no mesh API yet. No new packages or game changes.
 
 - [Milestone 7 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51922485704) built Release with zero warnings and errors. All 39 headless tests passed. Xvfb verified that the F2 cap survives a restart and invalid settings remain untouched. Unavailable storage did not prevent clean exit. Native Windows behavior remains unverified.
 - [Milestone 6 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51835328607) built Release with zero warnings and zero errors. All 29 headless tests passed. Xvfb verified session files, normal shutdown, input, cursor animation and frame timing. Unsupported OpenGL and missing display checks verified stack traces, standard error and exit code 1. A blocked log path still allowed normal window operation.
 - The [desktop host](ARCHITECTURE.md#desktop-window) assumes sole ownership of the GLFW error callback. The Windows dialog needs a manual check on Windows. The sample keeps log files until manually removed.
 - Software caps are upper bounds. The virtual display cannot verify physical VSync or laptop performance. See [frame timing](ARCHITECTURE.md#frame-timing) for the reset and sampling rules.
-- No new packages or game changes. The engine uses physical key positions and client-area 32 × 32 cursors. The original Windows machine and high-DPI behavior remain unverified. Confirm the [artwork terms](src/Divine.Engine.Desktop/Cursors/README.md) before public distribution.
-- Direct fetch in the cloud failed certificate validation. The GitHub connector supplied the branch, history and file IDs for comparison. Keep certificate verification enabled.
+- The engine uses physical key positions and client-area 32 × 32 cursors. High-DPI behavior remains unverified. Confirm the [artwork terms](src/Divine.Engine.Desktop/Cursors/README.md) before public distribution.
 
 ### Resume on Windows
 
 If using a downloaded ZIP, extract the updated archive into a fresh folder and run the [sample](README.md#open-the-sample-window) from the directory containing Divine.Engine.slnx.
 
-The original Windows Git checkout disconnected during Milestone 4. Before editing it, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
+The original Windows engine checkout was synchronized before Phase 2. Local `main` fast-forwarded to `33316ca` and passed `git fsck --full --strict`. The shader branch starts at the Phase 1 configuration commit `2f96dc4` from [PR #7](https://github.com/f1ldas-server/divine-engine/pull/7). Before resuming, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
 
 On a clean `main` with no local-only commits, run `git merge --ff-only origin/main`. Preserve any local work and investigate divergence before proceeding. Confirm that `git rev-parse HEAD origin/main` prints identical IDs, then run `git fsck --full --strict` and the documentation check above.

@@ -1,0 +1,115 @@
+using OpenTK.Graphics.OpenGL4;
+
+namespace Divine.Engine.Desktop.Rendering;
+
+/// <summary>A linked vertex and fragment program owned by one window's OpenGL context.</summary>
+public sealed class ShaderProgram : IDisposable
+{
+    private readonly WindowApplication _window;
+    private readonly Dictionary<string, int> _floats = new(StringComparer.Ordinal);
+    private int _handle;
+
+    internal ShaderProgram(WindowApplication window, string vertexSource, string fragmentSource)
+    {
+        ValidateSource(vertexSource, nameof(vertexSource));
+        ValidateSource(fragmentSource, nameof(fragmentSource));
+        _window = window;
+        window.RequireGraphicsContext();
+
+        _handle = GL.CreateProgram();
+        if (_handle == 0)
+            throw new InvalidOperationException("OpenGL could not create a shader program.");
+
+        try
+        {
+            int vertex = CompileAndAttach(ShaderType.VertexShader, vertexSource);
+            int fragment = CompileAndAttach(ShaderType.FragmentShader, fragmentSource);
+            GL.LinkProgram(_handle);
+            GL.GetProgram(_handle, GetProgramParameterName.LinkStatus, out int linked);
+            if (linked == 0)
+                throw new InvalidOperationException($"Shader program link failed: {GL.GetProgramInfoLog(_handle)}");
+
+            GL.DetachShader(_handle, vertex);
+            GL.DetachShader(_handle, fragment);
+            GL.GetProgram(_handle, GetProgramParameterName.ActiveUniforms, out int count);
+            for (int i = 0; i < count; i++)
+            {
+                string name = GL.GetActiveUniform(_handle, i, out int size, out var type);
+                if (type == ActiveUniformType.Float && size == 1 && !name.Contains('['))
+                {
+                    int location = GL.GetUniformLocation(_handle, name);
+                    if (location >= 0)
+                        _floats.Add(name, location);
+                }
+            }
+        }
+        catch
+        {
+            GL.DeleteProgram(_handle);
+            throw;
+        }
+    }
+
+    private static void ValidateSource(string source, string parameter)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(source, parameter);
+        if (source.Contains('\0'))
+            throw new ArgumentException("GLSL source cannot contain a null character.", parameter);
+    }
+
+    private int CompileAndAttach(ShaderType stage, string source)
+    {
+        int shader = GL.CreateShader(stage);
+        if (shader == 0)
+            throw new InvalidOperationException($"OpenGL could not create {stage}.");
+
+        try
+        {
+            GL.ShaderSource(shader, source);
+            GL.CompileShader(shader);
+            GL.GetShader(shader, ShaderParameter.CompileStatus, out int compiled);
+            if (compiled == 0)
+                throw new InvalidOperationException($"{stage} compilation failed: {GL.GetShaderInfoLog(shader)}");
+
+            GL.AttachShader(_handle, shader);
+            return shader;
+        }
+        finally
+        {
+            // Attached shaders remain alive until detached or the program is deleted.
+            GL.DeleteShader(shader);
+        }
+    }
+
+    /// <summary>Bind the program for drawing on the window thread.</summary>
+    public void Use()
+    {
+        ObjectDisposedException.ThrowIf(_handle == 0, this);
+        _window.RequireGraphicsContext();
+        GL.UseProgram(_handle);
+    }
+
+    /// <summary>Bind the program and set one active scalar float uniform by its exact GLSL name.</summary>
+    public void SetFloat(string name, float value)
+    {
+        ObjectDisposedException.ThrowIf(_handle == 0, this);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (!_floats.TryGetValue(name, out int location))
+            throw new ArgumentException($"No active scalar float uniform named '{name}'.", nameof(name));
+        Use();
+        GL.Uniform1(location, value);
+    }
+
+    /// <summary>Release the program on the window thread before the context is destroyed.</summary>
+    public void Dispose()
+    {
+        if (_handle == 0)
+            return;
+
+        _window.RequireGraphicsContext();
+        if (GL.GetInteger(GetPName.CurrentProgram) == _handle)
+            GL.UseProgram(0);
+        GL.DeleteProgram(_handle);
+        _handle = 0;
+    }
+}

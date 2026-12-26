@@ -36,8 +36,17 @@ def has_frame(window, width, height):
     if (geometry.width, geometry.height) != (width, height):
         return False
     # Xvfb on the x64 runner stores pixels in BGR order with a padding byte.
-    pixel = window.get_image(width - 1, height - 1, 1, 1, X.ZPixmap, 0xFFFFFF)
-    return pixel.data[:3] == bytes((32, 18, 10))
+    def matches(x, y, expected):
+        pixel = window.get_image(x, y, 1, 1, X.ZPixmap, 0xFFFFFF)
+        return all(abs(actual - target) <= 2 for actual, target in zip(pixel.data[:3], expected))
+
+    # The centroid interpolates all three vertex colors equally. Check the right
+    # edge at mid-height too, so a missing aspect correction can't pass.
+    x, y = width // 2, height // 2
+    side = min(width, height)
+    return (matches(width - 1, height - 1, (32, 18, 10))
+            and matches(x, y, (245, 132, 119))
+            and matches(x + side // 4, y, (32, 18, 10)))
 
 
 def check_input(server, window, process):
@@ -130,7 +139,7 @@ def check_window(command, environment, *, exercise_input, expected_mode=None):
         with subprocess.Popen(command, env=environment) as process:
             try:
                 window = wait_for(process, lambda: find_window(server.screen().root), "window creation")
-                wait_for(process, lambda: has_frame(window, 1280, 720), "initial OpenGL frame")
+                wait_for(process, lambda: has_frame(window, 1280, 720), "initial shaded triangle")
                 if expected_mode:
                     wait_for(process, lambda: (window.get_wm_name() or "").endswith(" | " + expected_mode),
                              f"startup in {expected_mode} mode")
@@ -149,7 +158,7 @@ def check_window(command, environment, *, exercise_input, expected_mode=None):
                 server.flush()
                 if process.wait(timeout=10) != 0:
                     raise RuntimeError(f"Window close returned {process.returncode}")
-                print("Verified initial frame, resize, redraw and clean window close.")
+                print("Verified shaded triangle, navy background, resize, redraw and clean window close.")
             finally:
                 if process.poll() is None:
                     process.kill()

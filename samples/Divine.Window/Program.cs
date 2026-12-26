@@ -59,6 +59,10 @@ static void Start(EngineLogger logger)
             : cursors[selected];
     };
 
+    var triangle = new TriangleRenderer(app);
+    app.GraphicsInitialized += triangle.Initialize;
+    app.Rendering += triangle.Draw;
+    app.GraphicsShutdown += triangle.Shutdown;
     app.Run();
     if (store is not null)
         settings.Save(store, app.FrameRateLimit, logger);

@@ -6,7 +6,7 @@ Divine Engine will provide reusable rendering, physics, input, audio, assets, si
 
 ## Project boundary
 
-[Divine.Engine.slnx](Divine.Engine.slnx) groups the core and desktop libraries under `src`, the window launcher under `samples` and headless tests under `tests`. The SDK builds `Divine.Engine.dll` with the version defined in its project file. The core library has no package dependencies. The test project references the library directly and owns the test packages. The core and its tests run without a display or game checkout.
+[Divine.Engine.slnx](Divine.Engine.slnx) groups the core and desktop libraries under `src`, the window launcher under `samples` and tests under `tests`. The SDK builds `Divine.Engine.dll` with the version defined in its project file. The core library has no package dependencies. The test project references both libraries and owns the test packages. Only tests marked `GPU` require a display.
 
 ## Application lifecycle
 
@@ -44,6 +44,16 @@ The desktop host assumes sole ownership of GLFW's process-wide error callback. I
 Each update processes native events. A close request stops the loop before another swap. Minimized windows and empty framebuffers suspend presentation and wait for events for at most 100 ms at a time so cancellation can still be observed. When the drawable size changes, the viewport follows framebuffer pixels, which can differ from logical window dimensions on scaled displays.
 
 The desktop layer clears the color buffer before each swap. Shutdown disposes the native window and its context on the owning thread.
+
+## Shader programs
+
+The desktop host raises `GraphicsInitialized` once the context is ready. It raises `Rendering` between the clear and swap on each drawable frame. Applications without a renderer keep the original navy clear. Once graphics initialization starts, `GraphicsShutdown` runs even if a callback fails. The window releases input and destroys its context after that callback.
+
+[ShaderProgram](src/Divine.Engine.Desktop/Rendering/ShaderProgram.cs) belongs to its creating window. Compilation checks each stage separately. Linking checks the combined program. Both paths include driver logs on failure. Temporary shaders are marked for deletion as soon as they are attached. A successful link detaches them and a failed build deletes the program.
+
+`Use` binds a program. `SetFloat` binds it and writes an active scalar float using the location cached at link time. Missing, optimized-out, array and incompatible uniforms are rejected. The caller owns disposal. Disposing the current program unbinds it first. Applications must release programs while the creating context is current on the window thread.
+
+The [sample renderer](samples/Divine.Window/TriangleRenderer.cs) generates three positions from `gl_VertexID` using an empty vertex array. The aspect uniform scales the triangle relative to the shorter framebuffer dimension. No mesh buffers or simulation updates are involved.
 
 ## Frame timing
 

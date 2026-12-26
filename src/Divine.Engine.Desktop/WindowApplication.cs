@@ -1,3 +1,4 @@
+using Divine.Engine.Desktop.Rendering;
 using Divine.Engine.Input;
 using OpenTK.Graphics.OpenGL4;
 using OpenTK.Mathematics;
@@ -16,12 +17,32 @@ public sealed class WindowApplication : EngineApplication
     private readonly Vector2i _clientSize;
     private readonly FrameClock _clock = new(TimeProvider.System);
     private NativeWindow? _window;
+    private Thread? _graphicsThread;
     private Vector2i _viewportSize;
     private bool _suspended;
     private WindowInput? _input;
 
     /// <summary>Raised after native events and before presentation. Read the live state here.</summary>
     public event Action<InputState>? InputUpdated;
+
+    /// <summary>Create rendering resources here with the window's OpenGL context current.</summary>
+    public event Action? GraphicsInitialized;
+
+    /// <summary>Draw after clearing and before swapping. Dimensions are framebuffer pixels.</summary>
+    public event Action<int, int>? Rendering;
+
+    /// <summary>Release resources before context destruction, including after partial graphics setup.</summary>
+    public event Action? GraphicsShutdown;
+
+    /// <summary>Compile and link GLSL sources on the window thread. Dispose before graphics shutdown ends.</summary>
+    public ShaderProgram CreateShaderProgram(string vertexSource, string fragmentSource) =>
+        new(this, vertexSource, fragmentSource);
+
+    internal void RequireGraphicsContext()
+    {
+        if (_graphicsThread != Thread.CurrentThread || _window?.Context.IsCurrent != true)
+            throw new InvalidOperationException("The window's OpenGL context must be current on its owning thread.");
+    }
 
     /// <summary>Measurements through the last completed swap. Delta is zero on the first frame.</summary>
     public FrameTiming Timing => _clock.Current;
@@ -96,6 +117,8 @@ public sealed class WindowApplication : EngineApplication
         _input.ApplyCursor(Cursor);
         GL.ClearColor(10f / 255f, 18f / 255f, 32f / 255f, 1f);
         CheckGlfw();
+        _graphicsThread = Thread.CurrentThread;
+        GraphicsInitialized?.Invoke();
     }
 
     protected override void OnUpdate()
@@ -145,6 +168,7 @@ public sealed class WindowApplication : EngineApplication
         }
 
         GL.Clear(ClearBufferMask.ColorBufferBit);
+        Rendering?.Invoke(size.X, size.Y);
         window.Context.SwapBuffers();
         if (_clock.Presented() && ShowFrameStats)
         {
@@ -175,13 +199,22 @@ public sealed class WindowApplication : EngineApplication
         _glfwFailure = null;
         try
         {
-            _input?.Release();
+            if (_graphicsThread is not null)
+                GraphicsShutdown?.Invoke();
         }
         finally
         {
-            _input = null;
-            _window?.Dispose();
-            _window = null;
+            _graphicsThread = null;
+            try
+            {
+                _input?.Release();
+            }
+            finally
+            {
+                _input = null;
+                _window?.Dispose();
+                _window = null;
+            }
         }
         CheckGlfw();
     }

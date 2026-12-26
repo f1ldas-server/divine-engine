@@ -4,6 +4,10 @@
 
 ### Added
 
+- OpenGL 3.3 vertex and fragment programs with compiler and linker diagnostics, scalar float uniforms and explicit disposal.
+- Window callbacks for graphics setup, drawing and shutdown. The sample draws a shaded triangle that keeps its shape when resized.
+- Headless shader validation, OpenGL lifecycle tests and virtual-display pixel checks.
+
 - Validated JSON settings with explicit load outcomes and same-directory replacement.
 - Configurable sample title and startup size, persistent F2 frame limit and recovery from invalid or inaccessible settings.
 - Configuration tests and a virtual-display check for persistence across launches and preservation of invalid files.
