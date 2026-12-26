@@ -25,6 +25,22 @@ public sealed class EntityRegistry
     /// <summary>Number of currently live IDs.</summary>
     public int Count { get; private set; }
 
+    internal IEnumerable<KeyValuePair<Type, IComponentStore>> ComponentStores => _stores;
+
+    // Include entities without components. Snapshot numbering follows live slots, skipping holes.
+    internal EntityId[] GetLiveEntities()
+    {
+        var entities = new EntityId[Count];
+        int next = 0;
+        for (int i = 0; i < _slots.Count; i++)
+        {
+            var slot = _slots[i];
+            if (slot.NextFree == Occupied)
+                entities[next++] = new EntityId(_registryId, i, slot.Generation);
+        }
+        return entities;
+    }
+
     // A single sequence lets each query detect changes to any of its stores without a version array.
     internal long MembershipVersion { get; private set; }
     internal long RecordMembershipChange() => ++MembershipVersion;

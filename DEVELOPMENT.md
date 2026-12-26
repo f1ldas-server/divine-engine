@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 3, Milestone 6 (lifecycle) is complete.** [ECS systems](README.md#manage-the-ecs-lifecycle) can initialize in dependency order and shut down in reverse. Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 3, Milestone 7 (serialization) is complete.** The headless core can [save and load ECS data](README.md#save-and-load-ecs-data) with references between entities. Read [AGENTS.md](AGENTS.md) before making changes.
 
-Lifecycle hooks are optional. Existing update-only groups require no changes. No new packages or game changes. **Phase 3, Milestone 7 (serialization) awaits approval.**
+Serialization is opt-in. Existing registries and settings need no migration. No new packages or game changes. **Phase 3, Milestone 8 (benchmarks) awaits approval.**
 
 ## Repository contents
 
@@ -11,6 +11,9 @@ Lifecycle hooks are optional. Existing update-only groups require no changes. No
 | [Divine.Engine.slnx](Divine.Engine.slnx) | Visual Studio and CLI solution |
 | [global.json](global.json) | Stable .NET 10 SDK selection |
 | [Engine project](src/Divine.Engine/Divine.Engine.csproj) | Class library with no package or game dependencies |
+| [Registry serializer](src/Divine.Engine/Ecs/EntityRegistrySerializer.cs) | Named component types, versioned JSON, snapshot references, streams and files |
+| [Serialization tests](tests/Divine.Engine.Tests/EntityRegistrySerializerTests.cs) | Round trips, reference remapping, rejected inputs, file preservation and batched output |
+| [File replacement](src/Divine.Engine/AtomicFile.cs) | Shared write, flush and replacement for configuration and ECS snapshots |
 | [Entity queries](src/Divine.Engine/Ecs/EntityQuery.cs) | Reusable filters, ID matching and iteration over the smallest required store |
 | [Query tests](tests/Divine.Engine.Tests/EntityQueryTests.cs) | Required and excluded types, membership changes, sparse storage, ID reuse and system integration |
 | [ECS systems](src/Divine.Engine/Ecs/SystemGroup.cs) | Optional lifecycle hooks, group membership, dependency ordering and cached execution |
@@ -110,6 +113,9 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 ## Verification and limitations
 
+- Phase 3, Milestone 7 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 115 headless tests and 11 OpenGL tests. The README example printed `Planet`. Run the eight new tests with `dotnet test Divine.Engine.slnx -c Release --filter FullyQualifiedName~EntityRegistrySerializerTests`.
+- [ECS snapshots](ARCHITECTURE.md#ecs-snapshots) use System.Text.Json and explicit component names. Loads parse the full document and build a fresh registry. Recreate runtime systems and queries after loading. The version 1 reader rejects unknown formats. The 10,000-entity write test checks batching and correctness, without timing the operation.
+
 - Phase 3, Milestone 6 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 107 headless tests and 11 OpenGL tests. Run the eight new checks with `dotnet test Divine.Engine.slnx -c Release --filter FullyQualifiedName~SystemLifecycleTests`.
 - The [ECS system lifecycle](ARCHITECTURE.md#ecs-system-lifecycle) fixes the schedule from initialization through shutdown. The host must shut down an initialized group. A failed initialization triggers cleanup automatically. Restarting keeps the registry and its data.
 
@@ -124,7 +130,7 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 - [Phase 3, Milestone 2 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51957058466) built .NET 10 Release with zero warnings and errors. All 79 headless tests, 11 software OpenGL tests and the Xvfb desktop check passed. Six new tests cover [component storage](ARCHITECTURE.md#component-storage). One attaches positions to 100,000 entities, replaces half the population and checks every position afterward. This measures correctness only. Native Windows hardware remains untested.
 - [Phase 3, Milestone 1 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51956064953) built .NET 10 Release with zero warnings and errors. All 73 headless and 11 software OpenGL tests and the Xvfb desktop check passed. Six new tests cover [entity identity](ARCHITECTURE.md#entity-identity). One test creates 100,000 IDs, releases half, reuses all 50,000 freed slots and checks every original ID. This is a correctness test. Native Windows hardware remains untested.
-- Use one owning thread per registry. IDs last only for the running registry. Components are non-nullable value types. Reads return shallow copies. Destroying an entity visits all registered stores. Saved-world identifiers remain future work.
+- Use one owning thread per registry. IDs last only for the running registry. Components are non-nullable value types. Reads return shallow copies. Destroying an entity visits all registered stores. Snapshot row numbers do not provide persistent identities across saves.
 - [Globe descent CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51955209422) built .NET 10 Release with zero warnings and errors. All 67 headless and 11 software OpenGL tests passed. Xvfb checked clouds, a surface horizon, the cutaway, automatic travel toward the core and the return to orbit. The sample uses existing mesh and shader APIs with no dependency or game changes. The procedural patch is local and the cutaway is illustrative. Native Windows performance remains untested.
 - [Phase 2, Milestone 10 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51953614166) built .NET 10 Release with zero warnings and errors. All 67 headless and 11 software OpenGL tests passed. Xvfb verified 37,632 triangles compared with 848,256 at full detail in the starting view, and 24,416 triangles from far away. Native Windows hardware and FPS impact remain untested.
 - [Mesh level of detail](ARCHITECTURE.md#mesh-level-of-detail) switches between supplied variants without blending. The globe is a rendering example. Planetary terrain streaming, simulation detail and shadow level selection are outside this milestone. No new dependencies or game changes.
@@ -162,7 +168,7 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 If using a downloaded ZIP, extract the updated archive into a fresh folder and run the [sample](README.md#open-the-sample-window) from the directory containing Divine.Engine.slnx.
 
-The ECS lifecycle branch starts at `e75b517` on `main`, the merge of [scheduling](https://github.com/f1ldas-server/divine-engine/pull/22). The Windows checkout matched GitHub before lifecycle work began.
+The ECS serialization branch starts at `02dc537` on `main`, the merge of [lifecycle](https://github.com/f1ldas-server/divine-engine/pull/23). The Windows checkout matched GitHub before serialization work began.
 
 Before resuming, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
 

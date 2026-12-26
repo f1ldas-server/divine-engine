@@ -51,7 +51,8 @@ Complete one approved milestone at a time. Stop for approval before moving on.
 | 4 | Queries | Complete |
 | 5 | Scheduling | Complete |
 | 6 | Lifecycle | Complete |
-| 7 | Serialization | Awaiting approval |
+| 7 | Serialization | Complete |
+| 8 | Benchmarks | Awaiting approval |
 
 ## Engine phases
 

@@ -4,6 +4,8 @@
 
 ### Added
 
+- Versioned JSON snapshots for live ECS entities and named components. Loads rebuild entity references in a fresh registry. File saves preserve the previous snapshot when serialization fails.
+
 - ECS systems can initialize in dependency order and shut down in reverse. Partial startup failures trigger cleanup, and a group can restart with its existing entities and components.
 
 - ECS systems can declare prerequisites. The scheduler uses registration order to break ties and rejects circular dependencies before any system runs.
