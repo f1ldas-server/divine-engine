@@ -179,6 +179,14 @@ Every access validates the full ID with the registry before indexing a page. Rea
 
 Destroying a live entity visits each registered store before invalidating the slot. This costs one removal check per registered component type, independent of the entity count. Stale and foreign IDs cannot touch the new occupant. Removing a single component leaves the entity and its other components alive.
 
+## ECS systems
+
+Each registry owns one [SystemGroup](src/Divine.Engine/Ecs/SystemGroup.cs). The host supplies `IEcsSystem` instances and calls `registry.Systems.Update(deltaTime)` on the registry's owning thread. The group passes the same registry and nonnegative `TimeSpan` to each system in registration order. It reads no clock and has no window or rendering dependency.
+
+Registration uses reference identity. Distinct instances of the same type can coexist. Adding the same instance twice throws. Removing an absent instance returns false. Adding a removed instance puts it last. The host owns the lifetime of system resources. Registration and removal scan the list, while an update walks it once without copying it.
+
+During an update, systems can create and destroy entities and change components immediately. They cannot modify the running group's membership or recursively update it. An exception stops the pass and propagates unchanged. No writes are rolled back. The group accepts edits and another update after the failure. Systems currently work with IDs supplied by the caller. Component queries and scheduling are separate milestones.
+
 ## Simulation and presentation
 
 - The simulation owns time and authoritative state. Pause, time acceleration and fixed steps belong to the simulation clock. Camera movement and frame rate must not advance the world.

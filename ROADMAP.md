@@ -47,7 +47,8 @@ Complete one approved milestone at a time. Stop for approval before moving on.
 | --- | --- | --- |
 | 1 | Entity IDs | Complete |
 | 2 | Component storage | Complete |
-| 3 | Systems | Awaiting approval |
+| 3 | Systems | Complete |
+| 4 | Queries | Awaiting approval |
 
 ## Engine phases
 

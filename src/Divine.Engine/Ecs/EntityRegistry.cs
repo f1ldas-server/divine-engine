@@ -1,7 +1,7 @@
 namespace Divine.Engine.Ecs;
 
 /// <summary>
-/// Issues entity IDs and owns their component stores. Use a single owning thread per registry.
+/// Issues entity IDs and owns their component stores and systems. Use a single owning thread per registry.
 /// </summary>
 public sealed class EntityRegistry
 {
@@ -16,6 +16,11 @@ public sealed class EntityRegistry
     private readonly List<Slot> _slots = [];
     private readonly Dictionary<Type, IComponentStore> _stores = [];
     private int _freeHead = End;
+
+    public EntityRegistry() => Systems = new SystemGroup(this);
+
+    /// <summary>Systems that run when the host explicitly updates this registry's group.</summary>
+    public SystemGroup Systems { get; }
 
     /// <summary>Number of currently live IDs.</summary>
     public int Count { get; private set; }

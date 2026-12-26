@@ -42,6 +42,44 @@ Use `Set` to write back an edited copy. A component containing zeroes can still 
 
 See the [component tests](tests/Divine.Engine.Tests/ComponentStoreTests.cs) for complete examples. Run them with `dotnet test Divine.Engine.slnx -c Release --filter FullyQualifiedName~ComponentStoreTests`.
 
+## Run ECS systems
+
+Implement [IEcsSystem](src/Divine.Engine/Ecs/SystemGroup.cs) on a class and register the instance with `registry.Systems.Add`. Call `Update` on the registry's owning thread with the simulation time to advance. Each call runs the systems once in registration order. A later system sees the changes made by earlier ones.
+
+This console example moves one entity by two units in a quarter of a second. It needs only a reference to the core library.
+
+```csharp
+using System;
+using Divine.Engine.Ecs;
+
+var registry = new EntityRegistry();
+var id = registry.Create();
+registry.Components<Position>().Add(id, new Position(10));
+registry.Components<Velocity>().Add(id, new Velocity(8));
+
+var movement = new MoveSystem(id);
+registry.Systems.Add(movement);
+registry.Systems.Update(TimeSpan.FromMilliseconds(250));
+Console.WriteLine(registry.Components<Position>().Get(id).X); // 12
+registry.Systems.Remove(movement);
+
+readonly record struct Position(double X);
+readonly record struct Velocity(double X);
+
+sealed class MoveSystem(EntityId id) : IEcsSystem
+{
+    public void Update(EntityRegistry registry, TimeSpan deltaTime)
+    {
+        var positions = registry.Components<Position>();
+        var velocities = registry.Components<Velocity>();
+        if (positions.TryGet(id, out var position) && velocities.TryGet(id, out var velocity))
+            positions.Set(id, new Position(position.X + velocity.X * deltaTime.TotalSeconds));
+    }
+}
+```
+
+Keep the system instance for removal. Change the group only between updates. Passing zero still runs each system, so skip the call to pause. If a system throws, the remaining systems skip that update and earlier writes remain in place. See the [system tests](tests/Divine.Engine.Tests/SystemGroupTests.cs) for failure recovery and registration examples.
+
 ## Open the sample window
 
 With the .NET 10 SDK and an OpenGL 3.3 core-capable driver, run this from the repository root.
