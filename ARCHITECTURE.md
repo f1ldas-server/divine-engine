@@ -181,11 +181,19 @@ Destroying a live entity visits each registered store before invalidating the sl
 
 ## ECS systems
 
-Each registry owns one [SystemGroup](src/Divine.Engine/Ecs/SystemGroup.cs). The host supplies `IEcsSystem` instances and calls `registry.Systems.Update(deltaTime)` on the registry's owning thread. The group passes the same registry and nonnegative `TimeSpan` to each system in registration order. It reads no clock and has no window or rendering dependency.
+Each registry owns one [SystemGroup](src/Divine.Engine/Ecs/SystemGroup.cs). The host supplies `IEcsSystem` instances and calls `registry.Systems.Update(deltaTime)` on the registry's owning thread. The group passes the same registry and nonnegative `TimeSpan` to each system in scheduled order. It reads no clock and has no window or rendering dependency.
 
-Registration uses reference identity. Distinct instances of the same type can coexist. Adding the same instance twice throws. Removing an absent instance returns false. Adding a removed instance puts it last. The host owns the lifetime of system resources. Registration and removal scan the list, while an update walks it once without copying it.
+Registration uses reference identity. Distinct instances of the same type can coexist. Adding the same instance twice throws. Removing an absent instance returns false. Adding a removed instance puts it last in registration order with no dependencies. The host owns the lifetime of system resources.
 
-During an update, systems can create and destroy entities and change components immediately. They cannot modify the running group's membership or recursively update it. An exception stops the pass and propagates unchanged. No writes are rolled back. The group accepts edits and another update after the failure.
+During an update, systems can create and destroy entities and change components immediately. The running group rejects membership changes, schedule changes and recursive updates. An exception stops the pass and propagates unchanged. No writes are rolled back. The group accepts edits and another update after the failure.
+
+## System scheduling
+
+`AddDependency(system, prerequisite)` orders two instances registered in the same group. Each system waits for all its prerequisites. Among ready systems, the earliest registered runs next, including a system that just became ready. With no dependencies the order is exactly registration order. Rules belong to the group, so sharing a system between registries does not share its dependencies.
+
+Adding a rule builds a candidate order using Kahn's topological sort with registration indices as priority queue keys. A self-dependency or longer cycle prevents a complete ordering. The group removes the proposed rule and throws before calling any system. Adding an existing rule or removing a missing rule returns false.
+
+Changing membership or removing a rule invalidates the cached order. Removing a system also removes its incoming and outgoing rules. The next update rebuilds the order if necessary. Subsequent updates walk the cached array once without sorting. Execution stays synchronous, and the host decides when to run a step.
 
 ## Entity queries
 

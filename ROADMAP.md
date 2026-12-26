@@ -49,7 +49,8 @@ Complete one approved milestone at a time. Stop for approval before moving on.
 | 2 | Component storage | Complete |
 | 3 | Systems | Complete |
 | 4 | Queries | Complete |
-| 5 | Scheduling | Awaiting approval |
+| 5 | Scheduling | Complete |
+| 6 | Lifecycle | Awaiting approval |
 
 ## Engine phases
 

@@ -7,11 +7,20 @@ public interface IEcsSystem
     void Update(EntityRegistry registry, TimeSpan deltaTime);
 }
 
-/// <summary>Runs a registry's systems in registration order on its owning thread.</summary>
+/// <summary>Runs a registry's systems on its owning thread, respecting explicit dependencies.</summary>
 public sealed class SystemGroup
 {
+    // Keep graph identity separate from any value equality implemented by a system.
+    private sealed class Registration(IEcsSystem system)
+    {
+        public IEcsSystem System { get; } = system;
+        public List<Registration> Dependents { get; } = [];
+        public int Index { get; set; }
+    }
+
     private readonly EntityRegistry _registry;
-    private readonly List<IEcsSystem> _systems = [];
+    private readonly List<Registration> _systems = [];
+    private IEcsSystem[]? _schedule;
     private bool _updating;
 
     internal SystemGroup(EntityRegistry registry) => _registry = registry;
@@ -24,37 +33,82 @@ public sealed class SystemGroup
     {
         ArgumentNullException.ThrowIfNull(system);
         RequireIdle();
-        if (IndexOf(system) >= 0)
+        if (Find(system) is not null)
             throw new InvalidOperationException("This system is already registered.");
 
-        _systems.Add(system);
+        _systems.Add(new Registration(system));
+        _schedule = null;
     }
 
-    /// <summary>Remove this instance between updates. Return false if it was absent.</summary>
+    /// <summary>Remove this instance and all its dependencies between updates. Return false if absent.</summary>
     public bool Remove(IEcsSystem system)
     {
         ArgumentNullException.ThrowIfNull(system);
         RequireIdle();
-        int index = IndexOf(system);
-        if (index < 0)
+        var entry = Find(system);
+        if (entry is null)
             return false;
 
-        _systems.RemoveAt(index);
+        _systems.Remove(entry);
+        foreach (var other in _systems)
+            other.Dependents.Remove(entry);
+        _schedule = null;
+        return true;
+    }
+
+    /// <summary>
+    /// Run prerequisite before system on every update. Both instances must already be registered.
+    /// Return false for a duplicate rule. Reject cycles without changing the existing schedule.
+    /// </summary>
+    public bool AddDependency(IEcsSystem system, IEcsSystem prerequisite)
+    {
+        RequireIdle();
+        var after = RequireRegistered(system, nameof(system));
+        var before = RequireRegistered(prerequisite, nameof(prerequisite));
+        if (before.Dependents.Contains(after))
+            return false;
+
+        before.Dependents.Add(after);
+        try
+        {
+            _schedule = BuildSchedule();
+        }
+        catch
+        {
+            before.Dependents.Remove(after);
+            throw;
+        }
+
+        return true;
+    }
+
+    /// <summary>Remove a direct ordering rule between registered systems. Return false if absent.</summary>
+    public bool RemoveDependency(IEcsSystem system, IEcsSystem prerequisite)
+    {
+        RequireIdle();
+        var after = RequireRegistered(system, nameof(system));
+        var before = RequireRegistered(prerequisite, nameof(prerequisite));
+        if (!before.Dependents.Remove(after))
+            return false;
+
+        _schedule = null;
         return true;
     }
 
     /// <summary>
     /// Run each system once with the same nonnegative simulation interval.
+    /// Among systems whose prerequisites have run, the earliest registration runs first.
     /// A failure stops this pass and propagates to the caller. Earlier writes remain visible.
     /// </summary>
     public void Update(TimeSpan deltaTime)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(deltaTime, TimeSpan.Zero);
         RequireIdle();
+        _schedule ??= BuildSchedule();
         _updating = true;
         try
         {
-            foreach (var system in _systems)
+            foreach (var system in _schedule)
                 system.Update(_registry, deltaTime);
         }
         finally
@@ -63,13 +117,57 @@ public sealed class SystemGroup
         }
     }
 
-    private int IndexOf(IEcsSystem system)
+    private Registration? Find(IEcsSystem system)
     {
-        // Separate system instances may compare equal but hold independent state.
-        for (int i = 0; i < _systems.Count; i++)
-            if (ReferenceEquals(_systems[i], system))
-                return i;
-        return -1;
+        foreach (var entry in _systems)
+            if (ReferenceEquals(entry.System, system))
+                return entry;
+        return null;
+    }
+
+    private Registration RequireRegistered(IEcsSystem system, string parameter)
+    {
+        ArgumentNullException.ThrowIfNull(system, parameter);
+        return Find(system) ?? throw new ArgumentException("System is not registered in this group.", parameter);
+    }
+
+    // Kahn's algorithm with a unique registration index as the ready queue priority.
+    // Only adding a dependency can produce a cycle. Never run a partial order.
+    private IEcsSystem[] BuildSchedule()
+    {
+        var order = new IEcsSystem[Count];
+        bool hasDependencies = false;
+        for (int i = 0; i < Count; i++)
+        {
+            _systems[i].Index = i;
+            order[i] = _systems[i].System;
+            hasDependencies |= _systems[i].Dependents.Count != 0;
+        }
+        if (!hasDependencies)
+            return order;
+
+        var remaining = new int[Count];
+        foreach (var entry in _systems)
+            foreach (var dependent in entry.Dependents)
+                remaining[dependent.Index]++;
+
+        var ready = new PriorityQueue<Registration, int>();
+        foreach (var entry in _systems)
+            if (remaining[entry.Index] == 0)
+                ready.Enqueue(entry, entry.Index);
+
+        int next = 0;
+        while (ready.TryDequeue(out var entry, out _))
+        {
+            order[next++] = entry.System;
+            foreach (var dependent in entry.Dependents)
+                if (--remaining[dependent.Index] == 0)
+                    ready.Enqueue(dependent, dependent.Index);
+        }
+
+        if (next != Count)
+            throw new InvalidOperationException("This dependency would create a cycle between systems.");
+        return order;
     }
 
     private void RequireIdle()

@@ -4,6 +4,8 @@
 
 ### Added
 
+- ECS systems can declare prerequisites. The scheduler uses registration order to break ties and rejects circular dependencies before any system runs.
+
 - Reusable ECS queries with required and excluded component types, single-ID matching and checks for membership changes during iteration.
 
 - Each entity registry now runs registered ECS systems in order with a caller-supplied simulation interval. Systems can change entities and components, and a failed update leaves the group available for recovery.
