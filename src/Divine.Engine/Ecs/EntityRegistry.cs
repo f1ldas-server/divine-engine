@@ -1,0 +1,71 @@
+namespace Divine.Engine.Ecs;
+
+/// <summary>
+/// Issues entity IDs and tracks their validity. Use a single owning thread per registry.
+/// </summary>
+public sealed class EntityRegistry
+{
+    private const int End = -1;
+    private const int Occupied = -2;
+
+    // Free slots form a linked list inside the slot table. Live slots never move when others are freed.
+    private readonly record struct Slot(uint Generation, int NextFree);
+
+    private static long _lastRegistryId;
+    private readonly uint _registryId = checked((uint)Interlocked.Increment(ref _lastRegistryId));
+    private readonly List<Slot> _slots = [];
+    private int _freeHead = End;
+
+    /// <summary>Number of currently live IDs.</summary>
+    public int Count { get; private set; }
+
+    /// <summary>Issue a fresh ID, reusing an available slot before growing the table.</summary>
+    public EntityId Create()
+    {
+        int index = _freeHead;
+        uint generation;
+        if (index == End)
+        {
+            index = _slots.Count;
+            generation = 1;
+            _slots.Add(new Slot(generation, Occupied));
+        }
+        else
+        {
+            var slot = _slots[index];
+            _freeHead = slot.NextFree;
+            generation = slot.Generation + 1;
+            _slots[index] = new Slot(generation, Occupied);
+        }
+        Count++;
+        return new EntityId(_registryId, index, generation);
+    }
+
+    /// <summary>Return true only for the current occupant of a live slot in this registry.</summary>
+    public bool IsAlive(EntityId id)
+    {
+        if (id.RegistryId != _registryId || (uint)id.Index >= (uint)_slots.Count)
+            return false;
+
+        var slot = _slots[id.Index];
+        return slot.NextFree == Occupied && slot.Generation == id.Generation;
+    }
+
+    /// <summary>Invalidate a live ID. Default, foreign and stale IDs return false without changing the table.</summary>
+    public bool Destroy(EntityId id)
+    {
+        if (!IsAlive(id))
+            return false;
+
+        // Retire an exhausted slot permanently so a generation can never wrap back to one.
+        if (id.Generation == uint.MaxValue)
+            _slots[id.Index] = new Slot(id.Generation, End);
+        else
+        {
+            _slots[id.Index] = new Slot(id.Generation, _freeHead);
+            _freeHead = id.Index;
+        }
+        Count--;
+        return true;
+    }
+}
