@@ -4,6 +4,48 @@
 
 ### Added
 
+- Typed component stores for entities. Attach, read, update and remove struct values independently. Destroying an entity clears all its components before its slot is reused.
+
+- Runtime entity IDs and a headless registry for creating, validating and releasing them. A reused slot receives a new generation, so stale references cannot delete its new occupant.
+
+- The globe camera now travels past the cloud layer to local terrain and an illustrated interior. Press P in the globe view for an automatic descent or use the wheel to travel either way.
+
+- Screen-space mesh level of detail with frustum culling, a configurable switching margin and support for instanced batches.
+- Press C then G to explore a globe with 108 moons. Press B to see detail colors and D to compare triangle counts with full detail.
+
+- Indexed mesh instancing with a transform and four custom values per copy. The tower scene can draw the entire visible batch in one call.
+- Press I in the tower scene to compare instanced and individual draws. The title now tracks instances and draw calls separately.
+
+- Indexed mesh bounds and optional frustum culling for camera draws. Shadow maps now skip casters outside individual light layers.
+- Press C then V to orbit 441 towers. Press F to toggle culling and compare submitted draws in the window title.
+
+- Filtered shadow maps for directional and point lights. The desktop sample reuses depth layers while the lights and cube stay still.
+- Press H while lighting is enabled to toggle shadows and P to move the sun and lamps together.
+
+- Optional mesh normals and reusable diffuse lighting with ambient color, a directional light and up to four colored point lights.
+- Press L in the 3D demo to toggle lighting and P to start or pause the orbiting lamps. The mesh vertex stride is now 44 bytes. Rebuild consumers that assume the previous 32-byte layout.
+
+- Reusable unlit materials with an RGBA tint and optional texture. Shader programs validate the material uniforms before binding.
+- Press 1, 2 or 3 in the 3D demo to switch between Sunset, Lagoon and Magma. Press T for solid colors.
+
+- Perspective camera with a configurable lens, look-at view, shader matrix uniforms and optional depth testing.
+- Press C in Divine.Window to orbit a textured cube above a grid. Tests cover projection, clipping, depth, camera controls and switching back to 2D.
+
+- Static RGBA8 textures from image streams or pixel arrays, optional mesh UVs and named shader sampler bindings.
+- Press T in the desktop sample to toggle a pixel-art sunset on either mesh. Tests cover image orientation, alpha, texture units and resource cleanup.
+
+- Static indexed meshes with XYZ positions, RGB colors, validation and explicit OpenGL resource cleanup.
+- The sample now draws the original triangle through mesh buffers. Press M to switch to a gem with shared vertices.
+- Mesh validation, OpenGL resource lifetime tests and a virtual-display check for facet colors and shape switching.
+
+- OpenGL 3.3 vertex and fragment programs with compiler and linker diagnostics, scalar float uniforms and explicit disposal.
+- Window callbacks for graphics setup, drawing and shutdown. The sample draws a shaded triangle that keeps its shape when resized.
+- Headless shader validation, OpenGL lifecycle tests and virtual-display pixel checks.
+
+- Validated JSON settings with explicit load outcomes and same-directory replacement.
+- Configurable sample title and startup size, persistent F2 frame limit and recovery from invalid or inaccessible settings.
+- Configuration tests and a virtual-display check for persistence across launches and preservation of invalid files.
+
 - Optional per-application logging with UTC timestamps, severity filtering, multiple outputs and stage-specific errors.
 - Local session logs, standard error reporting and a Windows error dialog for the desktop sample.
 - Headless diagnostics tests and virtual-display checks for startup failure and unavailable file logging.

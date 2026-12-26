@@ -6,7 +6,7 @@ Divine Engine will provide reusable rendering, physics, input, audio, assets, si
 
 ## Project boundary
 
-[Divine.Engine.slnx](Divine.Engine.slnx) groups the core and desktop libraries under `src`, the window launcher under `samples` and headless tests under `tests`. The SDK builds `Divine.Engine.dll` with the version defined in its project file. The core library has no package dependencies. The test project references the library directly and owns the test packages. The core and its tests run without a display or game checkout.
+[Divine.Engine.slnx](Divine.Engine.slnx) groups the core and desktop libraries under `src`, the window launcher under `samples` and tests under `tests`. The SDK builds `Divine.Engine.dll` with the version defined in its project file. The core library has no package dependencies. The test project references both libraries and owns the test packages. Only tests marked `GPU` require a display.
 
 ## Application lifecycle
 
@@ -27,6 +27,14 @@ The lifecycle reports initialization, successful startup and clean exit. It reco
 
 The [sample host](samples/Divine.Window/SampleDiagnostics.cs) owns the file path, standard error, Windows error dialog and exit code. It catches managed failures at its process boundary. Native process termination and forced shutdown may leave only a partial log.
 
+## Configuration
+
+[ConfigurationStore<T>](src/Divine.Engine/ConfigurationStore.cs) reads small JSON files on demand. The host supplies a path, a factory for fresh defaults and an optional validator returning an error message or null. The default serializer uses case-sensitive camelCase and rejects unknown and duplicate keys. Callers may supply their own serializer options.
+
+`Load` never writes. Missing files produce `CreatedDefaults`, invalid JSON, null or rejected settings produce `InvalidDefaults` with a diagnostic, and valid settings produce `Loaded`. Other I/O errors propagate. Explicit `Save` validates before writing, flushes a temporary file beside the destination, then replaces it using the filesystem's rename semantics. Hosts should coordinate concurrent edits.
+
+The [sample](samples/Divine.Window/WindowConfiguration.cs) owns the schema, path and recovery policy. It skips saving after invalid or unreadable input and logs storage failures as warnings. See [sample settings](README.md#configure-the-sample).
+
 ## Desktop window
 
 [Divine.Engine.Desktop](src/Divine.Engine.Desktop/Divine.Engine.Desktop.csproj) depends on the core library and owns the OpenTK references. The [launcher](samples/Divine.Window/Program.cs) calls `WindowApplication.Run` on the process main thread. The engine lifecycle owns the loop. OpenTK supplies a native window and a current OpenGL 3.3 core context.
@@ -36,6 +44,106 @@ The desktop host assumes sole ownership of GLFW's process-wide error callback. I
 Each update processes native events. A close request stops the loop before another swap. Minimized windows and empty framebuffers suspend presentation and wait for events for at most 100 ms at a time so cancellation can still be observed. When the drawable size changes, the viewport follows framebuffer pixels, which can differ from logical window dimensions on scaled displays.
 
 The desktop layer clears the color buffer before each swap. Shutdown disposes the native window and its context on the owning thread.
+
+## Shader programs
+
+The desktop host raises `GraphicsInitialized` once the context is ready. It raises `Rendering` between the clear and swap on each drawable frame. Applications without a renderer keep the original navy clear. Once graphics initialization starts, `GraphicsShutdown` runs even if a callback fails. The window releases input and destroys its context after that callback.
+
+[ShaderProgram](src/Divine.Engine.Desktop/Rendering/ShaderProgram.cs) belongs to its creating window. Compilation checks each stage separately. Linking checks the combined program. Both paths include driver logs on failure. Temporary shaders are marked for deletion as soon as they are attached. A successful link detaches them and a failed build deletes the program.
+
+`Use` binds a program. `SetFloat` binds it and writes an active scalar float using the location cached at link time. Missing, optimized-out, array and incompatible uniforms are rejected. The caller owns disposal. Disposing the current program unbinds it first. Applications must release programs while the creating context is current on the window thread.
+
+## Indexed meshes
+
+[Mesh](src/Divine.Engine.Desktop/Rendering/Mesh.cs) owns a vertex array, an interleaved static vertex buffer and a 32-bit unsigned element buffer. The public vertex format uses XYZ position at location 0, RGB color at location 1, UV texture coordinates at location 2 and a normal at location 3. The stride is 44 bytes. The two older constructors supply a zero normal. The desktop library owns the OpenGL handles. The core library stays independent of OpenTK.
+
+Creation validates finite components, buffer sizes, complete triangles and index bounds before accessing OpenGL. Upload restores the previous vertex array and array buffer. Each vertex array keeps its own element binding. A failed upload releases any allocated objects. The source arrays stay with the caller.
+
+`Draw` binds the mesh's vertex array and submits all indices with the active shader. It leaves the array bound. Creation, drawing and disposal require the creating window's current context on its owning thread. Dispose before context shutdown. Repeated disposal is safe.
+
+The [sample renderer](samples/Divine.Window/TriangleRenderer.cs) uses the same aspect uniform for the original triangle and the gem. Changing the selection chooses a different mesh for the next draw.
+
+## Instancing
+
+[Mesh.DrawInstanced](src/Divine.Engine.Desktop/Rendering/Mesh.cs) draws a caller-supplied batch using the active shader and render state. Pass an array and a count from zero to the array length. Zero skips submission. The first nonempty batch creates a second vertex array that shares the mesh's vertex and index buffers. This keeps instancing attributes and divisors separate from ordinary draws. The mesh owns and releases both arrays and the instance buffer.
+
+Each 80-byte `MeshInstance` supplies the four rows of a System.Numerics matrix as four GLSL columns at locations 4 through 7, followed by a custom vector at location 8. A divisor of one advances these attributes once per copy. The shader decides how to use the matrix. The [tower demo](samples/Divine.Window/CullingDemo.cs) precomputes the local-to-clip transform and packs the original tower ID and floor count into the first two vector components. The ID stays stable when culling changes the order of visible instances.
+
+Each nonempty call streams the populated prefix into the same OpenGL buffer object, submits one indexed instanced draw, restores the previous array buffer binding and leaves the instanced vertex array bound. The caller can immediately reuse its managed array. Callers handle visibility, grouping and ordering. The existing shadow pass still submits its own individual caster draws.
+
+## Textures
+
+[Texture2D](src/Divine.Engine.Desktop/Rendering/Texture2D.cs) owns one static RGBA8 image in the creating window. Upload checks the byte count and device size limit. It restores the texture binding, pixel unpack buffer and unpack layout on exit. The caller retains the source array or stream. Image decoding runs synchronously on the window thread before the device size check. Use trusted assets of known size.
+
+The first input row maps to V = 0. No row flip or color space conversion is requested. Sampling uses clamped edges and either linear or nearest filtering with a single mip level.
+
+`SetTexture` uses cached locations for active, non-array `sampler2D` uniforms. It validates the unit against the context limit, binds the texture and program, sets the uniform and preserves the active texture selector. Texture bindings belong to the context. Rebind when another draw has replaced a texture on the same unit. The program does not own the texture. Dispose each texture on the owning thread before graphics shutdown ends.
+
+## Materials
+
+[Material](src/Divine.Engine.Desktop/Rendering/Material.cs) stores an immutable RGBA multiplier and an optional reference to a 2D texture. Each color channel is finite and in [0, 1]. Materials own no OpenGL resources and do not require disposal. A textured material can be used only with programs from the texture's window. Bind it again after other draws replace the shared texture binding.
+
+`ShaderProgram.SetMaterial` binds the program and writes the following active, non-array uniforms. A solid-only shader needs just the first row. A texture-capable shader needs all three.
+
+| Uniform | GLSL type | Value |
+| --- | --- | --- |
+| `baseColor` | `vec4` | RGBA multiplier |
+| `baseTexture` | `sampler2D` | Texture unit zero |
+| `useBaseTexture` | `float` | 1 for textured, 0 for solid |
+
+A solid draw leaves the unit's texture binding untouched. The shader must skip sampling when `useBaseTexture` is zero. Applying a textured material restores its map on unit zero and preserves the active texture selector. Matrices and other uniforms remain independent. Materials do not enable blending or provide lighting. The [cube sample](samples/Divine.Window/CameraDemo.cs) uses painted vertex tints when unlit and computes diffuse illumination when lit.
+
+## Lights
+
+[Lighting](src/Divine.Engine.Desktop/Rendering/Lighting.cs) supplies a GLSL 330 fragment helper. Pass world-space position and normal to `divineLight`. If a model transforms the mesh, transform its normal by the inverse transpose of the linear part of the model matrix. The helper normalizes the interpolated normal. A zero normal receives only ambient light.
+
+`ShaderProgram.SetLights` replaces the ambient RGB, one optional directional light and up to four point lights. It checks active uniform types and sizes on first use and caches locations per program. Omitting the sun or the points clears their contribution. Light colors and intensity are finite, nonnegative linear values. A directional light's direction follows its rays. Each point light needs a finite world position and a positive finite range.
+
+The returned RGB factor combines ambient and Lambert diffuse light. A point light at distance d below range r uses attenuation `(1 - (d/r)²)² / (1 + d²)`. Coincident points have no direction and contribute zero. Light falls to zero at the range boundary. Shadowing is optional. There is no specular term or automatic color conversion. The sample approximates gamma 2 by multiplying its display-space color by the square root of the lighting factor. The lamp orbit uses presentation time only.
+
+## Shadows
+
+[ShadowMap](src/Divine.Engine.Desktop/Rendering/ShadowMap.cs) owns a depth-only framebuffer, a 24-bit depth texture array and a depth shader. One orthographic layer covers the directional light. The coverage volume extends by the specified radius on each light-space axis from the center. Include both blockers and receivers inside this volume. Receivers outside it get full directional visibility.
+
+Each point light reserves six 90° perspective layers in +X, −X, +Y, −Y, +Z, −Z order. The near distance is one thousandth of the light's range. The far distance equals the range. Allocation scales with resolution squared times one plus six layers per requested point light. Only opaque triangles cast shadows. Materials, transparency and vertex shader deformations are ignored in this pass.
+
+`Render` tests each caster against each light layer independently. Always pass the full caster set because an object outside the camera can cast a visible shadow. `LastDrawCount` counts submissions across all layers of the last successful render. The caller retains ownership of meshes. The pass restores the draw framebuffer, viewport, program, vertex array, depth settings, culling and scissor enable state. The map stores its lights and matrices together. Reuse it across camera or material changes and refresh it when casters, coverage or lights change.
+
+`SetShadowedLights` uses texture unit 1 for depth comparisons and leaves unit 0 available for materials. The fragment helper offsets receivers along their normals and averages a 3 × 3 neighborhood of linearly filtered depth comparisons. Visibility scales each direct light separately. Ambient light remains unchanged. Finite resolution and the offset can soften edges or separate a shadow slightly from its caster. Point-light filtering clamps to each face at seams.
+
+## Frustum culling
+
+[BoundingBox](src/Divine.Engine/Rendering/BoundingBox.cs) stores local, axis-aligned minimum and maximum positions. A mesh computes these once from referenced vertices during upload. With System.Numerics row vectors, the six OpenGL clip planes come from column W plus or minus columns X, Y and Z of `model * view * projection`. Testing the furthest local corner along each plane handles rotation, negative scale and shear without transforming eight corners or dividing by W. The test allows a small scale-dependent rounding margin near each plane.
+
+`Mesh.DrawIfVisible` skips the matrix upload and draw when one plane excludes the whole box. Passing the test means potentially visible. A loose box or a mesh behind another object may still draw. For shaders that move vertices beyond the original bounds, test a larger box yourself or use unconditional `Mesh.Draw`. Culling only affects rendering. It never pauses simulation or changes scene membership.
+
+The tower sample sets `WindowApplication.InstanceCounts` to submitted and total towers, and `DrawCounts` to actual calls and the equivalent individual draw count. The window formats these optional numbers when refreshing the frame stats title. The sample clears them when leaving that view.
+
+## Mesh level of detail
+
+[LodSelector](src/Divine.Engine/Rendering/LodSelector.cs) is a headless, stateless selector. It tests local bounds with the same `model * view * projection` matrix used for frustum culling. Fully clipped objects return −1. For a visible box, it projects all eight corners and measures the longer side in framebuffer pixels. The measurement includes the portion outside the viewport so sliding past the edge does not unnecessarily reduce detail. Near-plane intersections keep the finest level to avoid unstable perspective division.
+
+Larger projected sizes select finer meshes. On first use, pass −1 for the previous level. At an exact threshold, the finer level wins. With a previous level, the default 10% hysteresis promotes at 110% of a threshold and demotes below 90%. The selector can cross several thresholds in one call. Store history separately for each view and object, and reset it when reusing an object slot.
+
+[MeshLodGroup](src/Divine.Engine.Desktop/Rendering/MeshLodGroup.cs) holds a copy of the ordered mesh references and computes their combined bounds once. Supply variants in the same local space and keep them alive until the group is no longer used. The caller owns disposal. Applications can use individual draws or batch by selected mesh and compatible material.
+
+The [globe demo](samples/Divine.Window/LodDemo.cs) uses thresholds of 340 and 70 pixels and meshes with 9,024, 1,520 and 224 triangles. It reports submitted and equivalent full-detail counts through `WindowApplication.TriangleCounts`. Full-detail mode still culls and updates automatic history. The demo changes geometry in discrete steps. There is no mesh generation from arbitrary assets, blending between variants, terrain streaming or simulation throttling.
+
+### Globe descent
+
+[CameraDemo](samples/Divine.Window/CameraDemo.cs) extends zoom past the orbit limit only for the globe. It holds the orbital direction at a positive radius and passes the remaining travel separately to [PlanetDescent](samples/Divine.Window/PlanetDescent.cs). Automatic travel uses presentation time and stops near the core. Manual zoom cancels it. Reversing the path returns to the original instanced scene.
+
+The near view replaces the sphere with a curved 256 × 256 cell patch centered under the camera. Its vertex shader uses the orbital terrain noise, adds smaller ridges and estimates normals from nearby heights. The shader measures clearance from the surface at the center of the patch. A spherical cloud layer, horizon haze and sky provide atmospheric cues. The final view traces a widening shaft and a luminous sphere to illustrate the interior. This is a sample-only cutaway. There is no physical excavation, terrain streaming or simulation state. Orbit statistics are cleared while the near view is active.
+
+## Perspective camera
+
+[PerspectiveCamera](src/Divine.Engine/Rendering/PerspectiveCamera.cs) uses System.Numerics in the core library. The default eye is at the origin looking down negative Z with positive Y up. `LookAt` replaces the pose only after validating it. The vertical field of view is in degrees. The lens requires positive, ordered near and far distances. Near and far map to OpenGL normalized depth −1 and +1 respectively. Compute the aspect ratio from drawable framebuffer pixels on each draw.
+
+For a System.Numerics row vector, compose `model * view * projection`. The desktop shader program caches active non-array `mat4` locations. `SetMatrix4` sends the rows in order. OpenGL reads them as columns so GLSL can multiply the matrix by a column vector. Do not transpose again.
+
+The desktop host requests 24 depth bits. Set `DepthTestingEnabled` before drawing to opt into depth testing and a depth clear on each drawable frame. The host applies changes before the rendering callback. The default 2D path still clears color only.
+
+The [sample](samples/Divine.Window/CameraDemo.cs) owns the orbit controls. It applies drag and wheel deltas once per event pump. Held keys use the previous presentation interval once per draw, capped at 100 ms to limit jumps after stalls. Camera motion never advances simulation time.
 
 ## Frame timing
 
@@ -54,6 +162,22 @@ At the start of each update the window clears the previous edges and deltas. It 
 Focus loss releases held buttons and keys, cancels capture, clears pending presses and scroll, and ignores background input. After a focus or capture transition the first motion establishes a new baseline. Capture is explicit and must be requested again after refocusing.
 
 The desktop library embeds [Moga White](src/Divine.Engine.Desktop/Cursors/README.md) and caches the decoded cursor frames. It changes the native cursor only when the selected frame changes. Animation uses elapsed time independently of simulation. The sample owns the key bindings. Shutdown restores a standard cursor before disposing the window.
+
+## Entity identity
+
+The core [EntityId](src/Divine.Engine/Ecs/EntityId.cs) is an immutable value. Equality and hashing include the issuing registry, the zero-based slot index and the generation. The default ID is reserved. Registry tags are assigned once at construction with an atomic increment and a checked conversion to 32 bits. A tag distinguishes independent registries within the running engine. It carries no persistent identity across runs.
+
+[EntityRegistry](src/Divine.Engine/Ecs/EntityRegistry.cs) stores slots in a growable list. Each slot contains a generation and either an occupied marker or a link in the free list. Creation takes an available slot first and advances its generation, or appends a slot at generation one. Destroying an entity invalidates the occupied marker immediately. At the maximum generation the slot is retired permanently. Other live IDs retain their indices even when the list grows.
+
+ID validation takes constant time. Allocation takes amortized constant time. The table retains its capacity for reuse. Access each registry and its stores from one owning thread. Rendering visibility has no effect on identity.
+
+## Component storage
+
+The registry creates one [ComponentStore](src/Divine.Engine/Ecs/ComponentStore.cs) per requested non-nullable value type. Each store has two dense lists, one for owners and one for values. A sparse index maps the entity slot to the dense row plus one, reserving zero for absence. Each page covers 1,024 slots and is allocated on the first write in that range. The page directory grows to cover the highest slot used by the type.
+
+Every access validates the full ID with the registry before indexing a page. Reads return a struct copy. Reference fields still point to the same objects. Storage does not dispose resources contained in a component. Row positions are internal because removing a component moves the last row into its place and updates the moved entity's index. Reads, replacement and removal take constant time. New entries can grow the lists or page directory. Allocated pages and list capacity stay available for reuse.
+
+Destroying a live entity visits each registered store before invalidating the slot. This costs one removal check per registered component type, independent of the entity count. Stale and foreign IDs cannot touch the new occupant. Removing a single component leaves the entity and its other components alive.
 
 ## Simulation and presentation
 

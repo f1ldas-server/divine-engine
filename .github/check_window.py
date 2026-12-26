@@ -1,5 +1,6 @@
 """Exercise the actual desktop sample in an isolated 24-bit Xvfb display."""
 
+import json
 import os
 import re
 import subprocess
@@ -30,13 +31,42 @@ def find_window(root):
     return None
 
 
-def has_frame(window, width, height):
+def pixel_matches(window, x, y, expected):
+    # Xvfb on the x64 runner stores pixels in BGR order with a padding byte.
+    pixel = window.get_image(x, y, 1, 1, X.ZPixmap, 0xFFFFFF)
+    return all(abs(actual - target) <= 2 for actual, target in zip(pixel.data[:3], expected))
+
+
+def has_frame(window, width, height, *, gem=False, textured=False):
     geometry = window.get_geometry()
     if (geometry.width, geometry.height) != (width, height):
         return False
-    # Xvfb on the x64 runner stores pixels in BGR order with a padding byte.
-    pixel = window.get_image(width - 1, height - 1, 1, 1, X.ZPixmap, 0xFFFFFF)
-    return pixel.data[:3] == bytes((32, 18, 10))
+    def matches(x, y, expected):
+        return pixel_matches(window, x, y, expected)
+
+    # The centroid interpolates all three vertex colors equally. Check the right
+    # edge at mid-height too, so a missing aspect correction can't pass.
+    x, y = width // 2, height // 2
+    side = min(width, height)
+    if textured:
+        # Sun, lake reflection and right edge (a mountain on the wider gem).
+        return (matches(x, y - side // 10, (152, 236, 255))
+                and matches(x, y + side // 20, (144, 113, 255))
+                and matches(x + side // 4, y, (75, 25, 23) if gem else (32, 18, 10)))
+    if gem:
+        # Sample the centroids of the two outer crown faces and the last
+        # lower face. They require both shared vertices and the final indices.
+        def facet(u, v, bgr):
+            return matches(int(x + side * u / 2), int(y - side * v / 2), bgr)
+
+        return (facet(-1.7 / 3, 0.92 / 3, (225, 129, 51))
+                and facet(1.7 / 3, 0.92 / 3, (228, 111, 182))
+                and facet(0.40, -0.37 / 3, (228, 70, 160))
+                and matches(x, y + int(side * 0.44), (32, 18, 10)))
+
+    return (matches(width - 1, height - 1, (32, 18, 10))
+            and matches(x, y, (245, 132, 119))
+            and matches(x + side // 4, y, (32, 18, 10)))
 
 
 def check_input(server, window, process):
@@ -78,6 +108,208 @@ def check_input(server, window, process):
 
         wait_for(process, matches, f"frame statistics in {mode} mode")
 
+    tap("m")
+    wait_for(process, lambda: has_frame(window, 1344, 768, gem=True), "indexed gem")
+    tap("t")
+    wait_for(process, lambda: has_frame(window, 1344, 768, gem=True, textured=True), "textured gem")
+    tap("m")
+    wait_for(process, lambda: has_frame(window, 1344, 768, textured=True), "textured triangle")
+    tap("t")
+    wait_for(process, lambda: has_frame(window, 1344, 768), "original triangle")
+    print("Verified sunset orientation, texture switching and reuse on both meshes.")
+    print("Verified indexed gem facets and switching back to the triangle.")
+
+    # Sample the two sun discs, then use the solid faces to check camera movement.
+    tap("c")
+    wait_for(process, lambda: pixel_matches(window, 576, 385, (152, 236, 255))
+             and pixel_matches(window, 820, 360, (134, 142, 133)), "perspective sunset cube")
+    tap("2")
+    wait_for(process, lambda: pixel_matches(window, 576, 385, (122, 201, 224))
+             and pixel_matches(window, 672, 384, (156, 140, 16)), "lagoon material")
+    tap("3")
+    wait_for(process, lambda: pixel_matches(window, 576, 385, (13, 57, 245))
+             and pixel_matches(window, 672, 384, (11, 79, 255)), "magma material")
+    tap("t")
+    wait_for(process, lambda: pixel_matches(window, 672, 384, (26, 82, 255)), "solid magma")
+    tap("2")
+    wait_for(process, lambda: pixel_matches(window, 672, 384, (209, 224, 38)), "solid lagoon")
+    tap("1")
+
+    def initial_view(width=1344):
+        x = width // 2
+        return (window.get_geometry().width == width
+                and pixel_matches(window, x, 384, (255, 255, 255))
+                and pixel_matches(window, x + 148, 360, (224, 153, 133))
+                and pixel_matches(window, x, 238, (255, 242, 217))
+                and pixel_matches(window, x - 282, 384, (32, 18, 10)))
+
+    wait_for(process, initial_view, "three visible cube faces")
+
+    def tower_counts():
+        match = re.search(r"Instances (\d+)/441 \| Draws (\d+)/(\d+)$", window.get_wm_name() or "")
+        if not match or match[1] != match[3]:
+            return -1, -1
+        return int(match[1]), int(match[2])
+
+    def tower_frame(width=1344):
+        return window.get_image(0, 0, width, 768, X.ZPixmap, 0xFFFFFF).data
+
+    def batched(limit):
+        count, calls = tower_counts()
+        return count if calls == 1 and 0 < count < limit else None
+
+    tap("v")
+    submitted = wait_for(process, lambda: batched(441), "culled tower batch")
+    frame = tower_frame()
+    if len(set(frame[::4])) < 16:
+        raise AssertionError("Expected a visible city")
+
+    # Same camera and tower IDs in all four combinations of instancing and culling.
+    for key_name, instances, draws in (("i", submitted, submitted), ("f", 441, 441),
+                                       ("i", 441, 1), ("f", submitted, 1)):
+        tap(key_name)
+        wait_for(process, lambda: tower_counts() == (instances, draws), f"{instances} towers in {draws} draws")
+        if frame != tower_frame():
+            raise AssertionError(f"Image changed with {instances} towers in {draws} draws")
+
+    window.configure(width=576, height=768)
+    server.sync()
+    narrow = wait_for(process, lambda: batched(submitted), "narrower tower batch")
+    portrait = tower_frame(576)
+    tap("i")
+    wait_for(process, lambda: tower_counts() == (narrow, narrow), "individual portrait draws")
+    if portrait != tower_frame(576):
+        raise AssertionError("Instancing changed the portrait image")
+    tap("i")
+    wait_for(process, lambda: tower_counts() == (narrow, 1), "restored instancing")
+    print(f"Verified culling: {submitted}/441 towers, {narrow} towers in portrait.")
+    print(f"Verified instancing: 1 draw for {submitted}, 441 and {narrow} towers, identical pixels.")
+    window.configure(width=1344, height=768)
+    server.sync()
+    tap("v")
+    wait_for(process, initial_view, "restored cube")
+
+    def globe_counts():
+        match = re.search(r"Instances (\d+)/109 \| Draws (\d+)/\d+ \| Triangles (\d+)/(\d+)$",
+                          window.get_wm_name() or "")
+        return tuple(map(int, match.groups())) if match else (0, 0, 0, 0)
+
+    def center_color():
+        return tuple(window.get_image(672, 384, 1, 1, X.ZPixmap, 0xFFFFFF).data[:3])
+
+    tap("g")
+    wait_for(process, lambda: globe_counts()[1] == 3, "three active globe detail levels")
+    bodies, _, automatic, full = globe_counts()
+    if not 0 < automatic < full == bodies * 9024:
+        raise AssertionError(f"Unexpected globe counts: {globe_counts()}")
+    original = center_color()
+    tap("d")
+    wait_for(process, lambda: globe_counts() == (bodies, 1, full, full), "full detail")
+    if center_color() != original:
+        raise AssertionError("The nearby globe changed at full detail")
+    tap("d")
+    wait_for(process, lambda: globe_counts()[2] == automatic, "automatic detail")
+    tap("b")
+    wait_for(process, lambda: center_color()[1] > center_color()[0] > center_color()[2], "fine mesh in mint")
+    for _ in range(6):
+        send(X.ButtonPress, 5)
+        send(X.ButtonRelease, 5)
+    wait_for(process, lambda: globe_counts()[1] == 2 and center_color()[2] > center_color()[1] > center_color()[0],
+             "medium mesh in amber")
+    for _ in range(9):
+        send(X.ButtonPress, 5)
+        send(X.ButtonRelease, 5)
+    wait_for(process, lambda: globe_counts() == (109, 1, 109 * 224, 109 * 9024)
+             and center_color()[0] > center_color()[2] > center_color()[1], "coarse meshes in violet")
+    print(f"Verified LOD: {automatic}/{full} triangles at reset, {109 * 224} far, three mesh levels and full detail.")
+    tap("r")
+    wait_for(process, lambda: globe_counts()[2] == automatic, "globe reset")
+    tap("b")
+    wait_for(process, lambda: center_color() == original, "restored globe shading")
+    def scroll_globe(steps):
+        button = 4 if steps > 0 else 5
+        for _ in range(abs(steps)):
+            send(X.ButtonPress, button)
+            send(X.ButtonRelease, button)
+
+    def horizon():
+        blue, green, red = window.get_image(672, 77, 1, 1, X.ZPixmap, 0xFFFFFF).data[:3]
+        b, g, r = center_color()
+        return blue > 180 and blue > red + 55 and g > r and g > b
+
+    def inside():
+        blue, green, red = center_color()
+        return red > 230 and green > 155 and blue < 180
+
+    scroll_globe(13)
+    wait_for(process, lambda: globe_counts()[0] == 0 and min(center_color()) > 135, "cloud layer")
+    scroll_globe(11)
+    wait_for(process, horizon, "terrain and sky below the clouds")
+    scroll_globe(7)
+    wait_for(process, inside, "core through the cutaway")
+    tap("p")
+    wait_for(process, lambda: inside() and window.get_image(134, 384, 1, 1, X.ZPixmap, 0xFFFFFF).data[2] > 230,
+             "automatic descent toward the core")
+    scroll_globe(-40)
+    wait_for(process, lambda: globe_counts()[0] > 0, "back to orbit")
+    tap("r")
+    wait_for(process, lambda: globe_counts()[2] == automatic and center_color() == original, "restored orbit")
+    print("Verified descent through clouds, surface horizon, interior, automatic flight and return to orbit.")
+    tap("g")
+    wait_for(process, initial_view, "cube after globe")
+
+    def lit_view():
+        return (pixel_matches(window, 494, 431, (152, 171, 255))
+                and pixel_matches(window, 820, 430, (255, 255, 81))
+                and pixel_matches(window, 672, 238, (255, 234, 224))
+                and pixel_matches(window, 323, 565, (46, 47, 69))
+                and pixel_matches(window, 992, 542, (46, 34, 12)))
+
+    tap("l")
+    wait_for(process, lit_view, "warm and cool lights on the cube and floor")
+    tap("h")
+    wait_for(process, lambda: pixel_matches(window, 992, 542, (62, 51, 39)), "unshadowed floor")
+    tap("h")
+    wait_for(process, lit_view, "blue lamp still visible inside the sun shadow")
+    tap("p")
+    wait_for(process, lambda: not pixel_matches(window, 494, 431, (152, 171, 255))
+             and not pixel_matches(window, 992, 542, (46, 34, 12)), "moving lights and shadows")
+    tap("r")
+    wait_for(process, lit_view, "reset light positions")
+    tap("l")
+    wait_for(process, initial_view, "restored unlit cube")
+    print("Verified shadow toggle, colored fill, movement and reset.")
+    print("Verified light colors, floor illumination, movement, reset and unlit mode.")
+
+    # Keep height fixed. Changing aspect should preserve the projected cube size.
+    for width in (576, 1344):
+        window.configure(width=width, height=768)
+        server.sync()
+        wait_for(process, lambda: initial_view(width), f"camera aspect at width {width}")
+    for _ in range(3):
+        send(X.ButtonPress, 4)
+        send(X.ButtonRelease, 4)
+    wait_for(process, lambda: pixel_matches(window, 390, 384, (255, 255, 255)), "camera zoom")
+    send(X.KeyPress, key("Right"))
+    try:
+        wait_for(process, lambda: pixel_matches(window, 672, 384, (224, 153, 133)), "camera orbit")
+    finally:
+        send(X.KeyRelease, key("Right"))
+    tap("r")
+    wait_for(process, initial_view, "camera reset")
+    # Replace the shared texture on unit zero just before returning to 2D.
+    tap("3")
+    tap("t")
+    wait_for(process, lambda: pixel_matches(window, 672, 384, (11, 79, 255)), "restored magma")
+    tap("c")
+    wait_for(process, lambda: has_frame(window, 1344, 768), "restored 2D triangle")
+    tap("t")
+    wait_for(process, lambda: has_frame(window, 1344, 768, textured=True), "restored 2D sunset")
+    tap("t")
+    wait_for(process, lambda: has_frame(window, 1344, 768), "plain triangle")
+    print("Verified three materials, solid tints and texture rebinding between 3D and 2D.")
+    print("Verified perspective, occlusion, portrait resize, zoom, orbit, reset and return to 2D.")
+
     expect_rate("VSync")
     for mode, limit in [("Cap 60", 60), ("Cap 144", 144), ("Uncapped", None), ("VSync", None)]:
         tap("F2")
@@ -113,6 +345,8 @@ def check_input(server, window, process):
     wait_for(process, lambda: not any(cursor().cursor_image), "hidden cursor during capture")
     tap("Escape")
     expect_cursor(8, 4)
+    tap("F2")
+    expect_rate("Cap 60", 60)
     tap("Tab")
     wait_for(process, lambda: not any(cursor().cursor_image), "second capture")
     server.screen().root.set_input_focus(X.RevertToParent, X.CurrentTime)
@@ -121,13 +355,16 @@ def check_input(server, window, process):
     print("Verified Moga White hotspots, animation, mouse, keyboard, wheel, capture, Escape and focus loss.")
 
 
-def check_window(command, environment, *, exercise_input):
+def check_window(command, environment, *, exercise_input, expected_mode=None):
     server = display.Display()
     try:
         with subprocess.Popen(command, env=environment) as process:
             try:
                 window = wait_for(process, lambda: find_window(server.screen().root), "window creation")
-                wait_for(process, lambda: has_frame(window, 1280, 720), "initial OpenGL frame")
+                wait_for(process, lambda: has_frame(window, 1280, 720), "initial shaded triangle")
+                if expected_mode:
+                    wait_for(process, lambda: (window.get_wm_name() or "").endswith(" | " + expected_mode),
+                             f"startup in {expected_mode} mode")
                 window.configure(width=1344, height=768)
                 server.sync()
                 wait_for(process, lambda: has_frame(window, 1344, 768), "new pixels after resize")
@@ -143,7 +380,7 @@ def check_window(command, environment, *, exercise_input):
                 server.flush()
                 if process.wait(timeout=10) != 0:
                     raise RuntimeError(f"Window close returned {process.returncode}")
-                print("Verified initial frame, resize, redraw and clean window close.")
+                print("Verified shaded triangle, navy background, resize, redraw and clean window close.")
             finally:
                 if process.poll() is None:
                     process.kill()
@@ -163,6 +400,18 @@ def main():
         if [line.partition("[Information] ")[2] for line in lines] != expected:
             raise AssertionError(f"Unexpected lifecycle log: {lines}")
         print("Verified one session log with startup, initialization and clean exit.")
+
+        config = folder.parent / "window.json"
+        if json.loads(config.read_text(encoding="utf-8"))["frameRateLimit"] != 60:
+            raise AssertionError("F2 preference was not saved.")
+        check_window(command, environment, exercise_input=False, expected_mode="Cap 60")
+        invalid = b'{"width": -1, "frameRateLimit": 60}'
+        config.write_bytes(invalid)
+        check_window(command, environment, exercise_input=False, expected_mode="VSync")
+        if config.read_bytes() != invalid:
+            raise AssertionError("Invalid settings were overwritten.")
+        config.unlink()
+        print("Verified F2 persistence across launches and recovery without overwriting invalid settings.")
 
         for name, settings in [
             ("unsupported OpenGL", {"MESA_GL_VERSION_OVERRIDE": "2.1"}),

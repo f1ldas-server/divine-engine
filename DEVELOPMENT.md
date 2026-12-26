@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 1, Milestone 6 is complete.** Applications can opt into lifecycle logging. The desktop sample writes [session logs](README.md#find-a-session-log) and reports managed failures. Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 3, Milestone 2 (component storage) is complete on the feature branch.** The headless core stores typed data for live entities and removes it when they are destroyed. See [component usage](README.md#store-entity-components). Read [AGENTS.md](AGENTS.md) before making changes.
 
-**Phase 1, Milestone 7 requires approval.** Add configuration management.
+Existing APIs remain compatible. Component storage adds no dependencies or game changes. **Phase 3, Milestone 3 (systems) awaits approval.**
 
 ## Repository contents
 
@@ -11,6 +11,14 @@
 | [Divine.Engine.slnx](Divine.Engine.slnx) | Visual Studio and CLI solution |
 | [global.json](global.json) | Stable .NET 10 SDK selection |
 | [Engine project](src/Divine.Engine/Divine.Engine.csproj) | Class library with no package or game dependencies |
+| [Component store](src/Divine.Engine/Ecs/ComponentStore.cs) | Typed values, paged slot lookup and dense storage |
+| [Component tests](tests/Divine.Engine.Tests/ComponentStoreTests.cs) | Copy semantics, invalid IDs, compaction, removal and slot reuse |
+| [Entity ID](src/Divine.Engine/Ecs/EntityId.cs) | Immutable runtime identity and value equality |
+| [Entity registry](src/Divine.Engine/Ecs/EntityRegistry.cs) | Generation checks, free slots, live count and component ownership |
+| [Entity registry tests](tests/Divine.Engine.Tests/EntityRegistryTests.cs) | Registry isolation, invalid IDs, replacement safety and population turnover |
+| [Configuration store](src/Divine.Engine/ConfigurationStore.cs) | JSON defaults, validation, diagnostics and explicit saves |
+| [Configuration tests](tests/Divine.Engine.Tests/ConfigurationStoreTests.cs) | File preservation, failed writes and round trips |
+| [Window configuration](samples/Divine.Window/WindowConfiguration.cs) | Startup settings and frame cap persistence |
 | [EngineApplication](src/Divine.Engine/EngineApplication.cs) | Single-use run loop, stop requests and shutdown |
 | [Frame clock](src/Divine.Engine/FrameClock.cs) | Presentation timestamps, frame count, delta, FPS and software limits |
 | [Frame clock tests](tests/Divine.Engine.Tests/FrameClockTests.cs) | Deterministic timing, reset and pacing checks |
@@ -19,6 +27,33 @@
 | [Lifecycle tests](tests/Divine.Engine.Tests/EngineApplicationTests.cs) | Callback ordering, cancellation, reentry and failure handling |
 | [Desktop project](src/Divine.Engine.Desktop/Divine.Engine.Desktop.csproj) | OpenTK dependencies and core project reference |
 | [WindowApplication](src/Divine.Engine.Desktop/WindowApplication.cs) | Native events, framebuffer presentation and disposal |
+| [Perspective camera](src/Divine.Engine/Rendering/PerspectiveCamera.cs) | Right-handed view, vertical field of view and OpenGL projection |
+| [Camera tests](tests/Divine.Engine.Tests/PerspectiveCameraTests.cs) | Lens, pose, aspect ratio, shader matrix and depth checks |
+| [Camera demo](samples/Divine.Window/CameraDemo.cs) | Orbit and zoom controls, cube, [Lagoon](samples/Divine.Window/Lagoon.png) and [Magma](samples/Divine.Window/Magma.png) surfaces and reference grid |
+| [Bounding boxes](src/Divine.Engine/Rendering/BoundingBox.cs) | Headless six-plane test for transformed local bounds |
+| [LOD selector](src/Divine.Engine/Rendering/LodSelector.cs) | Projected bounds, visibility, pixel thresholds and hysteresis |
+| [Mesh LOD group](src/Divine.Engine.Desktop/Rendering/MeshLodGroup.cs) | Non-owning variant references and shared bounds |
+| [Planet descent](samples/Divine.Window/PlanetDescent.cs) | Local terrain patch, sky, clouds and a reversible interior cutaway |
+| [Globe demo](samples/Divine.Window/LodDemo.cs) | Three sphere meshes, instance batches and triangle counts |
+| [LOD tests](tests/Divine.Engine.Tests/LodTests.cs) | Thresholds, clipping, lens changes, history and variant bounds |
+| [Instance data and draw API](src/Divine.Engine.Desktop/Rendering/Mesh.cs) | Shared geometry, separate instance attributes and one indexed draw per batch |
+| [Instancing tests](tests/Divine.Engine.Tests/InstancingTests.cs) | Per-copy transforms and data, prefix size, ordinary draws, buffer reuse and cleanup |
+| [Tower demo](samples/Divine.Window/CullingDemo.cs) | Draw count comparison with one shared mesh and 441 models |
+| [Culling tests](tests/Divine.Engine.Tests/CullingTests.cs) | Clip boundaries, transforms, indexed bounds and draw submission |
+| [Shadows](src/Divine.Engine.Desktop/Rendering/ShadowMap.cs) | Caster transforms, depth layers, filtering and cleanup |
+| [Shadow tests](tests/Divine.Engine.Tests/ShadowMapTests.cs) | Resource validation, occlusion, all six point-light directions and state restoration |
+| [Lights](src/Divine.Engine.Desktop/Rendering/Lighting.cs) | Directional and point lights, shared diffuse GLSL and cached uniforms |
+| [Lighting tests](tests/Divine.Engine.Tests/LightingTests.cs) | Light and normal validation, GPU readback, range and replacement |
+| [Material](src/Divine.Engine.Desktop/Rendering/Material.cs) | Shared surface color and optional 2D texture |
+| [Material tests](tests/Divine.Engine.Tests/MaterialTests.cs) | Channel validation, shader compatibility, binding and resource lifetime |
+| [Shader program](src/Divine.Engine.Desktop/Rendering/ShaderProgram.cs) | Vertex and fragment compilation, linking, binding, matrices, float uniforms, 2D samplers and materials |
+| [Mesh](src/Divine.Engine.Desktop/Rendering/Mesh.cs) | Static vertex and index buffers, drawing and disposal |
+| [Texture](src/Divine.Engine.Desktop/Rendering/Texture2D.cs) | RGBA8 upload, sampling and disposal |
+| [Texture tests](tests/Divine.Engine.Tests/TextureTests.cs) | Input validation, PNG decoding, texture units and pixel readback |
+| [Mesh tests](tests/Divine.Engine.Tests/MeshTests.cs) | Geometry validation, context checks and shared buffer lifetime |
+| [Graphics test host](tests/Divine.Engine.Tests/GraphicsTestHost.cs) | Runs a window on a test thread with a timeout |
+| [Triangle renderer](samples/Divine.Window/TriangleRenderer.cs) | GLSL sources, aspect correction and two meshes sharing an embedded [sunset](samples/Divine.Window/Sunset.png) |
+| [Shader tests](tests/Divine.Engine.Tests/ShaderProgramTests.cs) | Headless validation and separate OpenGL failure, recovery and lifetime checks |
 | [Input state](src/Divine.Engine/Input/InputState.cs) and [codes](src/Divine.Engine/Input/Key.cs) | Per-update transitions, motion and wheel deltas |
 | [Window input](src/Divine.Engine.Desktop/WindowInput.cs) | Native events, focus and cursor capture |
 | [Moga White cursors](src/Divine.Engine.Desktop/Cursors/README.md) | Embedded artwork, source credit and distribution caveat |
@@ -26,7 +61,7 @@
 | [Window sample](samples/Divine.Window/Program.cs) | Runnable launcher, frame rate modes and cursor controls |
 | [Sample diagnostics](samples/Divine.Window/SampleDiagnostics.cs) | Local session files, standard error, exit code and Windows error dialog |
 | [Window smoke check](.github/check_window.py) | Virtual-display integration check |
-| [Test project](tests/Divine.Engine.Tests/Divine.Engine.Tests.csproj) | MSTest runner and project reference to the library |
+| [Test project](tests/Divine.Engine.Tests/Divine.Engine.Tests.csproj) | MSTest runner and references to the core and desktop libraries |
 | [Assembly tests](tests/Divine.Engine.Tests/EngineAssemblyTests.cs) | Load, target framework, output type and dependency checks |
 | [AGENTS.md](AGENTS.md) | Scope, ownership, Git workflow, verification and reporting rules |
 | [README.md](README.md) | Project scope and local checkout instructions |
@@ -42,7 +77,7 @@
 
 The core library targets `net10.0` and sets its initial version to **0.1.0**. No release or compatible game revision exists yet. The SDK policy selects the latest stable .NET 10 feature band from 10.0.100 onward.
 
-The desktop library targets `net10.0` and uses OpenTK.Windowing.Desktop and OpenTK.Graphics 4.9.4. The sample references the desktop library. From the repository root, run `dotnet run --project samples/Divine.Window --configuration Release` on a desktop with OpenGL 3.3 core support.
+The desktop library targets `net10.0` and uses OpenTK.Windowing.Desktop and OpenTK.Graphics 4.9.4. StbImageSharp 2.30.16 decodes trusted images in the desktop library. The sample references the desktop library. From the repository root, run `dotnet run --project samples/Divine.Window --configuration Release` on a desktop with OpenGL 3.3 core support.
 
 The test project uses Microsoft.NET.Test.Sdk 18.0.1 with MSTest.TestFramework and MSTest.TestAdapter 4.0.2. These packages stay in the test project. The following systems are planned.
 
@@ -65,20 +100,50 @@ Run `python3 .github/check_docs.py` from the repository root with Python 3.9 or 
 
 CI restores [Divine.Engine.slnx](Divine.Engine.slnx), builds Release and runs VSTest without rebuilding. Keep all projects in the solution. Mark GPU-dependent tests with the `GPU` value for `Category` or `TestCategory` and run them separately on suitable hardware. See the [README](README.md) for local commands.
 
-The separate desktop smoke step runs the built sample under Xvfb with Mesa software OpenGL. The check uses the Ubuntu system Python with python3-xlib and a 24-bit X11 display. See the [CI workflow](.github/workflows/ci.yml) for the exact command.
+The separate desktop step runs the GPU tests and then the built sample under Xvfb with Mesa software OpenGL. The sample check uses the Ubuntu system Python with python3-xlib and a 24-bit X11 display. It samples the triangle and background before and after a resize, then verifies three gem facets, the sunset on both shapes and the return to the original triangle. The 3D check samples visible cube faces, resizes the window, zooms, orbits, resets and switches back to 2D. It also checks light colors, shadow toggling, colored light inside a shadow, movement, reset, material changes and restoration of the sunset on the triangle. The tower check compares full frames for all four instancing and culling combinations. It repeats the instancing comparison in portrait mode with fewer visible towers. The globe check switches to full detail, verifies all three detail colors while zooming and checks the triangle counts before and after a camera reset. See the [CI workflow](.github/workflows/ci.yml) for the exact commands.
 
 ## Verification and limitations
 
+- [Phase 3, Milestone 2 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51957058466) built .NET 10 Release with zero warnings and errors. All 79 headless tests, 11 software OpenGL tests and the Xvfb desktop check passed. Six new tests cover [component storage](ARCHITECTURE.md#component-storage). One attaches positions to 100,000 entities, replaces half the population and checks every position afterward. This measures correctness only. Native Windows hardware remains untested.
+- [Phase 3, Milestone 1 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51956064953) built .NET 10 Release with zero warnings and errors. All 73 headless and 11 software OpenGL tests and the Xvfb desktop check passed. Six new tests cover [entity identity](ARCHITECTURE.md#entity-identity). One test creates 100,000 IDs, releases half, reuses all 50,000 freed slots and checks every original ID. This is a correctness test. Native Windows hardware remains untested.
+- Use one owning thread per registry. IDs last only for the running registry. Components are non-nullable value types. Reads return shallow copies. Destroying an entity visits all registered stores. Systems, queries, scheduling and saved-world identifiers remain future work.
+- [Globe descent CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51955209422) built .NET 10 Release with zero warnings and errors. All 67 headless and 11 software OpenGL tests passed. Xvfb checked clouds, a surface horizon, the cutaway, automatic travel toward the core and the return to orbit. The sample uses existing mesh and shader APIs with no dependency or game changes. The procedural patch is local and the cutaway is illustrative. Native Windows performance remains untested.
+- [Phase 2, Milestone 10 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51953614166) built .NET 10 Release with zero warnings and errors. All 67 headless and 11 software OpenGL tests passed. Xvfb verified 37,632 triangles compared with 848,256 at full detail in the starting view, and 24,416 triangles from far away. Native Windows hardware and FPS impact remain untested.
+- [Mesh level of detail](ARCHITECTURE.md#mesh-level-of-detail) switches between supplied variants without blending. The globe is a rendering example. Planetary terrain streaming, simulation detail and shadow level selection are outside this milestone. No new dependencies or game changes.
+- [Phase 2, Milestone 9 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51952439155) built .NET 10 Release with zero warnings and errors. All 62 headless and ten software OpenGL tests passed. Xvfb verified identical images when switching to one tower draw from 156 draws with culling, 441 without culling and 83 in portrait. Native Windows hardware and FPS gains remain untested.
+- [Instancing](ARCHITECTURE.md#instancing) streams the submitted records per batch. Callers must group copies by mesh and compatible render state. Shadow casters continue to draw individually. No dependency or game changes.
+- [Phase 2, Milestone 8 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51950990214) built .NET 10 Release with zero warnings and errors. All 62 headless and nine software OpenGL tests passed. Xvfb verified identical pixels at 1344 × 768 with 156 of 441 tower draws, then 83 draws at 576 × 768. These counts measure submissions only. Native Windows hardware remains untested.
+- [Frustum culling](ARCHITECTURE.md#frustum-culling) uses static indexed bounds. It can keep occluded objects and requires expanded bounds for vertex displacement. No dependency or game changes.
+- [Phase 2, Milestone 7 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51949855259) built .NET 10 Release with zero warnings and errors. All 58 headless and eight software OpenGL tests passed. Xvfb verified shadow toggling, colored light inside the sun shadow, movement and reset. Native Windows hardware remains untested for this milestone.
+- [Shadows](ARCHITECTURE.md#shadows) use one bounded directional map and six depth layers per point light. Only opaque mesh casters are supported. The demo uses 512 × 512 layers and reserves texture unit 1 for shadows. No new dependencies, core library changes or game changes.
+
+- [Phase 2, Milestone 6 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51948732695) built .NET 10 Release with zero warnings and errors. All 57 headless and seven software OpenGL tests passed. Xvfb verified colored illumination on the cube and grid, lamp motion, reset and restoration of the unlit view. Native Windows hardware remains untested for this milestone.
+- [Lights](ARCHITECTURE.md#lights) support ambient RGB, one sun and up to four local lights per draw. Adding normals increased vertex stride from 32 to 44 bytes. Rebuild consumers and update any custom code that assumes the older layout. No new dependencies, core library changes or game changes.
+
+- [Phase 2, Milestone 5 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51938407254) built .NET 10 Release with zero warnings and errors. All 54 headless and six software OpenGL tests passed. Xvfb verified all three cube presets, solid tints and restoration of the 2D sunset. Native Windows hardware remains untested for this milestone.
+- [Materials](ARCHITECTURE.md#materials) support one optional color map on unit zero. The caller owns the texture. No new dependencies, core library changes or game changes.
+
+- [Phase 2, Milestone 4 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51937459568) built .NET 10 Release with zero warnings and errors. All 52 headless and five software OpenGL tests passed. Xvfb verified visible cube faces, portrait and landscape proportions, zoom, keyboard orbit, reset and the return to 2D. Native Windows hardware and mouse drag still need manual verification.
+- The [camera](ARCHITECTURE.md#perspective-camera) uses single-precision positions and finite clip planes. The demo limits pitch to stay above the grid. No new dependencies or game changes.
+
+- [Phase 2, Milestone 3 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51936279579) built .NET 10 Release with zero warnings and errors. All 47 headless and four software OpenGL tests passed. Xvfb verified the sunset orientation on each mesh and the return to vertex colors. Native Windows hardware remains untested for this milestone.
+- The texture milestone increased vertex stride from 24 to 32 bytes. Rebuild consumers and update any code that assumes the old memory layout.
+- [Textures](ARCHITECTURE.md#textures) are static, clamp at the edges and have a single level. Loading is synchronous. PNG decoding and alpha preservation are covered by tests. The core library and game are unchanged.
+
+- [Phase 2, Milestone 2 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51934752351) built .NET 10 Release with zero warnings and errors. All 44 headless and three software OpenGL tests passed. Xvfb verified three gem facets and switching back to the original triangle. This milestone still needs a native Windows hardware check.
+- Phase 2, Milestone 1 passed a Windows .NET 10.0.405 Release build with zero warnings and errors, 41 headless tests and two OpenGL tests. A local framebuffer check using the sample renderer on the RTX 2050 read RGB (119, 132, 245) at the centroid and (10, 18, 32) outside the triangle at 1280 × 720 and 480 × 720.
+- [Meshes](ARCHITECTURE.md#indexed-meshes) support static indexed triangles with positions and colors. The caller binds the shader. No new packages or game changes.
+
+- [Milestone 7 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51922485704) built Release with zero warnings and errors. All 39 headless tests passed. Xvfb verified that the F2 cap survives a restart and invalid settings remain untouched. Unavailable storage did not prevent clean exit. Native Windows behavior remains unverified.
 - [Milestone 6 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51835328607) built Release with zero warnings and zero errors. All 29 headless tests passed. Xvfb verified session files, normal shutdown, input, cursor animation and frame timing. Unsupported OpenGL and missing display checks verified stack traces, standard error and exit code 1. A blocked log path still allowed normal window operation.
 - The [desktop host](ARCHITECTURE.md#desktop-window) assumes sole ownership of the GLFW error callback. The Windows dialog needs a manual check on Windows. The sample keeps log files until manually removed.
 - Software caps are upper bounds. The virtual display cannot verify physical VSync or laptop performance. See [frame timing](ARCHITECTURE.md#frame-timing) for the reset and sampling rules.
-- No new packages or game changes. The engine uses physical key positions and client-area 32 × 32 cursors. The original Windows machine and high-DPI behavior remain unverified. Confirm the [artwork terms](src/Divine.Engine.Desktop/Cursors/README.md) before public distribution.
-- Direct fetch in the cloud failed certificate validation. The GitHub connector supplied the branch, history and file IDs for comparison. Keep certificate verification enabled.
+- The engine uses physical key positions and client-area 32 × 32 cursors. High-DPI behavior remains unverified. Confirm the [artwork terms](src/Divine.Engine.Desktop/Cursors/README.md) before public distribution.
 
 ### Resume on Windows
 
 If using a downloaded ZIP, extract the updated archive into a fresh folder and run the [sample](README.md#open-the-sample-window) from the directory containing Divine.Engine.slnx.
 
-The original Windows Git checkout disconnected during Milestone 4. Before editing it, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
+The original Windows engine checkout was synchronized before Phase 2. Local `main` fast-forwarded to `33316ca` and passed `git fsck --full --strict`. The component storage branch starts at entity ID commit `4677953` from [PR #18](https://github.com/f1ldas-server/divine-engine/pull/18). The entity IDs branch starts at globe descent commit `6b3c6b3` from [PR #17](https://github.com/f1ldas-server/divine-engine/pull/17). The level of detail branch starts at instancing commit `2301607` from [PR #16](https://github.com/f1ldas-server/divine-engine/pull/16). The instancing branch starts at culling commit `09dfff1` from [PR #15](https://github.com/f1ldas-server/divine-engine/pull/15). The culling branch starts at shadow commit `7fb1fe0` from [PR #14](https://github.com/f1ldas-server/divine-engine/pull/14). The shadows branch starts at lighting commit `2abe504` from [PR #13](https://github.com/f1ldas-server/divine-engine/pull/13). The lights branch starts at material commit `547ccdd` from [PR #12](https://github.com/f1ldas-server/divine-engine/pull/12). The materials branch starts at camera commit `5b28285` from [PR #11](https://github.com/f1ldas-server/divine-engine/pull/11). The camera branch starts at texture commit `64f2460` from [PR #10](https://github.com/f1ldas-server/divine-engine/pull/10). The texture branch starts at mesh commit `578f346` from [PR #9](https://github.com/f1ldas-server/divine-engine/pull/9). The mesh branch starts at shader commit `0974dd2` from [PR #8](https://github.com/f1ldas-server/divine-engine/pull/8). The shader branch starts at the Phase 1 configuration commit `2f96dc4` from [PR #7](https://github.com/f1ldas-server/divine-engine/pull/7). Before resuming, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
 
 On a clean `main` with no local-only commits, run `git merge --ff-only origin/main`. Preserve any local work and investigate divergence before proceeding. Confirm that `git rev-parse HEAD origin/main` prints identical IDs, then run `git fsck --full --strict` and the documentation check above.

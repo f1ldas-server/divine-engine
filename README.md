@@ -11,10 +11,36 @@ Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Ru
 ```sh
 dotnet restore Divine.Engine.slnx
 dotnet build Divine.Engine.slnx --configuration Release --no-restore
-dotnet test Divine.Engine.slnx --configuration Release --no-build
+dotnet test Divine.Engine.slnx --configuration Release --no-build --filter "Category!=GPU&TestCategory!=GPU"
 ```
 
-On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests**.
+On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests** on a desktop with OpenGL 3.3 support. To run just the graphics tests from the command line, use `dotnet test Divine.Engine.slnx -c Release --no-build --filter "TestCategory=GPU"`. Eight small test windows open and close automatically.
+
+## Use entity IDs
+
+Create an [EntityRegistry](src/Divine.Engine/Ecs/EntityRegistry.cs) from `Divine.Engine.Ecs` for each independent set of entities. Call `Create()` to get an [EntityId](src/Divine.Engine/Ecs/EntityId.cs). Keep the entire ID when you store a reference or use a dictionary key. Check `IsAlive(id)` before acting on an old reference. Call `Destroy(id)` to release the slot. `Count` reports how many IDs are live.
+
+For example, a deleted object might have used slot 12 at generation 1. Its replacement can reuse slot 12 at generation 2. Passing the first ID to `Destroy` returns false and leaves the replacement alive. IDs from another registry and `EntityId.None` also fail this check.
+
+Use one owning thread per registry. IDs are local to the running registry and should stay out of save files. The [entity registry tests](tests/Divine.Engine.Tests/EntityRegistryTests.cs) show the API in use. Run just those tests with `dotnet test Divine.Engine.slnx -c Release --filter FullyQualifiedName~EntityRegistryTests`.
+
+## Store entity components
+
+A component holds one kind of data about an entity. Define a C# struct for each kind, such as position or velocity. Call `registry.Components<T>()` with that type to get its [component store](src/Divine.Engine/Ecs/ComponentStore.cs). Each registry keeps a single store per type. An entity can have one position, one velocity, both or neither.
+
+| Operation | Behavior |
+| --- | --- |
+| `Add(id, value)` | Attaches the component. A duplicate throws `InvalidOperationException` and preserves the original. |
+| `Set(id, value)` | Adds or replaces the component. |
+| `Has(id)` | Checks whether the entity has this type. |
+| `TryGet(id, out value)` | Returns true and a copy when present. Returns false and the default value when missing. |
+| `Get(id)` | Returns a copy or throws `KeyNotFoundException` when missing. |
+| `Remove(id)` | Detaches this type and returns whether it existed. The entity stays alive. |
+| `Count` | Counts entities with this type in this registry. |
+
+Use `Set` to write back an edited copy. A component containing zeroes can still be present, so use the result of `TryGet` to check. Invalid IDs behave like missing components for reads and removal. Both writes reject invalid IDs with `ArgumentException`. Destroying an entity removes its components before its slot can be reused.
+
+See the [component tests](tests/Divine.Engine.Tests/ComponentStoreTests.cs) for complete examples. Run them with `dotnet test Divine.Engine.slnx -c Release --filter FullyQualifiedName~ComponentStoreTests`.
 
 ## Open the sample window
 
@@ -26,9 +52,118 @@ dotnet run --project samples/Divine.Window --configuration Release
 
 In Visual Studio, right-click **Divine.Window** in Solution Explorer, choose **Set as Startup Project**, then press **Ctrl+F5**.
 
-The [sample](samples/Divine.Window/Program.cs) opens a resizable **Divine Engine** window with a 1280 × 720 client area. The solid dark navy background is intentional. Resize the window, minimize and restore it, then use the title bar's close button. The process should exit cleanly.
+The [sample](samples/Divine.Window/Program.cs) opens by default in a resizable **Divine Engine** window with a 1280 × 720 client area. Look for a triangle with a cyan tip and blue and pink corners on a dark navy background. Resize the window from landscape to portrait. The triangle should keep its shape. Press **M** to see a faceted blue and purple gem. Press **T** to toggle the sunset texture. Press **M** again to restore the triangle with the same texture setting. Minimize and restore the window, then use the title bar's close button. The process should exit cleanly.
 
 After about half a second, the title shows measured FPS, the last frame interval in milliseconds and the active mode. Press **F2** to cycle through **VSync → 60 FPS → 144 FPS → uncapped → VSync**. Give each mode half a second to collect a fresh sample. A cap sets a maximum. Display drivers, load and timer precision can lower the actual rate.
+
+## Try the perspective camera
+
+Press **C** in [Divine.Window](samples/Divine.Window/Program.cs) to see a sunset cube above a grid. Drag with the left mouse button or hold the arrow keys to orbit. Zoom with the wheel or hold **W** to move closer and **S** to move away. Press **T** to inspect the solid faces and **R** to reset the camera. Press **C** again to restore the previous 2D view.
+
+The [camera demo](samples/Divine.Window/CameraDemo.cs) uses a 48° vertical field of view. Resize the window and watch the horizontal view expand or contract while the cube keeps its proportions. The grid stays behind the cube where the two overlap.
+
+For your own scene, enable `window.DepthTestingEnabled`, construct a `PerspectiveCamera` and call `LookAt` with the eye, target and up vector. During rendering, pass the framebuffer width divided by its height as a floating-point ratio to `GetViewProjection`. Upload the result with `ShaderProgram.SetMatrix4`. See [camera conventions](ARCHITECTURE.md#perspective-camera) for matrix order and clipping.
+
+## Try the lights
+
+Press **C** for the cube, **T** for solid faces and **L** to enable lighting. The small orange and blue cubes mark the point lights. Watch the warm and cool patches on the floor and cube as you press **P** to start or pause their orbit. Press **T** again to try the textured materials. **R** resets the camera and stops the lamps at their starting positions. **L** restores the original unlit view.
+
+To use lighting on a mesh, supply a fourth `MeshVertex` argument for the surface normal. Pass position and normal in world space to the fragment shader. Insert `Lighting.FragmentSource` after the version directive, multiply the surface color by the result of `divineLight` in linear space and call `ShaderProgram.SetLights` before drawing. The [full demo](samples/Divine.Window/CameraDemo.cs) shows how the lighting and material controls work together. See the [lighting conventions](ARCHITECTURE.md#lights) for details.
+
+## Try the shadows
+
+In [Divine.Window](samples/Divine.Window/CameraDemo.cs), press **C** for 3D and **L** for lighting. Shadows start enabled when lighting is on. Press **H** to compare the same view with and without shadows. The cube blocks sunlight on the floor, but the blue lamp still lights part of that shadow. Press **P** to move the sun and lamps together. **R** resets their positions and the camera.
+
+1. Insert `ShadowMap.FragmentSource` between the GLSL version directive and `Lighting.FragmentSource`, with a newline between each part. Keep calling `divineLight` in the fragment shader.
+2. On the window thread, allocate a map with `window.CreateShadowMap(resolution, pointLightCapacity)`. The sample uses 512 pixels per side and two point lights.
+3. For each opaque object that blocks light, supply a `ShadowCaster` with its mesh and model matrix. Pass the casters, coverage center, radius, sun and point lights to `map.Render` whenever the scene geometry or lights change.
+4. Before drawing, call `program.SetShadowedLights(ambient, map)` for shadows or `program.SetLights` for direct lighting alone. Call one of these before the first draw so the depth and material samplers use separate units.
+5. Dispose the map during graphics shutdown. See [shadow map conventions](ARCHITECTURE.md#shadows) for coverage, filtering and limits.
+
+## Try frustum culling
+
+Press **C** then **V** to open the [441-tower scene](samples/Divine.Window/CullingDemo.cs). The title shows how many towers the sample submitted for drawing. Hold the camera still and press **F**. The count changes while the picture stays the same. Orbit, zoom or resize to change which towers fit the view. Press **V** again to return to the cube.
+
+For a mesh transformed by a single matrix, pass the shader, uniform name and `model * view * projection` to `mesh.DrawIfVisible`. It returns true when it submits a draw. If your object also needs material changes or other uniforms, test `mesh.Bounds.IntersectsFrustum` first and only set those values and call `mesh.Draw()` when the test passes. See [bounds and clipping](ARCHITECTURE.md#frustum-culling) for limitations.
+
+## Try instancing
+
+Press **C** then **V**. The [tower scene](samples/Divine.Window/CullingDemo.cs) starts with instancing and culling on. Press **I** to switch between one draw for the whole batch and one draw per tower. Press **F** to include all 441 towers or just those in view. The window title shows the number of submitted towers out of 441 and the number of draw calls compared with drawing each submitted tower separately.
+
+To batch copies of one mesh, use a vertex shader with a `mat4` input starting at location 4 and optional `vec4` data at location 8. Bind the shader and material once. Fill a reusable `MeshInstance[]` with transforms and any extra per-copy values such as tint. Pass the array and the number of populated entries to `mesh.DrawInstanced`. Keep separate batches for different meshes or materials. See [instance layout and ownership](ARCHITECTURE.md#instancing).
+
+## Try level of detail
+
+Press **C** then **G** to open the [globe demo](samples/Divine.Window/LodDemo.cs). Use **S** to pull away and **W** to fly closer, or scroll the wheel. Drag to orbit. Press **B** to color each object by mesh detail. Mint means fine, amber means medium and violet means coarse. Press **D** to compare automatic selection with full detail, **R** to reset the camera and **G** to return to the cube.
+
+Press **P** in the globe view to start or pause an automatic descent. From the default orbit the camera flies through clouds, tilts toward the horizon above hills and water, then looks down into an illustrated cutaway toward the core. **W**, **S** or the wheel take over manual travel. Hold **S** to fly back out or press **R** to return to the initial orbit. The surface uses a local procedural terrain patch. The interior illustrates depth and has no collision or geological simulation.
+
+In orbit the title compares the triangles submitted this frame with the full-detail count for the same objects after culling. Each nonempty detail level uses one instanced draw. For example, with 94 objects in the starting view at 1344 × 768, three draws submit 37,632 triangles. Forcing all 94 to full detail takes one draw and 848,256 triangles.
+
+To use [level of detail](ARCHITECTURE.md#mesh-level-of-detail) in your own scene, supply matching meshes from finest to coarsest to `MeshLodGroup` and give `LodSelector` one descending pixel threshold per transition. Pass the object transform through projection, the framebuffer width and height, and the previous selection to `Select`. Skip a result of −1. Otherwise use that index to select a mesh or add the object to its instance batch. Keep a separate previous selection per camera and object.
+
+## Use a shader program
+
+The [triangle renderer](samples/Divine.Window/TriangleRenderer.cs) contains both GLSL 330 sources and a complete draw call. Subscribe to the following events before calling `WindowApplication.Run()`.
+
+1. In `GraphicsInitialized`, call `window.CreateShaderProgram(vertexSource, fragmentSource)`. Compilation and link failures include the stage and the driver's diagnostic in the exception.
+2. In `Rendering(width, height)`, call `program.Use()` before drawing. The sample calls `program.SetFloat("aspect", (float)width / height)`, which binds the program and updates the uniform in one step. The dimensions are in framebuffer pixels.
+3. In `GraphicsShutdown`, dispose the program and other graphics resources. Allow for partial initialization when a shader fails.
+
+Keep all three operations on the window thread. See the [shader lifetime rules](ARCHITECTURE.md#shader-programs) for details.
+
+## Draw an indexed mesh
+
+The [sample renderer](samples/Divine.Window/TriangleRenderer.cs) uploads both shapes once and switches between them without rebuilding the buffers. The gem shares ten vertices across eleven triangles.
+
+1. In `GraphicsInitialized`, call `window.CreateMesh(vertices, indices)` with a `MeshVertex[]` and a `uint[]`. Each vertex contains two `System.Numerics.Vector3` values for position and RGB color. Use finite components and colors in the 0–1 range for the sample shader.
+2. Supply three zero-based indices per triangle. For a quad with four corners in counterclockwise order, the triangles can use corners 0, 1, 2 and 0, 2, 3. The arrays can be reused after upload.
+3. In `Rendering`, bind a shader with a `vec3` position at location 0 and a `vec3` color at location 1. Call `mesh.Draw()` after setting uniforms. The mesh remains bound until you draw another mesh, bind a different vertex array or dispose it.
+4. Dispose each mesh during `GraphicsShutdown` on the window thread. See the [mesh lifetime rules](ARCHITECTURE.md#indexed-meshes).
+
+## Draw a texture
+
+Press **T** in the sample to see the [sunset](samples/Divine.Window/Sunset.png). The sun should sit above its reflection on both shapes. Press **T** again to return to the original colors.
+
+1. During `GraphicsInitialized`, pass a readable, seekable stream containing a trusted PNG to `window.LoadTexture2D(stream)`. Close the stream after loading. For generated pixels use `window.CreateTexture2D(width, height, rgba)` with four bytes per pixel, starting at the top left. Both calls default to linear filtering. Pass `TextureFilter.Nearest` for crisp pixel art.
+2. Supply a third `MeshVertex` argument of type `System.Numerics.Vector2`. These UV coordinates run from (0, 0) at the top left to (1, 1) at the bottom right. The two-argument constructor defaults to (0, 0).
+3. Pass the `vec2` at location 2 through the vertex shader and sample the texture in the fragment shader. The sample uses [materials](#switch-materials) to bind a texture and tint. Custom shaders can bind their own sampler by name with `ShaderProgram.SetTexture`.
+4. Dispose the texture during `GraphicsShutdown`. See the [complete renderer](samples/Divine.Window/TriangleRenderer.cs) and [texture lifetime rules](ARCHITECTURE.md#textures).
+
+## Switch materials
+
+Press **C** to enter the cube view. Use the top row of the keyboard to change the surface while keeping the same mesh and camera angle.
+
+| Key | Surface | Solid version |
+| --- | --- | --- |
+| **1** | [Sunset](samples/Divine.Window/Sunset.png) | White |
+| **2** | [Lagoon](samples/Divine.Window/Lagoon.png) | Turquoise |
+| **3** | [Magma](samples/Divine.Window/Magma.png) | Orange |
+
+Press **T** to switch between patterned and solid versions. Press **C** again to restore the triangle or gem. The 2D and 3D selections are independent.
+
+Create a [Material](src/Divine.Engine.Desktop/Rendering/Material.cs) with an RGBA multiplier (`System.Numerics.Vector4`) and an optional `Texture2D`. Use `Vector4.One` to preserve the texture colors. Call `program.SetMaterial(material)` before drawing. The material can be shared across meshes and compatible programs. Keep the texture alive while using it, then dispose it once during graphics shutdown.
+
+See the [shader requirements](ARCHITECTURE.md#materials) and [full 3D sample](samples/Divine.Window/CameraDemo.cs).
+
+## Configure the sample
+
+Close the sample normally once to create `%LOCALAPPDATA%\Divine.Engine\window.json` on Windows. Linux uses `$XDG_DATA_HOME/Divine.Engine/window.json`, normally under `~/.local/share`. Edit the file with the sample closed, then launch it again.
+
+```json
+{
+  "title": "Divine Engine",
+  "width": 1280,
+  "height": 720,
+  "frameRateLimit": null
+}
+```
+
+Choose a nonblank title of up to 128 characters without control characters. Width accepts 320–16384 and height accepts 240–16384. Both specify the initial client size. Dragging a window edge only changes the current session.
+
+Use `null` for VSync, `0` for uncapped or an integer from 1 to 1000 for an FPS cap. **F2** saves the final selection on clean exit. From a custom cap, F2 returns to VSync. Close and reopen the sample to check the saved mode in the title.
+
+Omitted settings use defaults. An invalid value, misspelled key or duplicate key makes the sample use defaults for that run and log a warning. It leaves the file untouched. Correct it or move it aside to start fresh. The sample can still run when settings storage is unavailable.
 
 ## Find a session log
 
@@ -44,11 +179,28 @@ Move the pointer inside the window. The [Moga White theme](src/Divine.Engine.Des
 
 | Control | Result |
 | --- | --- |
-| Mouse wheel | Cycle through all 17 cursor shapes, including animated Busy and Working |
+| Mouse wheel in 2D | Cycle through all 17 cursor shapes, including animated Busy and Working |
 | Home | Return to the default pointer |
 | Hold left, right or middle mouse | Show the hand, precision or move cursor until released |
 | Hold F1 | Show the help cursor |
 | F2 | Cycle through frame rate modes |
+| M in 2D | Switch between the triangle and the indexed gem |
+| T in 2D or on the cube | Toggle the texture |
+| 1 / 2 / 3 on the cube | Select Sunset, Lagoon or Magma |
+| C | Switch between 2D and the [3D camera demo](#try-the-perspective-camera) |
+| V in 3D | Switch between the cube and [441 towers](#try-frustum-culling) |
+| G in 3D | Switch between the cube and [globe demo](#try-level-of-detail) |
+| P in the globe view | Start or pause descent |
+| B in globe orbit | Toggle detail colors |
+| D in globe orbit | Switch between automatic and full detail |
+| F in the tower view | Toggle frustum culling |
+| I in the tower view | Toggle [instancing](#try-instancing) |
+| Left drag or arrows in 3D | Orbit the scene |
+| Wheel or W/S in 3D | Move closer or farther away |
+| L on the cube | Toggle lighting |
+| H on the lit cube | Toggle shadows |
+| P on the lit cube | Start or pause the sun and lamps |
+| R in 3D | Reset the camera and stop the lamps at their starting positions |
 | Tab | Toggle mouse capture. The cursor disappears while captured. |
 | Escape or switch away | Release capture |
 

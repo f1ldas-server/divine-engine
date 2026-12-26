@@ -1,3 +1,4 @@
+using Divine.Engine.Desktop.Rendering;
 using Divine.Engine.Input;
 using OpenTK.Graphics.OpenGL4;
 using OpenTK.Mathematics;
@@ -16,18 +17,73 @@ public sealed class WindowApplication : EngineApplication
     private readonly Vector2i _clientSize;
     private readonly FrameClock _clock = new(TimeProvider.System);
     private NativeWindow? _window;
+    private Thread? _graphicsThread;
     private Vector2i _viewportSize;
     private bool _suspended;
+    private bool _depthActive;
     private WindowInput? _input;
+
+    /// <summary>Enable depth testing and clear depth before each draw. Off by default for 2D applications.</summary>
+    public bool DepthTestingEnabled { get; set; }
 
     /// <summary>Raised after native events and before presentation. Read the live state here.</summary>
     public event Action<InputState>? InputUpdated;
+
+    /// <summary>Create rendering resources here with the window's OpenGL context current.</summary>
+    public event Action? GraphicsInitialized;
+
+    /// <summary>Draw after clearing and before swapping. Dimensions are framebuffer pixels.</summary>
+    public event Action<int, int>? Rendering;
+
+    /// <summary>Release resources before context destruction, including after partial graphics setup.</summary>
+    public event Action? GraphicsShutdown;
+
+    /// <summary>Compile and link GLSL sources on the window thread. Dispose before graphics shutdown ends.</summary>
+    public ShaderProgram CreateShaderProgram(string vertexSource, string fragmentSource) =>
+        new(this, vertexSource, fragmentSource);
+
+    /// <summary>Upload static triangles on the window thread. Input arrays may be reused after upload.</summary>
+    public Mesh CreateMesh(MeshVertex[] vertices, uint[] indices) => new(this, vertices, indices);
+
+    /// <summary>Allocate one directional depth layer and six more for each requested point light.</summary>
+    public ShadowMap CreateShadowMap(int resolution = 512, int pointLightCapacity = 0) =>
+        new(this, resolution, pointLightCapacity);
+
+    /// <summary>Upload tightly packed RGBA8 rows, top first. The array can be reused after upload.</summary>
+    public Texture2D CreateTexture2D(int width, int height, byte[] rgba, TextureFilter filter = TextureFilter.Linear) =>
+        new(this, width, height, rgba, filter);
+
+    /// <summary>Decode a trusted image from a readable, seekable stream. The caller owns the stream.</summary>
+    public Texture2D LoadTexture2D(Stream stream, TextureFilter filter = TextureFilter.Linear)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        if (!stream.CanRead || !stream.CanSeek)
+            throw new ArgumentException("A readable, seekable image stream is required.", nameof(stream));
+        RequireGraphicsContext();
+        var image = StbImageSharp.ImageResult.FromStream(stream, StbImageSharp.ColorComponents.RedGreenBlueAlpha);
+        return CreateTexture2D(image.Width, image.Height, image.Data, filter);
+    }
+
+    internal void RequireGraphicsContext()
+    {
+        if (_graphicsThread != Thread.CurrentThread || _window?.Context.IsCurrent != true)
+            throw new InvalidOperationException("The window's OpenGL context must be current on its owning thread.");
+    }
 
     /// <summary>Measurements through the last completed swap. Delta is zero on the first frame.</summary>
     public FrameTiming Timing => _clock.Current;
 
     /// <summary>Show FPS, last frame duration and pacing mode in the title.</summary>
     public bool ShowFrameStats { get; init; }
+
+    /// <summary>Optional application-reported draw counts for the frame stats title.</summary>
+    public (int Submitted, int Total)? DrawCounts { get; set; }
+
+    /// <summary>Optional instance count before and after culling, reported as submitted / total.</summary>
+    public (int Submitted, int Total)? InstanceCounts { get; set; }
+
+    /// <summary>Optional submitted triangle count compared with full detail for the same objects.</summary>
+    public (int Submitted, int FullDetail)? TriangleCounts { get; set; }
 
     /// <summary>Set on the window thread. Null requests VSync, zero is uncapped, 1–1000 caps FPS.</summary>
     public int? FrameRateLimit
@@ -87,6 +143,7 @@ public sealed class WindowApplication : EngineApplication
             API = ContextAPI.OpenGL,
             APIVersion = new Version(3, 3),
             Profile = ContextProfile.Core,
+            DepthBits = 24,
             Flags = ContextFlags.ForwardCompatible,
             Vsync = FrameRateLimit is null ? VSyncMode.On : VSyncMode.Off
         });
@@ -96,6 +153,8 @@ public sealed class WindowApplication : EngineApplication
         _input.ApplyCursor(Cursor);
         GL.ClearColor(10f / 255f, 18f / 255f, 32f / 255f, 1f);
         CheckGlfw();
+        _graphicsThread = Thread.CurrentThread;
+        GraphicsInitialized?.Invoke();
     }
 
     protected override void OnUpdate()
@@ -144,7 +203,20 @@ public sealed class WindowApplication : EngineApplication
             _viewportSize = size;
         }
 
-        GL.Clear(ClearBufferMask.ColorBufferBit);
+        if (_depthActive != DepthTestingEnabled)
+        {
+            _depthActive = DepthTestingEnabled;
+            if (_depthActive)
+                GL.Enable(EnableCap.DepthTest);
+            else
+                GL.Disable(EnableCap.DepthTest);
+        }
+
+        var clear = ClearBufferMask.ColorBufferBit;
+        if (_depthActive)
+            clear |= ClearBufferMask.DepthBufferBit;
+        GL.Clear(clear);
+        Rendering?.Invoke(size.X, size.Y);
         window.Context.SwapBuffers();
         if (_clock.Presented() && ShowFrameStats)
         {
@@ -154,8 +226,11 @@ public sealed class WindowApplication : EngineApplication
                 0 => "Uncapped",
                 int cap => $"Cap {cap}"
             };
+            string instances = InstanceCounts is { } batch ? $" | Instances {batch.Submitted}/{batch.Total}" : "";
+            string counts = DrawCounts is { } draws ? $" | Draws {draws.Submitted}/{draws.Total}" : "";
+            string triangles = TriangleCounts is { } tris ? $" | Triangles {tris.Submitted}/{tris.FullDetail}" : "";
             window.Title = FormattableString.Invariant(
-                $"{_title} | {Timing.FramesPerSecond:F1} FPS | {Timing.Delta.TotalMilliseconds:F2} ms | {mode}");
+                $"{_title} | {Timing.FramesPerSecond:F1} FPS | {Timing.Delta.TotalMilliseconds:F2} ms | {mode}{instances}{counts}{triangles}");
         }
         CheckGlfw();
     }
@@ -175,13 +250,22 @@ public sealed class WindowApplication : EngineApplication
         _glfwFailure = null;
         try
         {
-            _input?.Release();
+            if (_graphicsThread is not null)
+                GraphicsShutdown?.Invoke();
         }
         finally
         {
-            _input = null;
-            _window?.Dispose();
-            _window = null;
+            _graphicsThread = null;
+            try
+            {
+                _input?.Release();
+            }
+            finally
+            {
+                _input = null;
+                _window?.Dispose();
+                _window = null;
+            }
         }
         CheckGlfw();
     }

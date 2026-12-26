@@ -10,7 +10,7 @@
 | 4 | Establish the documentation and Git ignore rules | Complete |
 | 5 | Write persistent development instructions in [AGENTS.md](AGENTS.md) | Complete |
 | 6 | Configure basic continuous integration | Complete |
-| 7 | Verify the initial project structure, commits and remote synchronization | Verified on GitHub and in the cloud. Windows sync pending. |
+| 7 | Verify the initial project structure, commits and remote synchronization | Verified on GitHub, in the cloud and on Windows |
 
 Complete one approved milestone at a time. Stop for approval before moving on.
 
@@ -24,7 +24,30 @@ Complete one approved milestone at a time. Stop for approval before moving on.
 | 4 | Input management | Complete |
 | 5 | Frame timing | Complete |
 | 6 | Logging and error handling | Complete |
-| 7 | Configuration management | Awaiting approval |
+| 7 | Configuration management | Complete |
+
+## Phase 2 - Rendering
+
+| Milestone | Work | Status |
+| --- | --- | --- |
+| 1 | Shader programs | Complete |
+| 2 | Meshes | Complete |
+| 3 | Textures | Complete |
+| 4 | Perspective camera | Complete |
+| 5 | Materials | Complete |
+| 6 | Lights | Complete |
+| 7 | Shadows | Complete |
+| 8 | Culling | Complete |
+| 9 | Instancing | Complete |
+| 10 | Level of detail | Complete |
+
+## Phase 3 - Entity component system
+
+| Milestone | Work | Status |
+| --- | --- | --- |
+| 1 | Entity IDs | Complete |
+| 2 | Component storage | Complete |
+| 3 | Systems | Awaiting approval |
 
 ## Engine phases
 
