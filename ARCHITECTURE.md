@@ -185,7 +185,15 @@ Each registry owns one [SystemGroup](src/Divine.Engine/Ecs/SystemGroup.cs). The 
 
 Registration uses reference identity. Distinct instances of the same type can coexist. Adding the same instance twice throws. Removing an absent instance returns false. Adding a removed instance puts it last. The host owns the lifetime of system resources. Registration and removal scan the list, while an update walks it once without copying it.
 
-During an update, systems can create and destroy entities and change components immediately. They cannot modify the running group's membership or recursively update it. An exception stops the pass and propagates unchanged. No writes are rolled back. The group accepts edits and another update after the failure. Systems currently work with IDs supplied by the caller. Component queries and scheduling are separate milestones.
+During an update, systems can create and destroy entities and change components immediately. They cannot modify the running group's membership or recursively update it. An exception stops the pass and propagates unchanged. No writes are rolled back. The group accepts edits and another update after the failure.
+
+## Entity queries
+
+An [EntityQuery](src/Divine.Engine/Ecs/EntityQuery.cs) stores references to the required and excluded component stores of one registry. At least one type is required. Repeating a term has no effect. Requiring and excluding the same type throws. Filters are immutable and can be reused across system updates.
+
+Each pass selects the smallest required store and scans its dense owner rows. The other stores check each candidate's full ID through their sparse indices. A direct `foreach` uses a struct enumerator with independent state and no result buffer. Iteration order can change as stores grow, shrink or compact. A standalone `Matches` checks all conditions, including registry and generation.
+
+Each successful attachment or removal advances the registry's membership counter and records that value on the changed store. An iterator captures the counter at creation. When it changes, the iterator checks its stores before reading another row. A change to a filtered store throws even if its count returned to the original value. Changes to other types and replacements of existing values are safe. Use `ToArray()` before destructive edits. A snapshot holds IDs only, so check liveness again if earlier edits may have destroyed a later target.
 
 ## Simulation and presentation
 

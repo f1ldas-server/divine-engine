@@ -1,8 +1,12 @@
 namespace Divine.Engine.Ecs;
 
-// The registry can release an entity's components without knowing their concrete types.
+// Queries and registry cleanup need membership information but never the component values.
 internal interface IComponentStore
 {
+    int Count { get; }
+    long LastMembershipChange { get; }
+    EntityId OwnerAt(int row);
+    bool Has(EntityId id);
     bool Remove(EntityId id);
 }
 
@@ -21,6 +25,10 @@ public sealed class ComponentStore<T> : IComponentStore where T : struct
 
     /// <summary>Number of entities carrying this component type.</summary>
     public int Count => _values.Count;
+
+    private long _lastMembershipChange;
+    long IComponentStore.LastMembershipChange => _lastMembershipChange;
+    EntityId IComponentStore.OwnerAt(int row) => _owners[row];
 
     /// <summary>Attach a value. Reject duplicate components and IDs that are not live here.</summary>
     public void Add(EntityId id, T value) => Write(id, value, replace: false);
@@ -63,6 +71,7 @@ public sealed class ComponentStore<T> : IComponentStore where T : struct
         _owners.RemoveAt(last);
         _values.RemoveAt(last);
         _pages[id.Index / PageSize]![id.Index % PageSize] = 0;
+        _lastMembershipChange = _registry.RecordMembershipChange();
         return true;
     }
 
@@ -103,5 +112,6 @@ public sealed class ComponentStore<T> : IComponentStore where T : struct
         _owners.Add(id);
         _values.Add(value);
         entries[offset] = Count;
+        _lastMembershipChange = _registry.RecordMembershipChange();
     }
 }

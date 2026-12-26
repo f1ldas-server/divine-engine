@@ -42,38 +42,54 @@ Use `Set` to write back an edited copy. A component containing zeroes can still 
 
 See the [component tests](tests/Divine.Engine.Tests/ComponentStoreTests.cs) for complete examples. Run them with `dotnet test Divine.Engine.slnx -c Release --filter FullyQualifiedName~ComponentStoreTests`.
 
+## Query entities by component
+
+Use `registry.Query<Position>()` to find live entities with positions. Require a second component with `registry.Query<Position, Velocity>()`. Chain `.With<T>()` to require more types and `.Without<T>()` to exclude a type. Each [query](src/Divine.Engine/Ecs/EntityQuery.cs) belongs to one registry. Refining a filter leaves the original unchanged.
+
+Keep the query and use `foreach` to get the current matches each time. Use `query.Matches(id)` for a single ID. Results have no guaranteed order. Replacing an existing component value inside the loop is safe. Adding or removing a required or excluded component anywhere in that registry invalidates the iterator on its next move.
+
+To destroy matches or change which entities qualify, take a snapshot first with LINQ. For example, `foreach (var id in query.ToArray()) registry.Destroy(id);` copies the matching IDs before the first deletion. See the [query tests](tests/Divine.Engine.Tests/EntityQueryTests.cs) for more examples.
+
 ## Run ECS systems
 
 Implement [IEcsSystem](src/Divine.Engine/Ecs/SystemGroup.cs) on a class and register the instance with `registry.Systems.Add`. Call `Update` on the registry's owning thread with the simulation time to advance. Each call runs the systems once in registration order. A later system sees the changes made by earlier ones.
 
-This console example moves one entity by two units in a quarter of a second. It needs only a reference to the core library.
+This console example moves every unpaused entity that has both position and velocity. The system keeps its query even when new entities join the registry. The example needs only a reference to the core library.
 
 ```csharp
 using System;
 using Divine.Engine.Ecs;
 
 var registry = new EntityRegistry();
+var movement = new MoveSystem(registry);
+registry.Systems.Add(movement);
 var id = registry.Create();
 registry.Components<Position>().Add(id, new Position(10));
 registry.Components<Velocity>().Add(id, new Velocity(8));
 
-var movement = new MoveSystem(id);
-registry.Systems.Add(movement);
 registry.Systems.Update(TimeSpan.FromMilliseconds(250));
+registry.Components<Paused>().Add(id, default);
+registry.Systems.Update(TimeSpan.FromSeconds(1));
 Console.WriteLine(registry.Components<Position>().Get(id).X); // 12
 registry.Systems.Remove(movement);
 
 readonly record struct Position(double X);
 readonly record struct Velocity(double X);
+readonly record struct Paused;
 
-sealed class MoveSystem(EntityId id) : IEcsSystem
+sealed class MoveSystem(EntityRegistry owner) : IEcsSystem
 {
+    private readonly EntityQuery _moving = owner.Query<Position, Velocity>().Without<Paused>();
+
     public void Update(EntityRegistry registry, TimeSpan deltaTime)
     {
         var positions = registry.Components<Position>();
         var velocities = registry.Components<Velocity>();
-        if (positions.TryGet(id, out var position) && velocities.TryGet(id, out var velocity))
-            positions.Set(id, new Position(position.X + velocity.X * deltaTime.TotalSeconds));
+        foreach (var id in _moving)
+        {
+            double distance = velocities.Get(id).X * deltaTime.TotalSeconds;
+            positions.Set(id, new Position(positions.Get(id).X + distance));
+        }
     }
 }
 ```
