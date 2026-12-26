@@ -145,6 +145,34 @@ def check_input(server, window, process):
 
     wait_for(process, initial_view, "three visible cube faces")
 
+    def tower_count():
+        match = re.search(r"Draws (\d+)/441$", window.get_wm_name() or "")
+        return int(match[1]) if match else -1
+
+    def tower_frame():
+        return window.get_image(0, 0, 1344, 768, X.ZPixmap, 0xFFFFFF).data
+
+    tap("v")
+    wait_for(process, lambda: 0 < tower_count() < 441, "culled towers")
+    submitted = tower_count()
+    frame = tower_frame()
+    if len(set(frame[::4])) < 16:
+        raise AssertionError("Expected a visible city")
+    tap("f")
+    wait_for(process, lambda: tower_count() == 441, "all towers")
+    if frame != tower_frame():
+        raise AssertionError("Culling changed the rendered city")
+    tap("f")
+    wait_for(process, lambda: tower_count() == submitted, "restored culling")
+    window.configure(width=576, height=768)
+    server.sync()
+    wait_for(process, lambda: 0 < tower_count() < submitted, "narrower tower view")
+    print(f"Verified culling: {submitted}/441 draws, identical pixels, {tower_count()} draws in portrait.")
+    window.configure(width=1344, height=768)
+    server.sync()
+    tap("v")
+    wait_for(process, initial_view, "restored cube")
+
     def lit_view():
         return (pixel_matches(window, 494, 431, (152, 171, 255))
                 and pixel_matches(window, 820, 430, (255, 255, 81))

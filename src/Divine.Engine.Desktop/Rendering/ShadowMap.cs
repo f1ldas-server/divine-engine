@@ -69,6 +69,8 @@ public sealed class ShadowMap : IDisposable
     private int _texture, _framebuffer, _count;
     private bool _ready;
 
+    /// <summary>Number of caster draws submitted across all layers in the last successful pass.</summary>
+    public int LastDrawCount { get; private set; }
     public int Resolution { get; }
     public int PointLightCapacity => _points.Length;
     internal DirectionalLight Sun { get; private set; }
@@ -186,6 +188,7 @@ public sealed class ShadowMap : IDisposable
             GL.DepthMask(true);
             GL.DepthFunc(DepthFunction.Less);
             GL.ClearDepth(1.0);
+            int draws = 0;
             for (int layer = sun.Direction == Vector3.Zero ? 1 : 0; layer < Transforms.Length; layer++)
             {
                 GL.FramebufferTextureLayer(FramebufferTarget.DrawFramebuffer, FramebufferAttachment.DepthAttachment,
@@ -193,10 +196,12 @@ public sealed class ShadowMap : IDisposable
                 GL.Clear(ClearBufferMask.DepthBufferBit);
                 foreach (var caster in casters)
                 {
-                    _depth.SetMatrix4("transform", caster.Model * _transforms[layer]);
-                    caster.Mesh.Draw();
+                    // A caster outside the camera can still block this light.
+                    if (caster.Mesh.DrawIfVisible(_depth, "transform", caster.Model * _transforms[layer]))
+                        draws++;
                 }
             }
+            LastDrawCount = draws;
             _ready = true;
         }
         finally

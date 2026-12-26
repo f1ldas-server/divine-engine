@@ -83,10 +83,16 @@ public sealed class ShadowMapTests
             Check(0, 0);
 
             // A blocker beyond the lamp still intercepts parallel sunlight.
-            map.Render([new(quad, Matrix4x4.CreateTranslation(0, 0, 3))], center, 4, sun, [point]);
+            var offscreen = Matrix4x4.CreateScale(0.5f) * Matrix4x4.CreateTranslation(0, 0, 3);
+            Assert.IsFalse(quad.Bounds.IntersectsFrustum(offscreen));
+            map.Render([new(quad, offscreen), new(quad, Matrix4x4.CreateTranslation(80, 0, 3))],
+                center, 4, sun, [point]);
+            // One sun draw and only the positive Z face of the lamp. The distant quad misses both.
+            Assert.AreEqual(2, map.LastDrawCount);
             shader.SetShadowedLights(ambient, map);
             Check(0, 115);
             map.Render([], center, 4, sun, [point]);
+            Assert.AreEqual(0, map.LastDrawCount);
             shader.SetShadowedLights(ambient, map);
             Check(128, 115);
 

@@ -75,6 +75,7 @@ internal sealed class CameraDemo(WindowApplication window)
         }
         """;
 
+    private readonly CullingDemo _city = new(window);
     private readonly PerspectiveCamera _camera = new(48f, 0.1f, 50f);
     private ShaderProgram? _program;
     private Mesh? _cube;
@@ -160,25 +161,40 @@ internal sealed class CameraDemo(WindowApplication window)
         if (keys.WasPressed(Key.C))
         {
             Active = !Active;
+            _city.Active = false;
+            window.DrawCounts = null;
             window.DepthTestingEnabled = Active;
         }
         if (!Active)
             return;
 
-        if (keys.WasPressed(Key.L))
-            _lit = !_lit;
-        if (keys.WasPressed(Key.H) && _lit)
-            _castShadows = !_castShadows;
-        if (keys.WasPressed(Key.P) && _lit)
-            _animateLights = !_animateLights;
-        if (keys.WasPressed(Key.D1))
-            _selected = 0;
-        if (keys.WasPressed(Key.D2))
-            _selected = 1;
-        if (keys.WasPressed(Key.D3))
-            _selected = 2;
-        if (keys.WasPressed(Key.T))
-            _textured = !_textured;
+        if (keys.WasPressed(Key.V))
+        {
+            _city.Active = !_city.Active;
+            window.DrawCounts = null;
+        }
+        if (_city.Active)
+        {
+            if (keys.WasPressed(Key.F))
+                _city.Enabled = !_city.Enabled;
+        }
+        else
+        {
+            if (keys.WasPressed(Key.L))
+                _lit = !_lit;
+            if (keys.WasPressed(Key.H) && _lit)
+                _castShadows = !_castShadows;
+            if (keys.WasPressed(Key.P) && _lit)
+                _animateLights = !_animateLights;
+            if (keys.WasPressed(Key.D1))
+                _selected = 0;
+            if (keys.WasPressed(Key.D2))
+                _selected = 1;
+            if (keys.WasPressed(Key.D3))
+                _selected = 2;
+            if (keys.WasPressed(Key.T))
+                _textured = !_textured;
+        }
         if (keys.WasPressed(Key.R))
         {
             Reset();
@@ -206,6 +222,11 @@ internal sealed class CameraDemo(WindowApplication window)
 
         float radius = _distance * MathF.Cos(_pitch);
         var eye = new Vector3(radius * MathF.Sin(_yaw), _distance * MathF.Sin(_pitch), radius * MathF.Cos(_yaw));
+        if (_city.Active)
+        {
+            _city.Draw(_cube!, eye, (float)width / height);
+            return;
+        }
         _camera.LookAt(eye, Vector3.Zero, Vector3.UnitY);
         var viewProjection = _camera.GetViewProjection((float)width / height);
         _program!.SetMatrix4("viewProjection", viewProjection);
@@ -251,15 +272,15 @@ internal sealed class CameraDemo(WindowApplication window)
             for (int i = 0; i < lamps.Length; i++)
             {
                 var model = Matrix4x4.CreateScale(0.085f) * Matrix4x4.CreateTranslation(lamps[i].Position);
-                _program.SetMatrix4("viewProjection", model * viewProjection);
                 _program.SetFloat("lamp", i + 1);
-                _cube.Draw();
+                _cube.DrawIfVisible(_program, "viewProjection", model * viewProjection);
             }
         }
     }
 
     public void Shutdown()
     {
+        _city.Shutdown();
         _shadows?.Dispose();
         _grid?.Dispose();
         _cube?.Dispose();

@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
+using Divine.Engine.Rendering;
 using OpenTK.Graphics.OpenGL4;
 
 namespace Divine.Engine.Desktop.Rendering;
@@ -25,6 +26,8 @@ public sealed class Mesh : IDisposable
     private int _vertices;
     private int _indices;
 
+    /// <summary>Local bounds of the indexed vertices, computed once at upload.</summary>
+    public BoundingBox Bounds { get; }
     public int VertexCount { get; }
     public int IndexCount { get; }
     public int TriangleCount => IndexCount / 3;
@@ -47,12 +50,17 @@ public sealed class Mesh : IDisposable
                 || !float.IsFinite(vertex.TexCoord.X) || !float.IsFinite(vertex.TexCoord.Y))
                 throw new ArgumentException("Positions, colors, normals and texture coordinates must be finite.", nameof(vertices));
         }
+        Vector3 min = new(float.PositiveInfinity);
+        Vector3 max = new(float.NegativeInfinity);
         foreach (uint index in indices)
         {
             if (index >= vertices.Length)
                 throw new ArgumentOutOfRangeException(nameof(indices), index, "Index exceeds the vertex range.");
+            min = Vector3.Min(min, vertices[index].Position);
+            max = Vector3.Max(max, vertices[index].Position);
         }
 
+        Bounds = new BoundingBox(min, max);
         _window = window;
         VertexCount = vertices.Length;
         IndexCount = indices.Length;
@@ -106,6 +114,21 @@ public sealed class Mesh : IDisposable
         GL.GetBufferParameter(target, BufferParameterName.BufferSize, out int actual);
         if (actual != bytes)
             throw new InvalidOperationException($"OpenGL allocated {actual} of {bytes} bytes for {target}.");
+    }
+
+    /// <summary>Skip the matrix upload and draw when the mesh is fully outside this pass's view.</summary>
+    public bool DrawIfVisible(ShaderProgram program, string transformUniform, in Matrix4x4 localToClip)
+    {
+        ObjectDisposedException.ThrowIf(_array == 0, this);
+        ArgumentNullException.ThrowIfNull(program);
+        ArgumentException.ThrowIfNullOrWhiteSpace(transformUniform);
+        _window.RequireGraphicsContext();
+        if (!Bounds.IntersectsFrustum(localToClip))
+            return false;
+
+        program.SetMatrix4(transformUniform, localToClip);
+        Draw();
+        return true;
     }
 
     /// <summary>Draw with the active shader. Leaves this mesh's vertex array bound.</summary>

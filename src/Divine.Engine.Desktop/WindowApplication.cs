@@ -76,6 +76,9 @@ public sealed class WindowApplication : EngineApplication
     /// <summary>Show FPS, last frame duration and pacing mode in the title.</summary>
     public bool ShowFrameStats { get; init; }
 
+    /// <summary>Optional application-reported draw counts for the frame stats title.</summary>
+    public (int Submitted, int Total)? DrawCounts { get; set; }
+
     /// <summary>Set on the window thread. Null requests VSync, zero is uncapped, 1–1000 caps FPS.</summary>
     public int? FrameRateLimit
     {
@@ -217,8 +220,9 @@ public sealed class WindowApplication : EngineApplication
                 0 => "Uncapped",
                 int cap => $"Cap {cap}"
             };
+            string counts = DrawCounts is { } draws ? $" | Draws {draws.Submitted}/{draws.Total}" : "";
             window.Title = FormattableString.Invariant(
-                $"{_title} | {Timing.FramesPerSecond:F1} FPS | {Timing.Delta.TotalMilliseconds:F2} ms | {mode}");
+                $"{_title} | {Timing.FramesPerSecond:F1} FPS | {Timing.Delta.TotalMilliseconds:F2} ms | {mode}{counts}");
         }
         CheckGlfw();
     }
