@@ -71,6 +71,20 @@ The first input row maps to V = 0. No row flip or color space conversion is requ
 
 `SetTexture` uses cached locations for active, non-array `sampler2D` uniforms. It validates the unit against the context limit, binds the texture and program, sets the uniform and preserves the active texture selector. Texture bindings belong to the context. Rebind when another draw has replaced a texture on the same unit. The program does not own the texture. Dispose each texture on the owning thread before graphics shutdown ends.
 
+## Materials
+
+[Material](src/Divine.Engine.Desktop/Rendering/Material.cs) stores an immutable RGBA multiplier and an optional reference to a 2D texture. Each color channel is finite and in [0, 1]. Materials own no OpenGL resources and do not require disposal. A textured material can be used only with programs from the texture's window. Bind it again after other draws replace the shared texture binding.
+
+`ShaderProgram.SetMaterial` binds the program and writes the following active, non-array uniforms. A solid-only shader needs just the first row. A texture-capable shader needs all three.
+
+| Uniform | GLSL type | Value |
+| --- | --- | --- |
+| `baseColor` | `vec4` | RGBA multiplier |
+| `baseTexture` | `sampler2D` | Texture unit zero |
+| `useBaseTexture` | `float` | 1 for textured, 0 for solid |
+
+A solid draw leaves the unit's texture binding untouched. The shader must skip sampling when `useBaseTexture` is zero. Applying a textured material restores its map on unit zero and preserves the active texture selector. Matrices and other uniforms remain independent. Materials do not enable blending or provide lighting. The [cube sample](samples/Divine.Window/CameraDemo.cs) multiplies the surface by the face's vertex tint.
+
 ## Perspective camera
 
 [PerspectiveCamera](src/Divine.Engine/Rendering/PerspectiveCamera.cs) uses System.Numerics in the core library. The default eye is at the origin looking down negative Z with positive Y up. `LookAt` replaces the pose only after validating it. The vertical field of view is in degrees. The lens requires positive, ordered near and far distances. Near and far map to OpenGL normalized depth −1 and +1 respectively. Compute the aspect ratio from drawable framebuffer pixels on each draw.

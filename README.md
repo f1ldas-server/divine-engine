@@ -14,7 +14,7 @@ dotnet build Divine.Engine.slnx --configuration Release --no-restore
 dotnet test Divine.Engine.slnx --configuration Release --no-build --filter "Category!=GPU&TestCategory!=GPU"
 ```
 
-On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests** on a desktop with OpenGL 3.3 support. To run just the graphics tests from the command line, use `dotnet test Divine.Engine.slnx -c Release --no-build --filter "TestCategory=GPU"`. Five small test windows open and close automatically.
+On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests** on a desktop with OpenGL 3.3 support. To run just the graphics tests from the command line, use `dotnet test Divine.Engine.slnx -c Release --no-build --filter "TestCategory=GPU"`. Six small test windows open and close automatically.
 
 ## Open the sample window
 
@@ -63,8 +63,24 @@ Press **T** in the sample to see the [sunset](samples/Divine.Window/Sunset.png).
 
 1. During `GraphicsInitialized`, pass a readable, seekable stream containing a trusted PNG to `window.LoadTexture2D(stream)`. Close the stream after loading. For generated pixels use `window.CreateTexture2D(width, height, rgba)` with four bytes per pixel, starting at the top left. Both calls default to linear filtering. Pass `TextureFilter.Nearest` for crisp pixel art.
 2. Supply a third `MeshVertex` argument of type `System.Numerics.Vector2`. These UV coordinates run from (0, 0) at the top left to (1, 1) at the bottom right. The two-argument constructor defaults to (0, 0).
-3. Pass the `vec2` at location 2 through the vertex shader and sample the texture in the fragment shader. Call `program.SetTexture("sunset", texture)` before drawing with the sample shader. The binding persists until replaced or disposed.
+3. Pass the `vec2` at location 2 through the vertex shader and sample the texture in the fragment shader. The sample uses [materials](#switch-materials) to bind a texture and tint. Custom shaders can bind their own sampler by name with `ShaderProgram.SetTexture`.
 4. Dispose the texture during `GraphicsShutdown`. See the [complete renderer](samples/Divine.Window/TriangleRenderer.cs) and [texture lifetime rules](ARCHITECTURE.md#textures).
+
+## Switch materials
+
+Press **C** to enter the cube view. Use the top row of the keyboard to change the surface while keeping the same mesh and camera angle.
+
+| Key | Surface | Solid version |
+| --- | --- | --- |
+| **1** | [Sunset](samples/Divine.Window/Sunset.png) | White |
+| **2** | [Lagoon](samples/Divine.Window/Lagoon.png) | Turquoise |
+| **3** | [Magma](samples/Divine.Window/Magma.png) | Orange |
+
+Press **T** to switch between patterned and solid versions. Press **C** again to restore the triangle or gem. The 2D and 3D selections are independent.
+
+Create a [Material](src/Divine.Engine.Desktop/Rendering/Material.cs) with an RGBA multiplier (`System.Numerics.Vector4`) and an optional `Texture2D`. Use `Vector4.One` to preserve the texture colors. Call `program.SetMaterial(material)` before drawing. The material can be shared across meshes and compatible programs. Keep the texture alive while using it, then dispose it once during graphics shutdown.
+
+See the [shader requirements](ARCHITECTURE.md#materials) and [full 3D sample](samples/Divine.Window/CameraDemo.cs).
 
 ## Configure the sample
 
@@ -106,6 +122,7 @@ Move the pointer inside the window. The [Moga White theme](src/Divine.Engine.Des
 | F2 | Cycle through frame rate modes |
 | M in 2D | Switch between the triangle and the indexed gem |
 | T | Toggle the texture for the current view |
+| 1 / 2 / 3 in 3D | Select Sunset, Lagoon or Magma |
 | C | Switch between 2D and the [3D camera demo](#try-the-perspective-camera) |
 | Left drag or arrows in 3D | Orbit the cube |
 | Wheel or W/S in 3D | Move closer or farther away |

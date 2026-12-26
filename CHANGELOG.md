@@ -4,6 +4,9 @@
 
 ### Added
 
+- Reusable unlit materials with an RGBA tint and optional texture. Shader programs validate the material uniforms before binding.
+- Press 1, 2 or 3 in the 3D demo to switch between Sunset, Lagoon and Magma. Press T for solid colors.
+
 - Perspective camera with a configurable lens, look-at view, shader matrix uniforms and optional depth testing.
 - Press C in Divine.Window to orbit a textured cube above a grid. Tests cover projection, clipping, depth, camera controls and switching back to 2D.
 
