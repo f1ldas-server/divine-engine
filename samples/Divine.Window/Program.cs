@@ -6,7 +6,26 @@ return new SampleDiagnostics().Run(Start);
 
 static void Start(EngineLogger logger)
 {
-    var app = new WindowApplication("Divine Engine", 1280, 720) { ShowFrameStats = true, Logger = logger };
+    string localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
+        Environment.SpecialFolderOption.Create);
+    if (string.IsNullOrWhiteSpace(localData))
+        throw new IOException("The local application data directory is unavailable.");
+
+    var store = new ConfigurationStore<WindowConfiguration>(
+        Path.Combine(localData, "Divine.Engine", "window.json"),
+        () => new WindowConfiguration(), WindowConfiguration.Validate);
+    var loaded = store.Load();
+    if (loaded.Status == ConfigurationLoadStatus.InvalidDefaults)
+        logger.Write(LogLevel.Warning,
+            $"Settings file was invalid; defaults are active. Original file preserved. {loaded.Diagnostic}");
+
+    var settings = loaded.Value;
+    var app = new WindowApplication(settings.Title, settings.Width, settings.Height)
+    {
+        ShowFrameStats = true,
+        Logger = logger,
+        FrameRateLimit = settings.FrameRateLimit
+    };
     var cursors = WindowApplication.AvailableCursors;
     int selected = 0;
     float scroll = 0;
@@ -54,4 +73,7 @@ static void Start(EngineLogger logger)
     };
 
     app.Run();
+    settings.FrameRateLimit = app.FrameRateLimit;
+    if (loaded.Status != ConfigurationLoadStatus.InvalidDefaults)
+        store.Save(settings);
 }

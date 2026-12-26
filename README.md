@@ -1,12 +1,10 @@
 # Divine Engine
 
-Divine Engine is a custom C# engine for large-scale 3D simulations. Its first application is [Divine Syntax](https://github.com/f1ldas-server/divine-syntax). The engine will own reusable systems such as rendering, physics and scheduling. Game rules belong in the game repository.
-
-The target is .NET 10 in Visual Studio on Windows 11. The reference laptop has a Core i5-13420H, an RTX 2050 with 4 GB of VRAM, 16 GB of RAM and a 1920 × 1080 display at 144 Hz.
+Divine Engine is a custom C# engine for large-scale 3D simulations. Its first application is Divine Syntax. The engine owns reusable systems; game rules belong in the game repository.
 
 ## Build and test
 
-Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Run these commands from the repository root in PowerShell or Bash.
+Install the .NET 10 SDK. Run from the repository root:
 
 ```sh
 dotnet restore Divine.Engine.slnx
@@ -14,57 +12,26 @@ dotnet build Divine.Engine.slnx --configuration Release --no-restore
 dotnet test Divine.Engine.slnx --configuration Release --no-build
 ```
 
-On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests**.
+## Configuration
+
+The core library includes ConfigurationStore<T>, a package-free JSON settings store. Supply a defaults factory and optional validator. Missing files return defaults without creating a file. Invalid JSON or invalid settings return defaults with a diagnostic and preserve the original file. Save validates settings and writes a flushed temporary file before replacing the destination.
+
+The sample stores its window settings at %LOCALAPPDATA%/Divine.Engine/window.json. It remembers the window title, dimensions and frame-rate preference. Press F2 to cycle frame-rate modes; the selected mode is saved when the sample exits cleanly.
 
 ## Open the sample window
 
-With the .NET 10 SDK and an OpenGL 3.3 core-capable driver, run this from the repository root.
+With the .NET 10 SDK and an OpenGL 3.3 core-capable driver, run:
 
 ```sh
 dotnet run --project samples/Divine.Window --configuration Release
 ```
 
-In Visual Studio, right-click **Divine.Window** in Solution Explorer, choose **Set as Startup Project**, then press **Ctrl+F5**.
+The sample opens a resizable 1280 × 720 window. Its title displays FPS, frame time and pacing mode. F2 cycles through VSync, 60 FPS, 144 FPS, uncapped and VSync.
 
-The [sample](samples/Divine.Window/Program.cs) opens a resizable **Divine Engine** window with a 1280 × 720 client area. The solid dark navy background is intentional. Resize the window, minimize and restore it, then use the title bar's close button. The process should exit cleanly.
+## Logs and input
 
-After about half a second, the title shows measured FPS, the last frame interval in milliseconds and the active mode. Press **F2** to cycle through **VSync → 60 FPS → 144 FPS → uncapped → VSync**. Give each mode half a second to collect a fresh sample. A cap sets a maximum. Display drivers, load and timer precision can lower the actual rate.
+On Windows open %LOCALAPPDATA%/Divine.Engine/Logs. Logs include lifecycle events and handled errors. Mouse wheel cycles cursor shapes; Home restores the pointer; F1 shows Help; Tab toggles capture; Escape releases capture.
 
-## Find a session log
+## Documentation
 
-On Windows press **Win+R**, paste `%LOCALAPPDATA%\Divine.Engine\Logs` and press **Enter**. Open the newest `window-*.log` file. Linux uses `$XDG_DATA_HOME/Divine.Engine/Logs`, normally under `~/.local/share`.
-
-The sample writes a separate UTF-8 file for each launch. A normal run records startup, successful initialization and clean exit. On failure, look for `[Error]` and the stage that failed, followed by the exception and stack trace. Interactive Windows sessions also show an error dialog. A handled fatal error returns exit code 1.
-
-The sample also writes to standard error where available. If it cannot write the file, the window can still run. Logs stay local and remain until you delete them. Check for personal paths or other sensitive details before sharing a log.
-
-## Try the input controls
-
-Move the pointer inside the window. The [Moga White theme](src/Divine.Engine.Desktop/Cursors/README.md) by moyash applies to the client area only. The operating system still owns the title bar and borders.
-
-| Control | Result |
-| --- | --- |
-| Mouse wheel | Cycle through all 17 cursor shapes, including animated Busy and Working |
-| Home | Return to the default pointer |
-| Hold left, right or middle mouse | Show the hand, precision or move cursor until released |
-| Hold F1 | Show the help cursor |
-| F2 | Cycle through frame rate modes |
-| Tab | Toggle mouse capture. The cursor disappears while captured. |
-| Escape or switch away | Release capture |
-
-The [sample](samples/Divine.Window/Program.cs) subscribes to `WindowApplication.InputUpdated`. Read `Keyboard` and `Mouse` with `WasPressed`, `IsDown` and `WasReleased`. Read `MousePosition`, `MouseDelta` and `ScrollDelta` during that callback. The same [InputState](src/Divine.Engine/Input/InputState.cs) is reused each update. Copy values if you need to keep them.
-
-## Run the application lifecycle
-
-Derive from [EngineApplication](src/Divine.Engine/EngineApplication.cs) and implement `OnInitialize`, `OnUpdate` and `OnShutdown`. Call `Run` once per instance. It blocks the caller until a stop request, cancellation or error. Release resources in `OnShutdown`, including anything acquired before an initialization failure.
-
-For a working example, see the [lifecycle tests](tests/Divine.Engine.Tests/EngineApplicationTests.cs). To run only those tests from the solution root, use `dotnet test Divine.Engine.slnx --configuration Release --filter FullyQualifiedName~EngineApplicationTests`.
-
-## Repository checks
-
-[GitHub Actions](.github/workflows/ci.yml) checks documentation, compiles the solution and runs headless tests followed by a separate [window check](.github/check_window.py) under software OpenGL on pushes and pull requests to `main`. To check the documentation locally, run `python3 .github/check_docs.py` with Python 3.9 or later, or `py -3 .github/check_docs.py` on Windows.
-
-- [Development status](DEVELOPMENT.md) records verification results, limitations and the next milestone.
-- [Architecture](ARCHITECTURE.md) defines ownership and dependency boundaries.
-- [Roadmap](ROADMAP.md) lists the planned phases.
-- [Changelog](CHANGELOG.md) tracks unreleased changes.
+See DEVELOPMENT.md for current status, ARCHITECTURE.md for design decisions, ROADMAP.md for milestones and CHANGELOG.md for unreleased changes.

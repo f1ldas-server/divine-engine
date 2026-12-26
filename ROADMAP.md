@@ -7,12 +7,12 @@
 | 1 | Verify GitHub identity and access | Verified |
 | 2 | Create private engine and game repositories | Verified |
 | 3 | Configure adjacent checkouts on main | Initialized locally while empty |
-| 4 | Establish the documentation and Git ignore rules | Complete |
-| 5 | Write persistent development instructions in [AGENTS.md](AGENTS.md) | Complete |
-| 6 | Configure basic continuous integration | Complete |
-| 7 | Verify the initial project structure, commits and remote synchronization | Verified on GitHub and in the cloud. Windows sync pending. |
+| 4 | Establish documentation and Git ignore rules | Complete |
+| 5 | Write contributor instructions | Complete |
+| 6 | Configure continuous integration | Complete |
+| 7 | Verify project structure and remote synchronization | Verified on GitHub and in cloud; Windows sync pending |
 
-Complete one approved milestone at a time. Stop for approval before moving on.
+Complete one approved milestone at a time.
 
 ## Phase 1 - Engine foundation
 
@@ -24,19 +24,19 @@ Complete one approved milestone at a time. Stop for approval before moving on.
 | 4 | Input management | Complete |
 | 5 | Frame timing | Complete |
 | 6 | Logging and error handling | Complete |
-| 7 | Configuration management | Awaiting approval |
+| 7 | Configuration management | In progress |
 
 ## Engine phases
 
 | Phase | Goal | Scope |
 | --- | --- | --- |
-| 1 | Foundation | Begin with the solution and projects. Then add lifecycle, window, input, timing, logging, errors and configuration. |
-| 2 | Rendering | Shaders, meshes, textures, perspective camera, materials, lights, shadows, culling, instancing and level of detail. |
-| 3 | Entity component system | Entity IDs, component storage, systems, queries, scheduling, lifecycle, serialization and benchmarks. |
+| 1 | Foundation | Solution, lifecycle, window, input, timing, logging, errors and configuration. |
+| 2 | Rendering | Shaders, meshes, textures, camera, materials, lights, shadows, culling, instancing and LOD. |
+| 3 | Entity component system | Entity IDs, component storage, systems, queries, scheduling, serialization and benchmarks. |
 | 4 | Physics | BepuPhysics v2, rigid bodies, shapes, contacts, raycasts, constraints, gravity and debugging. |
-| 5 | Terrain and planets | Noise, chunks, terrain meshes and detail levels, spherical surfaces, atmospheres, water and transitions. |
-| 6 | Astronomical systems | Double precision, floating origin, astronomical rendering, orbits, coordinate frames, partitioning and simulation detail. |
-| 7 | Simulation | Independent clock, fixed steps, time scaling, jobs, background work, detail levels, seeded randomness, events and persistence. |
-| 8 | Development tools | Inspector, hierarchy, object creation, console, profiler, memory, simulation controls and world inspection. |
-| 9 | Scripting | Roslyn, controlled API, custom components and systems, error handling, mod loading and examples. |
-| 10 | Validation | CPU and GPU profiling, memory, threading, entity benchmarks, long runs, save validation and stability. |
+| 5 | Terrain and planets | Noise, chunks, spherical surfaces, atmospheres, water and transitions. |
+| 6 | Astronomical systems | Double precision, floating origin, orbits, coordinate frames and simulation detail. |
+| 7 | Simulation | Independent clock, fixed steps, time scaling, jobs, detail levels, seeded randomness, events and persistence. |
+| 8 | Development tools | Inspector, hierarchy, console, profiler, simulation controls and world inspection. |
+| 9 | Scripting | Roslyn, controlled API, custom components, error handling and mod loading. |
+| 10 | Validation | CPU/GPU profiling, memory, threading, benchmarks, long runs and stability. |
