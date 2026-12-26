@@ -71,6 +71,16 @@ The first input row maps to V = 0. No row flip or color space conversion is requ
 
 `SetTexture` uses cached locations for active, non-array `sampler2D` uniforms. It validates the unit against the context limit, binds the texture and program, sets the uniform and preserves the active texture selector. Texture bindings belong to the context. Rebind when another draw has replaced a texture on the same unit. The program does not own the texture. Dispose each texture on the owning thread before graphics shutdown ends.
 
+## Perspective camera
+
+[PerspectiveCamera](src/Divine.Engine/Rendering/PerspectiveCamera.cs) uses System.Numerics in the core library. The default eye is at the origin looking down negative Z with positive Y up. `LookAt` replaces the pose only after validating it. The vertical field of view is in degrees. The lens requires positive, ordered near and far distances. Near and far map to OpenGL normalized depth −1 and +1 respectively. Compute the aspect ratio from drawable framebuffer pixels on each draw.
+
+For a System.Numerics row vector, compose `model * view * projection`. The desktop shader program caches active non-array `mat4` locations. `SetMatrix4` sends the rows in order. OpenGL reads them as columns so GLSL can multiply the matrix by a column vector. Do not transpose again.
+
+The desktop host requests 24 depth bits. Set `DepthTestingEnabled` before drawing to opt into depth testing and a depth clear on each drawable frame. The host applies changes before the rendering callback. The default 2D path still clears color only.
+
+The [sample](samples/Divine.Window/CameraDemo.cs) owns the orbit controls. It applies drag and wheel deltas once per event pump. Held keys use the previous presentation interval once per draw, capped at 100 ms to limit jumps after stalls. Camera motion never advances simulation time.
+
 ## Frame timing
 
 [FrameClock](src/Divine.Engine/FrameClock.cs) uses monotonic timestamps after successful swaps. `WindowApplication.Timing` exposes the completed frame count, the interval between the last two swaps and the number of intervals per second measured over at least 500 ms. At startup, after suspension or after a mode change, the first frame has zero delta and FPS stays zero until the next sample. The frame count continues across resets. These measurements are independent of simulation time.

@@ -4,6 +4,9 @@
 
 ### Added
 
+- Perspective camera with a configurable lens, look-at view, shader matrix uniforms and optional depth testing.
+- Press C in Divine.Window to orbit a textured cube above a grid. Tests cover projection, clipping, depth, camera controls and switching back to 2D.
+
 - Static RGBA8 textures from image streams or pixel arrays, optional mesh UVs and named shader sampler bindings.
 - Press T in the desktop sample to toggle a pixel-art sunset on either mesh. Tests cover image orientation, alpha, texture units and resource cleanup.
 

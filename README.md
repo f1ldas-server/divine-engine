@@ -14,7 +14,7 @@ dotnet build Divine.Engine.slnx --configuration Release --no-restore
 dotnet test Divine.Engine.slnx --configuration Release --no-build --filter "Category!=GPU&TestCategory!=GPU"
 ```
 
-On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests** on a desktop with OpenGL 3.3 support. To run just the graphics tests from the command line, use `dotnet test Divine.Engine.slnx -c Release --no-build --filter "TestCategory=GPU"`. Four small test windows open and close automatically.
+On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests** on a desktop with OpenGL 3.3 support. To run just the graphics tests from the command line, use `dotnet test Divine.Engine.slnx -c Release --no-build --filter "TestCategory=GPU"`. Five small test windows open and close automatically.
 
 ## Open the sample window
 
@@ -29,6 +29,14 @@ In Visual Studio, right-click **Divine.Window** in Solution Explorer, choose **S
 The [sample](samples/Divine.Window/Program.cs) opens by default in a resizable **Divine Engine** window with a 1280 × 720 client area. Look for a triangle with a cyan tip and blue and pink corners on a dark navy background. Resize the window from landscape to portrait. The triangle should keep its shape. Press **M** to see a faceted blue and purple gem. Press **T** to toggle the sunset texture. Press **M** again to restore the triangle with the same texture setting. Minimize and restore the window, then use the title bar's close button. The process should exit cleanly.
 
 After about half a second, the title shows measured FPS, the last frame interval in milliseconds and the active mode. Press **F2** to cycle through **VSync → 60 FPS → 144 FPS → uncapped → VSync**. Give each mode half a second to collect a fresh sample. A cap sets a maximum. Display drivers, load and timer precision can lower the actual rate.
+
+## Try the perspective camera
+
+Press **C** in [Divine.Window](samples/Divine.Window/Program.cs) to see a sunset cube above a grid. Drag with the left mouse button or hold the arrow keys to orbit. Zoom with the wheel or hold **W** to move closer and **S** to move away. Press **T** to inspect the solid faces and **R** to reset the camera. Press **C** again to restore the previous 2D view.
+
+The [camera demo](samples/Divine.Window/CameraDemo.cs) uses a 48° vertical field of view. Resize the window and watch the horizontal view expand or contract while the cube keeps its proportions. The grid stays behind the cube where the two overlap.
+
+For your own scene, enable `window.DepthTestingEnabled`, construct a `PerspectiveCamera` and call `LookAt` with the eye, target and up vector. During rendering, pass the framebuffer width divided by its height as a floating-point ratio to `GetViewProjection`. Upload the result with `ShaderProgram.SetMatrix4`. See [camera conventions](ARCHITECTURE.md#perspective-camera) for matrix order and clipping.
 
 ## Use a shader program
 
@@ -91,12 +99,17 @@ Move the pointer inside the window. The [Moga White theme](src/Divine.Engine.Des
 
 | Control | Result |
 | --- | --- |
-| Mouse wheel | Cycle through all 17 cursor shapes, including animated Busy and Working |
+| Mouse wheel in 2D | Cycle through all 17 cursor shapes, including animated Busy and Working |
 | Home | Return to the default pointer |
 | Hold left, right or middle mouse | Show the hand, precision or move cursor until released |
 | Hold F1 | Show the help cursor |
 | F2 | Cycle through frame rate modes |
-| M | Switch between the triangle and the indexed gem |
+| M in 2D | Switch between the triangle and the indexed gem |
+| T | Toggle the texture for the current view |
+| C | Switch between 2D and the [3D camera demo](#try-the-perspective-camera) |
+| Left drag or arrows in 3D | Orbit the cube |
+| Wheel or W/S in 3D | Move closer or farther away |
+| R in 3D | Reset camera angle and distance |
 | Tab | Toggle mouse capture. The cursor disappears while captured. |
 | Escape or switch away | Release capture |
 
