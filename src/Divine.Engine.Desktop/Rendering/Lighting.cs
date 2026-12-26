@@ -70,7 +70,12 @@ public static class Lighting
             if (n2 == 0.0)
                 return divineAmbient;
             vec3 n = normal * inversesqrt(n2);
-            vec3 result = divineAmbient + divineSunColor * max(dot(n, -divineSunDirection), 0.0);
+            float direct = max(dot(n, -divineSunDirection), 0.0);
+            #ifdef DIVINE_SHADOWS
+            if (direct > 0.0 && divineShadowsEnabled != 0)
+                direct *= divineVisibility(0, position, n);
+            #endif
+            vec3 result = divineAmbient + divineSunColor * direct;
             for (int i = 0; i < divinePointCount; ++i)
             {
                 vec4 light = divinePointPositionRange[i];
@@ -82,6 +87,10 @@ public static class Lighting
                 float t = distanceToLight / light.w;
                 float fade = 1.0 - t * t;
                 float attenuation = fade * fade / (1.0 + dot(delta, delta));
+                #ifdef DIVINE_SHADOWS
+                if (cosine > 0.0 && divineShadowsEnabled != 0)
+                    cosine *= divineVisibility(1 + i * 6 + divineFace(-delta), position, n);
+                #endif
                 result += divinePointColor[i] * cosine * attenuation;
             }
             return result;
@@ -95,6 +104,10 @@ internal sealed class LightUniforms
     private readonly int _ambient, _direction, _sun, _count;
     private readonly int[] _positions = new int[Lighting.MaxPointLights];
     private readonly int[] _colors = new int[Lighting.MaxPointLights];
+
+    private readonly int _depth, _enabled;
+    private readonly int[] _transforms = [];
+    public bool SupportsShadows => _transforms.Length != 0;
 
     public LightUniforms(int program)
     {
@@ -114,6 +127,20 @@ internal sealed class LightUniforms
             return location;
         }
 
+        if (uniforms.ContainsKey("divineShadowDepth"))
+        {
+            _depth = Require("divineShadowDepth", ActiveUniformType.Sampler2DArrayShadow);
+            _enabled = Require("divineShadowsEnabled", ActiveUniformType.Int);
+            _transforms = new int[ShadowMap.MaxLayers];
+            _transforms[0] = Require("divineShadowVP[0]", ActiveUniformType.FloatMat4, ShadowMap.MaxLayers);
+            for (int i = 1; i < _transforms.Length; i++)
+            {
+                _transforms[i] = GL.GetUniformLocation(program, $"divineShadowVP[{i}]");
+                if (_transforms[i] < 0)
+                    throw new InvalidOperationException($"Missing shadow matrix {i}.");
+            }
+        }
+
         _ambient = Require("divineAmbient", ActiveUniformType.FloatVec3);
         _direction = Require("divineSunDirection", ActiveUniformType.FloatVec3);
         _sun = Require("divineSunColor", ActiveUniformType.FloatVec3);
@@ -129,9 +156,21 @@ internal sealed class LightUniforms
         }
     }
 
-    public void Upload(Vector3 ambient, DirectionalLight sun, ReadOnlySpan<PointLight> points)
+    public void Upload(Vector3 ambient, DirectionalLight sun, ReadOnlySpan<PointLight> points, ShadowMap? shadows = null)
     {
         static void Set(int location, Vector3 value) => GL.Uniform3(location, value.X, value.Y, value.Z);
+        if (SupportsShadows)
+        {
+            GL.Uniform1(_depth, ShadowMap.Unit);
+            GL.Uniform1(_enabled, shadows == null ? 0 : 1);
+            if (shadows != null)
+            {
+                shadows.Bind();
+                var transforms = shadows.Transforms;
+                for (int i = 0; i < transforms.Length; i++)
+                    ShaderProgram.UploadMatrix(_transforms[i], transforms[i]);
+            }
+        }
         Set(_ambient, ambient);
         Set(_direction, sun.Direction);
         Set(_sun, sun.Radiance);

@@ -45,6 +45,10 @@ public sealed class WindowApplication : EngineApplication
     /// <summary>Upload static triangles on the window thread. Input arrays may be reused after upload.</summary>
     public Mesh CreateMesh(MeshVertex[] vertices, uint[] indices) => new(this, vertices, indices);
 
+    /// <summary>Allocate one directional depth layer and six more for each requested point light.</summary>
+    public ShadowMap CreateShadowMap(int resolution = 512, int pointLightCapacity = 0) =>
+        new(this, resolution, pointLightCapacity);
+
     /// <summary>Upload tightly packed RGBA8 rows, top first. The array can be reused after upload.</summary>
     public Texture2D CreateTexture2D(int width, int height, byte[] rgba, TextureFilter filter = TextureFilter.Linear) =>
         new(this, width, height, rgba, filter);

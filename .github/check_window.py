@@ -144,20 +144,28 @@ def check_input(server, window, process):
                 and pixel_matches(window, x - 282, 384, (32, 18, 10)))
 
     wait_for(process, initial_view, "three visible cube faces")
+
     def lit_view():
-        return (pixel_matches(window, 494, 431, (147, 167, 255))
+        return (pixel_matches(window, 494, 431, (152, 171, 255))
                 and pixel_matches(window, 820, 430, (255, 255, 81))
-                and pixel_matches(window, 672, 238, (255, 247, 236))
-                and pixel_matches(window, 323, 565, (48, 49, 70)))
+                and pixel_matches(window, 672, 238, (255, 234, 224))
+                and pixel_matches(window, 323, 565, (46, 47, 69))
+                and pixel_matches(window, 992, 542, (46, 34, 12)))
 
     tap("l")
     wait_for(process, lit_view, "warm and cool lights on the cube and floor")
+    tap("h")
+    wait_for(process, lambda: pixel_matches(window, 992, 542, (62, 51, 39)), "unshadowed floor")
+    tap("h")
+    wait_for(process, lit_view, "blue lamp still visible inside the sun shadow")
     tap("p")
-    wait_for(process, lambda: not pixel_matches(window, 494, 431, (147, 167, 255)), "orbiting lights")
+    wait_for(process, lambda: not pixel_matches(window, 494, 431, (152, 171, 255))
+             and not pixel_matches(window, 992, 542, (46, 34, 12)), "moving lights and shadows")
     tap("r")
     wait_for(process, lit_view, "reset light positions")
     tap("l")
     wait_for(process, initial_view, "restored unlit cube")
+    print("Verified shadow toggle, colored fill, movement and reset.")
     print("Verified light colors, floor illumination, movement, reset and unlit mode.")
 
     # Keep height fixed. Changing aspect should preserve the projected cube size.

@@ -27,7 +27,7 @@ internal sealed class CameraDemo(WindowApplication window)
         }
         """;
 
-    private static readonly string FragmentSource = "#version 330 core\n" + Lighting.FragmentSource + "\n" + """
+    private static readonly string FragmentSource = "#version 330 core\n" + ShadowMap.FragmentSource + "\n" + Lighting.FragmentSource + "\n" + """
         in vec3 worldPosition;
         in vec3 worldNormal;
         in vec3 tint;
@@ -85,7 +85,10 @@ internal sealed class CameraDemo(WindowApplication window)
     private Texture2D? _lagoon, _magma;
     private (Material Textured, Material Solid)[] _presets = [];
     private int _selected;
-    private static readonly DirectionalLight Sun = new(new Vector3(0.5f, -1f, -0.2f), new Vector3(0.80f, 0.87f, 1f), 1.15f);
+    private ShadowMap? _shadows;
+    private ShadowCaster[] _casters = [];
+    private bool _castShadows = true;
+    private float _renderedAngle = float.NaN;
     private bool _lit, _animateLights;
     private float _lightAngle;
 
@@ -95,6 +98,8 @@ internal sealed class CameraDemo(WindowApplication window)
     {
         Reset();
         _program = window.CreateShaderProgram(VertexSource, FragmentSource);
+        // Assign the depth sampler a different unit from the material even on the first unlit draw.
+        _program.SetLights(Vector3.Zero);
         _lagoon = TriangleRenderer.LoadTexture(window, "Lagoon");
         _magma = TriangleRenderer.LoadTexture(window, "Magma");
         _presets = [
@@ -103,6 +108,7 @@ internal sealed class CameraDemo(WindowApplication window)
             (new Material(new Vector4(1f, 0.9f, 0.8f, 1f), _magma), new Material(new Vector4(1f, 0.32f, 0.1f, 1f)))
         ];
         _cube = CreateCube();
+        _casters = [new ShadowCaster(_cube, Matrix4x4.Identity)];
 
         static MeshVertex Ground(float x, float z) => new(new Vector3(x, -1.3f, z), Vector3.One, new Vector2(x, z), Vector3.UnitY);
         _grid = window.CreateMesh([
@@ -161,6 +167,8 @@ internal sealed class CameraDemo(WindowApplication window)
 
         if (keys.WasPressed(Key.L))
             _lit = !_lit;
+        if (keys.WasPressed(Key.H) && _lit)
+            _castShadows = !_castShadows;
         if (keys.WasPressed(Key.P) && _lit)
             _animateLights = !_animateLights;
         if (keys.WasPressed(Key.D1))
@@ -211,7 +219,24 @@ internal sealed class CameraDemo(WindowApplication window)
             var orbit = Matrix4x4.CreateRotationY(_lightAngle);
             lamps[0] = new(Vector3.Transform(new Vector3(-1.6f, -0.25f, 1.8f), orbit), new(1f, 0.17f, 0.035f), 4, 6);
             lamps[1] = new(Vector3.Transform(new Vector3(2.1f, -0.25f, -0.3f), orbit), new(0.025f, 0.55f, 1f), 4, 6);
-            _program.SetLights(new Vector3(0.045f, 0.055f, 0.09f), Sun, lamps);
+            var sun = new DirectionalLight(Vector3.TransformNormal(new Vector3(1.15f, -1f, -0.25f), orbit),
+                new Vector3(0.80f, 0.87f, 1f), 1.4f);
+            var ambient = new Vector3(0.045f, 0.055f, 0.09f);
+            if (_castShadows)
+            {
+                _shadows ??= window.CreateShadowMap(512, lamps.Length);
+                // Only the lights move in this scene. Camera and material changes reuse the depth layers.
+                if (_renderedAngle != _lightAngle)
+                {
+                    _shadows.Render(_casters, Vector3.Zero, 6, sun, lamps);
+                    _renderedAngle = _lightAngle;
+                }
+                _program.SetShadowedLights(ambient, _shadows);
+            }
+            else
+            {
+                _program.SetLights(ambient, sun, lamps);
+            }
         }
 
         var preset = _presets[_selected];
@@ -235,6 +260,7 @@ internal sealed class CameraDemo(WindowApplication window)
 
     public void Shutdown()
     {
+        _shadows?.Dispose();
         _grid?.Dispose();
         _cube?.Dispose();
         _magma?.Dispose();

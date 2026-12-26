@@ -172,6 +172,22 @@ public sealed class ShaderProgram : IDisposable
         _lights.Upload(ambient, sun, points);
     }
 
+    /// <summary>Bind the light positions and matching depth layers from the last successful shadow pass.</summary>
+    public void SetShadowedLights(Vector3 ambient, ShadowMap shadows)
+    {
+        ObjectDisposedException.ThrowIf(_handle == 0, this);
+        ArgumentNullException.ThrowIfNull(shadows);
+        if (!Lighting.Finite(ambient) || ambient.X < 0 || ambient.Y < 0 || ambient.Z < 0)
+            throw new ArgumentOutOfRangeException(nameof(ambient));
+        _window.RequireGraphicsContext();
+        shadows.Validate(_window);
+        _lights ??= new LightUniforms(_handle);
+        if (!_lights.SupportsShadows)
+            throw new InvalidOperationException("Include ShadowMap.FragmentSource before Lighting.FragmentSource.");
+        GL.UseProgram(_handle);
+        _lights.Upload(ambient, shadows.Sun, shadows.Points, shadows);
+    }
+
     /// <summary>Send a System.Numerics row-vector transform to a GLSL mat4 for matrix * column vector.</summary>
     public void SetMatrix4(string name, in Matrix4x4 value)
     {
@@ -180,13 +196,18 @@ public sealed class ShaderProgram : IDisposable
         if (!_matrices.TryGetValue(name, out int location))
             throw new ArgumentException($"No active mat4 uniform named '{name}'.", nameof(name));
 
+        Use();
+        UploadMatrix(location, value);
+    }
+
+    internal static void UploadMatrix(int location, in Matrix4x4 value)
+    {
         // GL reads the rows as columns, transposing the transform exactly once.
         var matrix = new OpenTK.Mathematics.Matrix4(
             value.M11, value.M12, value.M13, value.M14,
             value.M21, value.M22, value.M23, value.M24,
             value.M31, value.M32, value.M33, value.M34,
             value.M41, value.M42, value.M43, value.M44);
-        Use();
         GL.UniformMatrix4(location, false, ref matrix);
     }
 
