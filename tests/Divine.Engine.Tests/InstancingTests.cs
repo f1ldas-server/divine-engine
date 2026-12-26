@@ -84,7 +84,9 @@ public sealed class InstancingTests
                 Assert.AreNotEqual(original, array);
                 Assert.AreEqual(sentinel, GL.GetInteger(GetPName.ArrayBufferBinding));
                 Assert.AreEqual(indices, GL.GetInteger(GetPName.ElementArrayBufferBinding));
-                GL.GetVertexAttrib(8, VertexAttribParameter.VertexAttribArrayBufferBinding, out int buffer);
+                // GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING is missing from OpenTK 4.9.4's parameter enum.
+                const VertexAttribParameter bufferBinding = (VertexAttribParameter)0x889F;
+                GL.GetVertexAttrib(8, bufferBinding, out int buffer);
                 Assert.IsTrue(GL.IsBuffer(buffer));
                 Check(width / 4, 255, 0, 0);
                 Check(3 * width / 4, 255, 255, 255);
@@ -92,7 +94,7 @@ public sealed class InstancingTests
                 batch[0] = new MeshInstance(batch[0].Transform, new(0, 0, 1, 1));
                 quad.DrawInstanced(batch, 2);
                 Assert.AreEqual(array, GL.GetInteger(GetPName.VertexArrayBinding));
-                GL.GetVertexAttrib(8, VertexAttribParameter.VertexAttribArrayBufferBinding, out int reused);
+                GL.GetVertexAttrib(8, bufferBinding, out int reused);
                 Assert.AreEqual(buffer, reused);
                 Check(width / 4, 0, 0, 255);
                 Check(width / 2, 255, 255, 255);
