@@ -91,7 +91,17 @@ A solid draw leaves the unit's texture binding untouched. The shader must skip s
 
 `ShaderProgram.SetLights` replaces the ambient RGB, one optional directional light and up to four point lights. It checks active uniform types and sizes on first use and caches locations per program. Omitting the sun or the points clears their contribution. Light colors and intensity are finite, nonnegative linear values. A directional light's direction follows its rays. Each point light needs a finite world position and a positive finite range.
 
-The returned RGB factor combines ambient and Lambert diffuse light. A point light at distance d below range r uses attenuation `(1 - (d/r)²)² / (1 + d²)`. Coincident points have no direction and contribute zero. Light falls to zero at the range boundary. No occlusion, specular term or automatic color conversion is applied. The sample approximates gamma 2 by multiplying its display-space color by the square root of the lighting factor. The lamp orbit uses presentation time only.
+The returned RGB factor combines ambient and Lambert diffuse light. A point light at distance d below range r uses attenuation `(1 - (d/r)²)² / (1 + d²)`. Coincident points have no direction and contribute zero. Light falls to zero at the range boundary. Shadowing is optional. There is no specular term or automatic color conversion. The sample approximates gamma 2 by multiplying its display-space color by the square root of the lighting factor. The lamp orbit uses presentation time only.
+
+## Shadows
+
+[ShadowMap](src/Divine.Engine.Desktop/Rendering/ShadowMap.cs) owns a depth-only framebuffer, a 24-bit depth texture array and a depth shader. One orthographic layer covers the directional light. The coverage volume extends by the specified radius on each light-space axis from the center. Include both blockers and receivers inside this volume. Receivers outside it get full directional visibility.
+
+Each point light reserves six 90° perspective layers in +X, −X, +Y, −Y, +Z, −Z order. The near distance is one thousandth of the light's range. The far distance equals the range. Allocation scales with resolution squared times one plus six layers per requested point light. Only opaque triangles cast shadows. Materials, transparency and vertex shader deformations are ignored in this pass.
+
+`Render` draws each caster with its model matrix and each light's view-projection matrix. The caller retains ownership of meshes. The pass restores the draw framebuffer, viewport, program, vertex array, depth settings, culling and scissor enable state. The map stores its lights and matrices together. Reuse it across camera or material changes and refresh it when casters, coverage or lights change.
+
+`SetShadowedLights` uses texture unit 1 for depth comparisons and leaves unit 0 available for materials. The fragment helper offsets receivers along their normals and averages a 3 × 3 neighborhood of linearly filtered depth comparisons. Visibility scales each direct light separately. Ambient light remains unchanged. Finite resolution and the offset can soften edges or separate a shadow slightly from its caster. Point-light filtering clamps to each face at seams.
 
 ## Perspective camera
 

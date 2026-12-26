@@ -14,7 +14,7 @@ dotnet build Divine.Engine.slnx --configuration Release --no-restore
 dotnet test Divine.Engine.slnx --configuration Release --no-build --filter "Category!=GPU&TestCategory!=GPU"
 ```
 
-On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests** on a desktop with OpenGL 3.3 support. To run just the graphics tests from the command line, use `dotnet test Divine.Engine.slnx -c Release --no-build --filter "TestCategory=GPU"`. Seven small test windows open and close automatically.
+On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests** on a desktop with OpenGL 3.3 support. To run just the graphics tests from the command line, use `dotnet test Divine.Engine.slnx -c Release --no-build --filter "TestCategory=GPU"`. Eight small test windows open and close automatically.
 
 ## Open the sample window
 
@@ -43,6 +43,16 @@ For your own scene, enable `window.DepthTestingEnabled`, construct a `Perspectiv
 Press **C** for the cube, **T** for solid faces and **L** to enable lighting. The small orange and blue cubes mark the point lights. Watch the warm and cool patches on the floor and cube as you press **P** to start or pause their orbit. Press **T** again to try the textured materials. **R** resets the camera and stops the lamps at their starting positions. **L** restores the original unlit view.
 
 To use lighting on a mesh, supply a fourth `MeshVertex` argument for the surface normal. Pass position and normal in world space to the fragment shader. Insert `Lighting.FragmentSource` after the version directive, multiply the surface color by the result of `divineLight` in linear space and call `ShaderProgram.SetLights` before drawing. The [full demo](samples/Divine.Window/CameraDemo.cs) shows how the lighting and material controls work together. See the [lighting conventions](ARCHITECTURE.md#lights) for details.
+
+## Try the shadows
+
+In [Divine.Window](samples/Divine.Window/CameraDemo.cs), press **C** for 3D and **L** for lighting. Shadows start enabled when lighting is on. Press **H** to compare the same view with and without shadows. The cube blocks sunlight on the floor, but the blue lamp still lights part of that shadow. Press **P** to move the sun and lamps together. **R** resets their positions and the camera.
+
+1. Insert `ShadowMap.FragmentSource` between the GLSL version directive and `Lighting.FragmentSource`, with a newline between each part. Keep calling `divineLight` in the fragment shader.
+2. On the window thread, allocate a map with `window.CreateShadowMap(resolution, pointLightCapacity)`. The sample uses 512 pixels per side and two point lights.
+3. For each opaque object that blocks light, supply a `ShadowCaster` with its mesh and model matrix. Pass the casters, coverage center, radius, sun and point lights to `map.Render` whenever the scene geometry or lights change.
+4. Before drawing, call `program.SetShadowedLights(ambient, map)` for shadows or `program.SetLights` for direct lighting alone. Call one of these before the first draw so the depth and material samplers use separate units.
+5. Dispose the map during graphics shutdown. See [shadow map conventions](ARCHITECTURE.md#shadows) for coverage, filtering and limits.
 
 ## Use a shader program
 
@@ -133,7 +143,8 @@ Move the pointer inside the window. The [Moga White theme](src/Divine.Engine.Des
 | Left drag or arrows in 3D | Orbit the cube |
 | Wheel or W/S in 3D | Move closer or farther away |
 | L in 3D | Toggle lighting |
-| P while lit | Start or pause the lamps |
+| H while lit | Toggle shadows |
+| P while lit | Start or pause the sun and lamps |
 | R in 3D | Reset the camera and stop the lamps at their starting positions |
 | Tab | Toggle mouse capture. The cursor disappears while captured. |
 | Escape or switch away | Release capture |

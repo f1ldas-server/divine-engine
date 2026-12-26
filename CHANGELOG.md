@@ -4,6 +4,9 @@
 
 ### Added
 
+- Filtered shadow maps for directional and point lights. The desktop sample reuses depth layers while the lights and cube stay still.
+- Press H while lighting is enabled to toggle shadows and P to move the sun and lamps together.
+
 - Optional mesh normals and reusable diffuse lighting with ambient color, a directional light and up to four colored point lights.
 - Press L in the 3D demo to toggle lighting and P to start or pause the orbiting lamps. The mesh vertex stride is now 44 bytes. Rebuild consumers that assume the previous 32-byte layout.
 
