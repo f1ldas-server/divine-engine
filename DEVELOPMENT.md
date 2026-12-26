@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 3, Milestone 5 (scheduling) is complete.** Systems can [declare prerequisites](README.md#schedule-systems) and run in a deterministic order. Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 3, Milestone 6 (lifecycle) is complete.** [ECS systems](README.md#manage-the-ecs-lifecycle) can initialize in dependency order and shut down in reverse. Read [AGENTS.md](AGENTS.md) before making changes.
 
-Existing groups keep registration order by default. Scheduling adds no packages or game changes. **Phase 3, Milestone 6 (lifecycle) awaits approval.**
+Lifecycle hooks are optional. Existing update-only groups require no changes. No new packages or game changes. **Phase 3, Milestone 7 (serialization) awaits approval.**
 
 ## Repository contents
 
@@ -13,7 +13,8 @@ Existing groups keep registration order by default. Scheduling adds no packages 
 | [Engine project](src/Divine.Engine/Divine.Engine.csproj) | Class library with no package or game dependencies |
 | [Entity queries](src/Divine.Engine/Ecs/EntityQuery.cs) | Reusable filters, ID matching and iteration over the smallest required store |
 | [Query tests](tests/Divine.Engine.Tests/EntityQueryTests.cs) | Required and excluded types, membership changes, sparse storage, ID reuse and system integration |
-| [ECS systems](src/Divine.Engine/Ecs/SystemGroup.cs) | System interface, group membership, dependency ordering and cached execution |
+| [ECS systems](src/Divine.Engine/Ecs/SystemGroup.cs) | Optional lifecycle hooks, group membership, dependency ordering and cached execution |
+| [System lifecycle tests](tests/Divine.Engine.Tests/SystemLifecycleTests.cs) | Setup, cleanup, restarts, reentry, registry isolation and application failures |
 | [Scheduling tests](tests/Divine.Engine.Tests/SystemSchedulingTests.cs) | Tie breaking, cycles, rule changes, registry isolation, failures and query integration |
 | [System tests](tests/Divine.Engine.Tests/SystemGroupTests.cs) | Component writes, isolation, slot reuse, membership, reentry and failure recovery |
 | [Component store](src/Divine.Engine/Ecs/ComponentStore.cs) | Typed values, paged slot lookup and dense storage |
@@ -109,14 +110,17 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 ## Verification and limitations
 
+- Phase 3, Milestone 6 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 107 headless tests and 11 OpenGL tests. Run the eight new checks with `dotnet test Divine.Engine.slnx -c Release --filter FullyQualifiedName~SystemLifecycleTests`.
+- The [ECS system lifecycle](ARCHITECTURE.md#ecs-system-lifecycle) fixes the schedule from initialization through shutdown. The host must shut down an initialized group. A failed initialization triggers cleanup automatically. Restarting keeps the registry and its data.
+
 - Phase 3, Milestone 5 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 99 headless tests and 11 OpenGL tests. Run the seven new checks with `dotnet test Divine.Engine.slnx -c Release --filter FullyQualifiedName~SystemSchedulingTests`.
-- [Scheduling](ARCHITECTURE.md#system-scheduling) orders registered instances on one owning thread. Change rules between updates. Each new rule is checked for cycles immediately. The host still supplies the simulation interval and decides when to update.
+- [Scheduling](ARCHITECTURE.md#system-scheduling) orders registered instances on one owning thread. Change rules outside callbacks and active lifetimes. Each new rule is checked for cycles immediately. The host still supplies the simulation interval and decides when to update.
 
 - Phase 3, Milestone 4 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 92 headless tests and 11 OpenGL tests. Run the seven new checks with `dotnet test Divine.Engine.slnx -c Release --filter FullyQualifiedName~EntityQueryTests`. The 100,000-entity case verifies filtering, destruction and repopulation after compaction. It does not measure performance.
 - [Entity queries](ARCHITECTURE.md#entity-queries) require at least one component type. Match order is unspecified. Replacing values is safe while iterating. Copy the IDs with `ToArray()` before adding or removing filtered components or destroying matches.
 
 - Phase 3, Milestone 3 passed a Windows .NET 10.0.405 Release build with zero warnings and errors, 85 headless tests and 11 OpenGL tests. Run the six new checks with `dotnet test Divine.Engine.slnx -c Release --filter FullyQualifiedName~SystemGroupTests`.
-- [ECS systems](ARCHITECTURE.md#ecs-systems) run synchronously. The host chooses the interval. Systems can use supplied IDs or query the registry. Registration changes are allowed between updates. If a system fails, prior writes remain visible and later systems skip that pass.
+- [ECS systems](ARCHITECTURE.md#ecs-systems) run synchronously. The host chooses the interval. Systems can use supplied IDs or query the registry. If a system fails, prior writes remain visible and later systems skip that pass.
 
 - [Phase 3, Milestone 2 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51957058466) built .NET 10 Release with zero warnings and errors. All 79 headless tests, 11 software OpenGL tests and the Xvfb desktop check passed. Six new tests cover [component storage](ARCHITECTURE.md#component-storage). One attaches positions to 100,000 entities, replaces half the population and checks every position afterward. This measures correctness only. Native Windows hardware remains untested.
 - [Phase 3, Milestone 1 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51956064953) built .NET 10 Release with zero warnings and errors. All 73 headless and 11 software OpenGL tests and the Xvfb desktop check passed. Six new tests cover [entity identity](ARCHITECTURE.md#entity-identity). One test creates 100,000 IDs, releases half, reuses all 50,000 freed slots and checks every original ID. This is a correctness test. Native Windows hardware remains untested.
@@ -158,7 +162,7 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 If using a downloaded ZIP, extract the updated archive into a fresh folder and run the [sample](README.md#open-the-sample-window) from the directory containing Divine.Engine.slnx.
 
-The scheduling branch starts at `699998c` on `main`. That merge includes both [systems](https://github.com/f1ldas-server/divine-engine/pull/20) and [queries](https://github.com/f1ldas-server/divine-engine/pull/21). The Windows checkout matched GitHub before scheduling work began.
+The ECS lifecycle branch starts at `e75b517` on `main`, the merge of [scheduling](https://github.com/f1ldas-server/divine-engine/pull/22). The Windows checkout matched GitHub before lifecycle work began.
 
 Before resuming, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
 

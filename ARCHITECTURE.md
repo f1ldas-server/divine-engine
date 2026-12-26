@@ -183,9 +183,9 @@ Destroying a live entity visits each registered store before invalidating the sl
 
 Each registry owns one [SystemGroup](src/Divine.Engine/Ecs/SystemGroup.cs). The host supplies `IEcsSystem` instances and calls `registry.Systems.Update(deltaTime)` on the registry's owning thread. The group passes the same registry and nonnegative `TimeSpan` to each system in scheduled order. It reads no clock and has no window or rendering dependency.
 
-Registration uses reference identity. Distinct instances of the same type can coexist. Adding the same instance twice throws. Removing an absent instance returns false. Adding a removed instance puts it last in registration order with no dependencies. The host owns the lifetime of system resources.
+Registration uses reference identity. Distinct instances of the same type can coexist. Adding the same instance twice throws. Removing an absent instance returns false. Adding a removed instance puts it last in registration order with no dependencies. The host owns system instances and decides when to shut down the group.
 
-During an update, systems can create and destroy entities and change components immediately. The running group rejects membership changes, schedule changes and recursive updates. An exception stops the pass and propagates unchanged. No writes are rolled back. The group accepts edits and another update after the failure.
+During an update, systems can create and destroy entities and change components immediately. An exception stops the pass and propagates unchanged. No writes are rolled back. The host may retry an update without repeating initialization, or shut down the group.
 
 ## System scheduling
 
@@ -194,6 +194,16 @@ During an update, systems can create and destroy entities and change components 
 Adding a rule builds a candidate order using Kahn's topological sort with registration indices as priority queue keys. A self-dependency or longer cycle prevents a complete ordering. The group removes the proposed rule and throws before calling any system. Adding an existing rule or removing a missing rule returns false.
 
 Changing membership or removing a rule invalidates the cached order. Removing a system also removes its incoming and outgoing rules. The next update rebuilds the order if necessary. Subsequent updates walk the cached array once without sorting. Execution stays synchronous, and the host decides when to run a step.
+
+## ECS system lifecycle
+
+[SystemGroup](src/Divine.Engine/Ecs/SystemGroup.cs) invokes optional `IEcsSystemLifecycle` hooks on the registry's owning thread. Call `Initialize` explicitly or let the first valid update start a group with hooks. Groups that only implement `IEcsSystem` keep their original update behavior, including edits between passes, unless explicitly initialized.
+
+Initialization walks the cached schedule before any update. `IsInitialized` becomes true after startup succeeds and false when shutdown begins. Repeated initialization or shutdown calls outside callbacks are harmless. An active lifetime fixes membership and dependency rules so cleanup can follow the same schedule in reverse. Every callback rejects reentry and group edits. Systems may still work with entities and components.
+
+If startup fails, the group calls `Shutdown` on the failing system and then on earlier systems in reverse order. Systems never reached during startup receive no callbacks. Normal shutdown also attempts all applicable cleanups even after failures. One error propagates unchanged. Multiple errors produce an `AggregateException` with the startup error first, if present, followed by cleanup errors in call order.
+
+The host calls `Shutdown` even after an update failure. The [application lifecycle](#application-lifecycle) preserves both update and shutdown errors when the group is driven from the corresponding host callbacks. After shutdown the group can be edited and started again. Systems retain responsibility for their own resources. The registry keeps its entities and components unless callbacks explicitly change them. A system shared between registries must keep its per-registry state separate.
 
 ## Entity queries
 
