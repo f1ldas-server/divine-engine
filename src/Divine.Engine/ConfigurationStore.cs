@@ -79,27 +79,7 @@ public sealed class ConfigurationStore<T> where T : class
         if (!string.IsNullOrWhiteSpace(validationError))
             throw new ArgumentException($"Configuration is invalid: {validationError}", nameof(value));
 
-        string directory = IOPath.GetDirectoryName(Path)
-            ?? throw new InvalidOperationException("The configuration path has no parent directory.");
-        Directory.CreateDirectory(directory);
-        string temporaryPath = IOPath.Combine(directory,
-            $".{IOPath.GetFileName(Path)}.{Guid.NewGuid():N}.tmp");
-
-        try
-        {
-            using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write,
-                FileShare.None, 4096, FileOptions.WriteThrough))
-            {
-                JsonSerializer.Serialize(stream, value, _options);
-                stream.Flush(flushToDisk: true);
-            }
-            File.Move(temporaryPath, Path, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(temporaryPath))
-                File.Delete(temporaryPath);
-        }
+        AtomicFile.Write(Path, stream => JsonSerializer.Serialize(stream, value, _options));
     }
 
     private ConfigurationLoadResult<T> Invalid(string diagnostic) =>

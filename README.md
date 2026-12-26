@@ -22,7 +22,7 @@ Create an [EntityRegistry](src/Divine.Engine/Ecs/EntityRegistry.cs) from `Divine
 
 For example, a deleted object might have used slot 12 at generation 1. Its replacement can reuse slot 12 at generation 2. Passing the first ID to `Destroy` returns false and leaves the replacement alive. IDs from another registry and `EntityId.None` also fail this check.
 
-Use one owning thread per registry. IDs are local to the running registry and should stay out of save files. The [entity registry tests](tests/Divine.Engine.Tests/EntityRegistryTests.cs) show the API in use. Run just those tests with `dotnet test Divine.Engine.slnx -c Release --filter FullyQualifiedName~EntityRegistryTests`.
+Use one owning thread per registry. IDs are local to the running registry. Use [ECS snapshots](#save-and-load-ecs-data) to preserve links between entities across loads. The [entity registry tests](tests/Divine.Engine.Tests/EntityRegistryTests.cs) show the API in use. Run just those tests with `dotnet test Divine.Engine.slnx -c Release --filter FullyQualifiedName~EntityRegistryTests`.
 
 ## Store entity components
 
@@ -131,6 +131,43 @@ Implement `IEcsSystemLifecycle` for systems that need setup and cleanup. The mov
 - While `IsInitialized` is true, the schedule is fixed. Shut down before editing it. The next lifetime keeps the same registry, entities and components. Groups with only update callbacks can still be edited between updates unless you explicitly initialize them.
 
 The [lifecycle tests](tests/Divine.Engine.Tests/SystemLifecycleTests.cs) cover startup failures, restarts and the application host. Run them with `dotnet test Divine.Engine.slnx -c Release --filter FullyQualifiedName~SystemLifecycleTests`.
+
+## Save and load ECS data
+
+Give each component type a stable, case-sensitive name with [EntityRegistrySerializer](src/Divine.Engine/Ecs/EntityRegistrySerializer.cs). Save between updates on the registry's owning thread. This console example loads a moon and follows its parent reference to print `Planet`.
+
+```csharp
+using System;
+using System.IO;
+using System.Linq;
+using Divine.Engine.Ecs;
+
+var serializer = new EntityRegistrySerializer()
+    .Register<Label>("label")
+    .Register<Parent>("parent");
+var world = new EntityRegistry();
+var moon = world.Create();
+var planet = world.Create();
+world.Components<Label>().Add(planet, new Label("Planet"));
+world.Components<Parent>().Add(moon, new Parent(planet));
+
+using var snapshot = new MemoryStream();
+serializer.Serialize(world, snapshot);
+snapshot.Position = 0;
+var loaded = serializer.Deserialize(snapshot);
+var loadedMoon = loaded.Query<Parent>().Single();
+var loadedPlanet = loaded.Components<Parent>().Get(loadedMoon).Target;
+Console.WriteLine(loaded.Components<Label>().Get(loadedPlanet).Text);
+
+readonly record struct Label(string Text);
+readonly record struct Parent(EntityId Target);
+```
+
+For files, use `serializer.Save(world, "world.json")` and `var loaded = serializer.Load("world.json")`. Save writes and flushes a temporary file before replacing the destination. The stream methods leave the stream open. A failed stream write can leave partial output.
+
+Each load creates a fresh registry. Recreate systems, schedules and queries against it. Old IDs remain bound to the old registry. A snapshot includes live entities without components and remaps `EntityId` references inside components. Stale or foreign references and unregistered populated component types fail the save.
+
+Use structs that round-trip with System.Text.Json, such as the records above. Test your own component contracts before relying on them. See the [format and limits](ARCHITECTURE.md#ecs-snapshots) and [round-trip tests](tests/Divine.Engine.Tests/EntityRegistrySerializerTests.cs).
 
 ## Open the sample window
 

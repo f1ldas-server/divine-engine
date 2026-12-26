@@ -213,6 +213,30 @@ Each pass selects the smallest required store and scans its dense owner rows. Th
 
 Each successful attachment or removal advances the registry's membership counter and records that value on the changed store. An iterator captures the counter at creation. When it changes, the iterator checks its stores before reading another row. A change to a filtered store throws even if its count returned to the original value. Changes to other types and replacements of existing values are safe. Use `ToArray()` before destructive edits. A snapshot holds IDs only, so check liveness again if earlier edits may have destroyed a later target.
 
+## ECS snapshots
+
+[EntityRegistrySerializer](src/Divine.Engine/Ecs/EntityRegistrySerializer.cs) writes UTF-8 JSON. The host registers a unique case-sensitive name for each component type. Populated stores without a registration fail the save. Empty stores are skipped. The reader resolves names through the same explicit registrations. The document cannot choose a CLR type by name.
+
+Version 1 contains a `version` number and an `entities` array. Each object represents one live entity. An empty object represents an entity without components. This example links the first entity to the second.
+
+```json
+{
+  "version": 1,
+  "entities": [
+    { "parent": { "target": 2 } },
+    { "label": { "text": "Planet" } }
+  ]
+}
+```
+
+The writer visits occupied slots in index order and sorts component names ordinally. A typed `EntityId` value becomes a one-based row number within this document. Zero represents `EntityId.None`. A destroyed or foreign target fails serialization. Runtime registry tags, slot indices and generations are absent. Row numbers can change across snapshots.
+
+The reader parses the complete document in memory and creates every entity before decoding components. This supports forward links, cycles and self-references. Unknown versions, duplicate properties, unknown component names and invalid reference numbers fail the load. Only a complete new registry is returned. The host recreates systems, queries and resources for that registry.
+
+Components use System.Text.Json with reflection, camelCase names, public fields and properties. Use JSON-compatible component contracts. Mark required members with `JsonRequired` where omission must fail. Optional members follow .NET defaults. Custom converters and ignored members are the host's responsibility. Entity references must be typed values, including in arrays. Dictionary keys of type `EntityId` and arbitrary object graphs are outside this format.
+
+Save on the owning thread while the registry is stable. The writer batches output at entity boundaries. [AtomicFile](src/Divine.Engine/AtomicFile.cs) handles same-directory temporary files and replacement for both snapshot and configuration saves. Caller-owned streams stay open and provide no replacement guarantee. Use trusted snapshots sized for available memory. Format migration and whole-game persistence are outside this milestone.
+
 ## Simulation and presentation
 
 - The simulation owns time and authoritative state. Pause, time acceleration and fixed steps belong to the simulation clock. Camera movement and frame rate must not advance the world.
