@@ -119,6 +119,16 @@ Each point light reserves six 90° perspective layers in +X, −X, +Y, −Y, +Z,
 
 The tower sample sets `WindowApplication.InstanceCounts` to submitted and total towers, and `DrawCounts` to actual calls and the equivalent individual draw count. The window formats these optional numbers when refreshing the frame stats title. The sample clears them when leaving that view.
 
+## Mesh level of detail
+
+[LodSelector](src/Divine.Engine/Rendering/LodSelector.cs) is a headless, stateless selector. It tests local bounds with the same `model * view * projection` matrix used for frustum culling. Fully clipped objects return −1. For a visible box, it projects all eight corners and measures the longer side in framebuffer pixels. The measurement includes the portion outside the viewport so sliding past the edge does not unnecessarily reduce detail. Near-plane intersections keep the finest level to avoid unstable perspective division.
+
+Larger projected sizes select finer meshes. On first use, pass −1 for the previous level. At an exact threshold, the finer level wins. With a previous level, the default 10% hysteresis promotes at 110% of a threshold and demotes below 90%. The selector can cross several thresholds in one call. Store history separately for each view and object, and reset it when reusing an object slot.
+
+[MeshLodGroup](src/Divine.Engine.Desktop/Rendering/MeshLodGroup.cs) holds a copy of the ordered mesh references and computes their combined bounds once. Supply variants in the same local space and keep them alive until the group is no longer used. The caller owns disposal. Applications can use individual draws or batch by selected mesh and compatible material.
+
+The [globe demo](samples/Divine.Window/LodDemo.cs) uses thresholds of 340 and 70 pixels and meshes with 9,024, 1,520 and 224 triangles. It reports submitted and equivalent full-detail counts through `WindowApplication.TriangleCounts`. Full-detail mode still culls and updates automatic history. The demo changes geometry in discrete steps. There is no mesh generation from arbitrary assets, blending between variants, terrain streaming or simulation throttling.
+
 ## Perspective camera
 
 [PerspectiveCamera](src/Divine.Engine/Rendering/PerspectiveCamera.cs) uses System.Numerics in the core library. The default eye is at the origin looking down negative Z with positive Y up. `LookAt` replaces the pose only after validating it. The vertical field of view is in degrees. The lens requires positive, ordered near and far distances. Near and far map to OpenGL normalized depth −1 and +1 respectively. Compute the aspect ratio from drawable framebuffer pixels on each draw.

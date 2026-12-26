@@ -39,7 +39,13 @@ Complete one approved milestone at a time. Stop for approval before moving on.
 | 7 | Shadows | Complete |
 | 8 | Culling | Complete |
 | 9 | Instancing | Complete |
-| 10 | Level of detail | Awaiting approval |
+| 10 | Level of detail | Complete |
+
+## Phase 3 - Entity component system
+
+| Milestone | Work | Status |
+| --- | --- | --- |
+| 1 | Entity IDs | Awaiting approval |
 
 ## Engine phases
 

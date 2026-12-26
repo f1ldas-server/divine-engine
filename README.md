@@ -66,6 +66,14 @@ Press **C** then **V**. The [tower scene](samples/Divine.Window/CullingDemo.cs) 
 
 To batch copies of one mesh, use a vertex shader with a `mat4` input starting at location 4 and optional `vec4` data at location 8. Bind the shader and material once. Fill a reusable `MeshInstance[]` with transforms and any extra per-copy values such as tint. Pass the array and the number of populated entries to `mesh.DrawInstanced`. Keep separate batches for different meshes or materials. See [instance layout and ownership](ARCHITECTURE.md#instancing).
 
+## Try level of detail
+
+Press **C** then **G** to open the [globe demo](samples/Divine.Window/LodDemo.cs). Use **S** to pull away and **W** to fly closer, or scroll the wheel. Drag to orbit. Press **B** to color each object by mesh detail. Mint means fine, amber means medium and violet means coarse. Press **D** to compare automatic selection with full detail, **R** to reset the camera and **G** to return to the cube.
+
+The title compares the triangles submitted this frame with the full-detail count for the same objects after culling. Each nonempty detail level uses one instanced draw. For example, with 94 objects in the starting view at 1344 × 768, three draws submit 37,632 triangles. Forcing all 94 to full detail takes one draw and 848,256 triangles.
+
+To use [level of detail](ARCHITECTURE.md#mesh-level-of-detail) in your own scene, supply matching meshes from finest to coarsest to `MeshLodGroup` and give `LodSelector` one descending pixel threshold per transition. Pass the object transform through projection, the framebuffer width and height, and the previous selection to `Select`. Skip a result of −1. Otherwise use that index to select a mesh or add the object to its instance batch. Keep a separate previous selection per camera and object.
+
 ## Use a shader program
 
 The [triangle renderer](samples/Divine.Window/TriangleRenderer.cs) contains both GLSL 330 sources and a complete draw call. Subscribe to the following events before calling `WindowApplication.Run()`.
@@ -153,6 +161,9 @@ Move the pointer inside the window. The [Moga White theme](src/Divine.Engine.Des
 | 1 / 2 / 3 on the cube | Select Sunset, Lagoon or Magma |
 | C | Switch between 2D and the [3D camera demo](#try-the-perspective-camera) |
 | V in 3D | Switch between the cube and [441 towers](#try-frustum-culling) |
+| G in 3D | Switch between the cube and [globe demo](#try-level-of-detail) |
+| B in the globe view | Toggle detail colors |
+| D in the globe view | Switch between automatic and full detail |
 | F in the tower view | Toggle frustum culling |
 | I in the tower view | Toggle [instancing](#try-instancing) |
 | Left drag or arrows in 3D | Orbit the scene |

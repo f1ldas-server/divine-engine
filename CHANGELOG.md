@@ -4,6 +4,9 @@
 
 ### Added
 
+- Screen-space mesh level of detail with frustum culling, a configurable switching margin and support for instanced batches.
+- Press C then G to explore a globe with 108 moons. Press B to see detail colors and D to compare triangle counts with full detail.
+
 - Indexed mesh instancing with a transform and four custom values per copy. The tower scene can draw the entire visible batch in one call.
 - Press I in the tower scene to compare instanced and individual draws. The title now tracks instances and draw calls separately.
 
