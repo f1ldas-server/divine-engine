@@ -1,3 +1,5 @@
+using System.Runtime.ExceptionServices;
+
 namespace Divine.Engine.Ecs;
 
 /// <summary>One synchronous operation on a registry and its components.</summary>
@@ -5,6 +7,16 @@ public interface IEcsSystem
 {
     /// <summary>Apply one simulation step on the registry's owning thread.</summary>
     void Update(EntityRegistry registry, TimeSpan deltaTime);
+}
+
+/// <summary>Optional setup and cleanup for a system that needs resources across updates.</summary>
+public interface IEcsSystemLifecycle : IEcsSystem
+{
+    /// <summary>Acquire resources after prerequisites and before the first update.</summary>
+    void Initialize(EntityRegistry registry);
+
+    /// <summary>Release resources before prerequisites shut down. Allow for partial initialization.</summary>
+    void Shutdown(EntityRegistry registry);
 }
 
 /// <summary>Runs a registry's systems on its owning thread, respecting explicit dependencies.</summary>
@@ -21,35 +33,43 @@ public sealed class SystemGroup
     private readonly EntityRegistry _registry;
     private readonly List<Registration> _systems = [];
     private IEcsSystem[]? _schedule;
-    private bool _updating;
+    private int _lifecycleCount;
+    private bool _busy;
 
     internal SystemGroup(EntityRegistry registry) => _registry = registry;
 
     /// <summary>Number of registered systems.</summary>
     public int Count => _systems.Count;
 
-    /// <summary>Append a system between updates. The same instance can appear only once.</summary>
+    /// <summary>True after successful initialization until shutdown starts.</summary>
+    public bool IsInitialized { get; private set; }
+
+    /// <summary>Append a system outside an active lifetime. The same instance can appear only once.</summary>
     public void Add(IEcsSystem system)
     {
         ArgumentNullException.ThrowIfNull(system);
-        RequireIdle();
+        RequireEditable();
         if (Find(system) is not null)
             throw new InvalidOperationException("This system is already registered.");
 
         _systems.Add(new Registration(system));
+        if (system is IEcsSystemLifecycle)
+            _lifecycleCount++;
         _schedule = null;
     }
 
-    /// <summary>Remove this instance and all its dependencies between updates. Return false if absent.</summary>
+    /// <summary>Remove this instance and all its dependencies outside an active lifetime.</summary>
     public bool Remove(IEcsSystem system)
     {
         ArgumentNullException.ThrowIfNull(system);
-        RequireIdle();
+        RequireEditable();
         var entry = Find(system);
         if (entry is null)
             return false;
 
         _systems.Remove(entry);
+        if (system is IEcsSystemLifecycle)
+            _lifecycleCount--;
         foreach (var other in _systems)
             other.Dependents.Remove(entry);
         _schedule = null;
@@ -62,7 +82,7 @@ public sealed class SystemGroup
     /// </summary>
     public bool AddDependency(IEcsSystem system, IEcsSystem prerequisite)
     {
-        RequireIdle();
+        RequireEditable();
         var after = RequireRegistered(system, nameof(system));
         var before = RequireRegistered(prerequisite, nameof(prerequisite));
         if (before.Dependents.Contains(after))
@@ -85,7 +105,7 @@ public sealed class SystemGroup
     /// <summary>Remove a direct ordering rule between registered systems. Return false if absent.</summary>
     public bool RemoveDependency(IEcsSystem system, IEcsSystem prerequisite)
     {
-        RequireIdle();
+        RequireEditable();
         var after = RequireRegistered(system, nameof(system));
         var before = RequireRegistered(prerequisite, nameof(prerequisite));
         if (!before.Dependents.Remove(after))
@@ -96,7 +116,45 @@ public sealed class SystemGroup
     }
 
     /// <summary>
+    /// Start a lifetime in schedule order. Repeated calls are harmless.
+    /// Membership and dependencies stay fixed until Shutdown.
+    /// </summary>
+    public void Initialize()
+    {
+        RequireIdle();
+        if (IsInitialized)
+            return;
+
+        _schedule ??= BuildSchedule();
+        _busy = true;
+        int entered = 0;
+        try
+        {
+            foreach (var system in _schedule)
+            {
+                // Include a partially initialized system in reverse cleanup.
+                entered++;
+                if (system is IEcsSystemLifecycle lifecycle)
+                    lifecycle.Initialize(_registry);
+            }
+            IsInitialized = true;
+        }
+        catch (Exception startup)
+        {
+            var failures = ShutdownReverse(_schedule, entered);
+            if (failures is not null)
+                throw new AggregateException([startup, .. failures]);
+            throw;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>
     /// Run each system once with the same nonnegative simulation interval.
+    /// Groups with lifecycle callbacks initialize automatically before the first update.
     /// Among systems whose prerequisites have run, the earliest registration runs first.
     /// A failure stops this pass and propagates to the caller. Earlier writes remain visible.
     /// </summary>
@@ -104,8 +162,10 @@ public sealed class SystemGroup
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(deltaTime, TimeSpan.Zero);
         RequireIdle();
+        if (_lifecycleCount != 0 && !IsInitialized)
+            Initialize();
         _schedule ??= BuildSchedule();
-        _updating = true;
+        _busy = true;
         try
         {
             foreach (var system in _schedule)
@@ -113,8 +173,55 @@ public sealed class SystemGroup
         }
         finally
         {
-            _updating = false;
+            _busy = false;
         }
+    }
+
+    /// <summary>
+    /// End the current lifetime in reverse schedule order, attempting every cleanup even on failure.
+    /// Registrations and entity data remain available for another lifetime.
+    /// </summary>
+    public void Shutdown()
+    {
+        RequireIdle();
+        if (!IsInitialized)
+            return;
+
+        _busy = true;
+        IsInitialized = false;
+        try
+        {
+            var schedule = _schedule!;
+            var failures = ShutdownReverse(schedule, schedule.Length);
+            if (failures is null)
+                return;
+            if (failures.Count == 1)
+                ExceptionDispatchInfo.Throw(failures[0]);
+            throw new AggregateException(failures);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private List<Exception>? ShutdownReverse(IEcsSystem[] schedule, int entered)
+    {
+        List<Exception>? failures = null;
+        for (int i = entered - 1; i >= 0; i--)
+        {
+            if (schedule[i] is not IEcsSystemLifecycle lifecycle)
+                continue;
+            try
+            {
+                lifecycle.Shutdown(_registry);
+            }
+            catch (Exception failure)
+            {
+                (failures ??= []).Add(failure);
+            }
+        }
+        return failures;
     }
 
     private Registration? Find(IEcsSystem system)
@@ -170,9 +277,16 @@ public sealed class SystemGroup
         return order;
     }
 
+    private void RequireEditable()
+    {
+        RequireIdle();
+        if (IsInitialized)
+            throw new InvalidOperationException("Shut down the system group before changing its schedule.");
+    }
+
     private void RequireIdle()
     {
-        if (_updating)
-            throw new InvalidOperationException("Cannot change or re-enter a system group during an update.");
+        if (_busy)
+            throw new InvalidOperationException("Cannot change or re-enter a system group during a callback.");
     }
 }

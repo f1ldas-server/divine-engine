@@ -67,16 +67,24 @@ using Divine.Engine.Ecs;
 var registry = new EntityRegistry();
 var id = registry.Create();
 var report = new ReportSystem(id);
-var movement = new MoveSystem(registry);
+var movement = new MoveSystem();
 registry.Systems.Add(report);
 registry.Systems.Add(movement);
 registry.Systems.AddDependency(report, movement);
 registry.Components<Position>().Add(id, new Position(10));
 registry.Components<Velocity>().Add(id, new Velocity(8));
 
-registry.Systems.Update(TimeSpan.FromMilliseconds(250));
-registry.Components<Paused>().Add(id, default);
-registry.Systems.Update(TimeSpan.FromSeconds(1));
+try
+{
+    registry.Systems.Initialize();
+    registry.Systems.Update(TimeSpan.FromMilliseconds(250));
+    registry.Components<Paused>().Add(id, default);
+    registry.Systems.Update(TimeSpan.FromSeconds(1));
+}
+finally
+{
+    registry.Systems.Shutdown();
+}
 
 readonly record struct Position(double X);
 readonly record struct Velocity(double X);
@@ -88,26 +96,41 @@ sealed class ReportSystem(EntityId id) : IEcsSystem
         Console.WriteLine(registry.Components<Position>().Get(id).X);
 }
 
-sealed class MoveSystem(EntityRegistry owner) : IEcsSystem
+sealed class MoveSystem : IEcsSystemLifecycle
 {
-    private readonly EntityQuery _moving = owner.Query<Position, Velocity>().Without<Paused>();
+    private EntityQuery? _moving;
+
+    public void Initialize(EntityRegistry registry) =>
+        _moving = registry.Query<Position, Velocity>().Without<Paused>();
 
     public void Update(EntityRegistry registry, TimeSpan deltaTime)
     {
         var positions = registry.Components<Position>();
         var velocities = registry.Components<Velocity>();
-        foreach (var id in _moving)
+        foreach (var id in _moving!)
         {
             double distance = velocities.Get(id).X * deltaTime.TotalSeconds;
             positions.Set(id, new Position(positions.Get(id).X + distance));
         }
     }
+
+    public void Shutdown(EntityRegistry registry) => _moving = null;
 }
 ```
 
-Change the schedule only between updates. Call `RemoveDependency(report, movement)` to drop that rule. Removing a system clears every rule involving it. Adding a duplicate rule returns false. A circular dependency throws `InvalidOperationException` and leaves the previous schedule intact. See the [scheduling tests](tests/Divine.Engine.Tests/SystemSchedulingTests.cs) for examples with multiple prerequisites.
+Call `RemoveDependency(report, movement)` to drop that rule after shutdown. Removing a system clears every rule involving it. Adding a duplicate rule returns false. A circular dependency throws `InvalidOperationException` and leaves the previous schedule intact. See the [scheduling tests](tests/Divine.Engine.Tests/SystemSchedulingTests.cs) for examples with multiple prerequisites.
 
 Passing zero still runs each system, so skip the call to pause the whole group. If a system throws, the remaining systems skip that update and earlier writes remain in place. See the [system tests](tests/Divine.Engine.Tests/SystemGroupTests.cs) for failure recovery and registration examples.
+
+### Manage the ECS lifecycle
+
+Implement `IEcsSystemLifecycle` for systems that need setup and cleanup. The movement system above creates a query during startup and releases its reference at shutdown. The report only needs `IEcsSystem`.
+
+- Call `registry.Systems.Initialize()` after registering systems and dependencies. If the group contains lifecycle hooks, the first valid `Update` also starts it automatically.
+- Call `Shutdown()` in a `finally` block or in `EngineApplication.OnShutdown`. Cleanup runs in reverse order. A failing initializer also receives cleanup, so handle partially acquired resources.
+- While `IsInitialized` is true, the schedule is fixed. Shut down before editing it. The next lifetime keeps the same registry, entities and components. Groups with only update callbacks can still be edited between updates unless you explicitly initialize them.
+
+The [lifecycle tests](tests/Divine.Engine.Tests/SystemLifecycleTests.cs) cover startup failures, restarts and the application host. Run them with `dotnet test Divine.Engine.slnx -c Release --filter FullyQualifiedName~SystemLifecycleTests`.
 
 ## Open the sample window
 

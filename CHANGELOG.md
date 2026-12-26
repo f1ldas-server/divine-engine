@@ -4,6 +4,8 @@
 
 ### Added
 
+- ECS systems can initialize in dependency order and shut down in reverse. Partial startup failures trigger cleanup, and a group can restart with its existing entities and components.
+
 - ECS systems can declare prerequisites. The scheduler uses registration order to break ties and rejects circular dependencies before any system runs.
 
 - Reusable ECS queries with required and excluded component types, single-ID matching and checks for membership changes during iteration.
