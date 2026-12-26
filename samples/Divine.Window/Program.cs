@@ -13,6 +13,7 @@ static void Start(EngineLogger logger)
         Logger = logger,
         FrameRateLimit = settings.FrameRateLimit
     };
+    var renderer = new TriangleRenderer(app);
     var cursors = WindowApplication.AvailableCursors;
     int selected = 0;
     float scroll = 0;
@@ -30,6 +31,9 @@ static void Start(EngineLogger logger)
             app.SetCursorCaptured(false);
         else if (input.Keyboard.WasPressed(Key.Tab))
             app.SetCursorCaptured(!app.IsCursorCaptured);
+
+        if (input.Keyboard.WasPressed(Key.M))
+            renderer.ShowGem = !renderer.ShowGem;
 
         if (input.Keyboard.WasPressed(Key.F2))
         {
@@ -59,10 +63,9 @@ static void Start(EngineLogger logger)
             : cursors[selected];
     };
 
-    var triangle = new TriangleRenderer(app);
-    app.GraphicsInitialized += triangle.Initialize;
-    app.Rendering += triangle.Draw;
-    app.GraphicsShutdown += triangle.Shutdown;
+    app.GraphicsInitialized += renderer.Initialize;
+    app.Rendering += renderer.Draw;
+    app.GraphicsShutdown += renderer.Shutdown;
     app.Run();
     if (store is not null)
         settings.Save(store, app.FrameRateLimit, logger);

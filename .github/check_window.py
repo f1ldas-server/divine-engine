@@ -31,7 +31,7 @@ def find_window(root):
     return None
 
 
-def has_frame(window, width, height):
+def has_frame(window, width, height, *, gem=False):
     geometry = window.get_geometry()
     if (geometry.width, geometry.height) != (width, height):
         return False
@@ -44,6 +44,17 @@ def has_frame(window, width, height):
     # edge at mid-height too, so a missing aspect correction can't pass.
     x, y = width // 2, height // 2
     side = min(width, height)
+    if gem:
+        # Sample the centroids of the two outer crown faces and the last
+        # lower face. They require both shared vertices and the final indices.
+        def facet(u, v, bgr):
+            return matches(int(x + side * u / 2), int(y - side * v / 2), bgr)
+
+        return (facet(-1.7 / 3, 0.92 / 3, (225, 129, 51))
+                and facet(1.7 / 3, 0.92 / 3, (228, 111, 182))
+                and facet(0.40, -0.37 / 3, (228, 70, 160))
+                and matches(x, y + int(side * 0.44), (32, 18, 10)))
+
     return (matches(width - 1, height - 1, (32, 18, 10))
             and matches(x, y, (245, 132, 119))
             and matches(x + side // 4, y, (32, 18, 10)))
@@ -87,6 +98,12 @@ def check_input(server, window, process):
             return fps > 0
 
         wait_for(process, matches, f"frame statistics in {mode} mode")
+
+    tap("m")
+    wait_for(process, lambda: has_frame(window, 1344, 768, gem=True), "indexed gem")
+    tap("m")
+    wait_for(process, lambda: has_frame(window, 1344, 768), "original triangle")
+    print("Verified indexed gem facets and switching back to the triangle.")
 
     expect_rate("VSync")
     for mode, limit in [("Cap 60", 60), ("Cap 144", 144), ("Uncapped", None), ("VSync", None)]:

@@ -2,7 +2,6 @@ using Divine.Engine.Desktop;
 using Divine.Engine.Desktop.Rendering;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenTK.Graphics.OpenGL4;
-using OpenTK.Windowing.Desktop;
 
 namespace Divine.Engine.Tests;
 
@@ -90,7 +89,7 @@ public sealed class ShaderProgramTests
             Assert.AreEqual(ErrorCode.NoError, GL.GetError());
         };
 
-        RunOnTestThread(window);
+        GraphicsTestHost.Run(window);
         Assert.AreNotEqual(0, handle);
         program!.Dispose();
         Assert.ThrowsExactly<ObjectDisposedException>(program.Use);
@@ -107,26 +106,9 @@ public sealed class ShaderProgramTests
             window.CreateShaderProgram(Vertex, "invalid");
         };
         window.GraphicsShutdown += () => program?.Dispose();
-        var error = Assert.ThrowsExactly<InvalidOperationException>(() => RunOnTestThread(window));
+        var error = Assert.ThrowsExactly<InvalidOperationException>(() => GraphicsTestHost.Run(window));
         StringAssert.Contains(error.Message, "FragmentShader compilation failed");
         Assert.IsNotNull(program);
         Assert.ThrowsExactly<ObjectDisposedException>(program.Use);
-    }
-
-    private static void RunOnTestThread(WindowApplication window)
-    {
-        // VSTest invokes tests on worker threads. Keep each window on its creating
-        // thread and restore the process-wide OpenTK check before other tests run.
-        bool check = GLFWProvider.CheckForMainThread;
-        try
-        {
-            GLFWProvider.CheckForMainThread = false;
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            window.Run(timeout.Token);
-        }
-        finally
-        {
-            GLFWProvider.CheckForMainThread = check;
-        }
     }
 }

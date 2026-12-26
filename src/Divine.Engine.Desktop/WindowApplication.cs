@@ -38,6 +38,9 @@ public sealed class WindowApplication : EngineApplication
     public ShaderProgram CreateShaderProgram(string vertexSource, string fragmentSource) =>
         new(this, vertexSource, fragmentSource);
 
+    /// <summary>Upload static triangles on the window thread. Input arrays may be reused after upload.</summary>
+    public Mesh CreateMesh(MeshVertex[] vertices, uint[] indices) => new(this, vertices, indices);
+
     internal void RequireGraphicsContext()
     {
         if (_graphicsThread != Thread.CurrentThread || _window?.Context.IsCurrent != true)

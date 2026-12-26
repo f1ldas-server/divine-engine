@@ -1,0 +1,128 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using OpenTK.Graphics.OpenGL4;
+
+namespace Divine.Engine.Desktop.Rendering;
+
+/// <summary>Interleaved XYZ position and linear RGB color at shader locations 0 and 1.</summary>
+[StructLayout(LayoutKind.Sequential)]
+public readonly struct MeshVertex(Vector3 position, Vector3 color)
+{
+    public readonly Vector3 Position = position;
+    public readonly Vector3 Color = color;
+}
+
+/// <summary>Static indexed triangles owned by the creating window's OpenGL context.</summary>
+public sealed class Mesh : IDisposable
+{
+    private readonly WindowApplication _window;
+    private int _array;
+    private int _vertices;
+    private int _indices;
+
+    public int VertexCount { get; }
+    public int IndexCount { get; }
+    public int TriangleCount => IndexCount / 3;
+
+    internal Mesh(WindowApplication window, MeshVertex[] vertices, uint[] indices)
+    {
+        ArgumentNullException.ThrowIfNull(vertices);
+        ArgumentNullException.ThrowIfNull(indices);
+        if (vertices.Length < 3)
+            throw new ArgumentException("A mesh needs at least three vertices.", nameof(vertices));
+        if (indices.Length == 0 || indices.Length % 3 != 0)
+            throw new ArgumentException("Supply three indices per triangle.", nameof(indices));
+
+        int stride = Marshal.SizeOf<MeshVertex>();
+        int vertexBytes = checked(vertices.Length * stride);
+        int indexBytes = checked(indices.Length * sizeof(uint));
+        foreach (ref readonly var vertex in vertices.AsSpan())
+        {
+            if (!IsFinite(vertex.Position) || !IsFinite(vertex.Color))
+                throw new ArgumentException("Positions and colors must be finite.", nameof(vertices));
+        }
+        foreach (uint index in indices)
+        {
+            if (index >= vertices.Length)
+                throw new ArgumentOutOfRangeException(nameof(indices), index, "Index exceeds the vertex range.");
+        }
+
+        _window = window;
+        VertexCount = vertices.Length;
+        IndexCount = indices.Length;
+        window.RequireGraphicsContext();
+        int previousArray = GL.GetInteger(GetPName.VertexArrayBinding);
+        int previousBuffer = GL.GetInteger(GetPName.ArrayBufferBinding);
+        try
+        {
+            _array = GL.GenVertexArray();
+            _vertices = GL.GenBuffer();
+            _indices = GL.GenBuffer();
+            if (_array == 0 || _vertices == 0 || _indices == 0)
+                throw new InvalidOperationException("OpenGL could not allocate mesh objects.");
+
+            GL.BindVertexArray(_array);
+            Upload(BufferTarget.ArrayBuffer, _vertices, vertexBytes, vertices);
+            GL.VertexAttribPointer(0, 3, VertexAttribPointerType.Float, false, stride, 0);
+            GL.EnableVertexAttribArray(0);
+            GL.VertexAttribPointer(1, 3, VertexAttribPointerType.Float, false, stride,
+                Marshal.OffsetOf<MeshVertex>(nameof(MeshVertex.Color)));
+            GL.EnableVertexAttribArray(1);
+
+            // The element buffer binding belongs to the VAO. Keep it attached.
+            Upload(BufferTarget.ElementArrayBuffer, _indices, indexBytes, indices);
+        }
+        catch
+        {
+            Release();
+            throw;
+        }
+        finally
+        {
+            GL.BindVertexArray(previousArray);
+            GL.BindBuffer(BufferTarget.ArrayBuffer, previousBuffer);
+        }
+    }
+
+    private static bool IsFinite(Vector3 v) =>
+        float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);
+
+    private static void Upload<T>(BufferTarget target, int buffer, int bytes, T[] data) where T : unmanaged
+    {
+        GL.BindBuffer(target, buffer);
+        GL.BufferData(target, bytes, data, BufferUsageHint.StaticDraw);
+        GL.GetBufferParameter(target, BufferParameterName.BufferSize, out int actual);
+        if (actual != bytes)
+            throw new InvalidOperationException($"OpenGL allocated {actual} of {bytes} bytes for {target}.");
+    }
+
+    /// <summary>Draw with the active shader. Leaves this mesh's vertex array bound.</summary>
+    public void Draw()
+    {
+        ObjectDisposedException.ThrowIf(_array == 0, this);
+        _window.RequireGraphicsContext();
+        GL.BindVertexArray(_array);
+        GL.DrawElements(PrimitiveType.Triangles, IndexCount, DrawElementsType.UnsignedInt, 0);
+    }
+
+    /// <summary>Release the vertex array and both buffers before the window context closes.</summary>
+    public void Dispose()
+    {
+        if (_array == 0)
+            return;
+
+        _window.RequireGraphicsContext();
+        Release();
+    }
+
+    private void Release()
+    {
+        if (_array != 0)
+            GL.DeleteVertexArray(_array);
+        if (_indices != 0)
+            GL.DeleteBuffer(_indices);
+        if (_vertices != 0)
+            GL.DeleteBuffer(_vertices);
+        _array = _indices = _vertices = 0;
+    }
+}
