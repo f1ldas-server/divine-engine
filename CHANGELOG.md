@@ -4,6 +4,10 @@
 
 ### Added
 
+- Static indexed meshes with XYZ positions, RGB colors, validation and explicit OpenGL resource cleanup.
+- The sample now draws the original triangle through mesh buffers. Press M to switch to a gem with shared vertices.
+- Mesh validation, OpenGL resource lifetime tests and a virtual-display check for facet colors and shape switching.
+
 - OpenGL 3.3 vertex and fragment programs with compiler and linker diagnostics, scalar float uniforms and explicit disposal.
 - Window callbacks for graphics setup, drawing and shutdown. The sample draws a shaded triangle that keeps its shape when resized.
 - Headless shader validation, OpenGL lifecycle tests and virtual-display pixel checks.

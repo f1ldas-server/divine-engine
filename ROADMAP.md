@@ -31,7 +31,8 @@ Complete one approved milestone at a time. Stop for approval before moving on.
 | Milestone | Work | Status |
 | --- | --- | --- |
 | 1 | Shader programs | Complete |
-| 2 | Meshes | Awaiting approval |
+| 2 | Meshes | Complete |
+| 3 | Textures | Awaiting approval |
 
 ## Engine phases
 

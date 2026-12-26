@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 2, Milestone 1 is complete.** The desktop sample uses a [shader program](README.md#use-a-shader-program) to draw a triangle. Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 2, Milestone 2 is complete.** Press **M** in the [desktop sample](README.md#draw-an-indexed-mesh) to switch between two indexed meshes. Read [AGENTS.md](AGENTS.md) before making changes.
 
-The graphics callbacks are optional. Existing applications need no changes. **Phase 2, Milestone 2 (meshes) awaits approval.**
+The mesh API is optional. Existing applications need no changes. **Phase 2, Milestone 3 (textures) awaits approval.**
 
 ## Repository contents
 
@@ -23,7 +23,10 @@ The graphics callbacks are optional. Existing applications need no changes. **Ph
 | [Desktop project](src/Divine.Engine.Desktop/Divine.Engine.Desktop.csproj) | OpenTK dependencies and core project reference |
 | [WindowApplication](src/Divine.Engine.Desktop/WindowApplication.cs) | Native events, framebuffer presentation and disposal |
 | [Shader program](src/Divine.Engine.Desktop/Rendering/ShaderProgram.cs) | Vertex and fragment compilation, linking, binding and float uniforms |
-| [Triangle renderer](samples/Divine.Window/TriangleRenderer.cs) | GLSL sources, framebuffer aspect correction and procedural drawing |
+| [Mesh](src/Divine.Engine.Desktop/Rendering/Mesh.cs) | Static vertex and index buffers, drawing and disposal |
+| [Mesh tests](tests/Divine.Engine.Tests/MeshTests.cs) | Geometry validation, context checks and shared buffer lifetime |
+| [Graphics test host](tests/Divine.Engine.Tests/GraphicsTestHost.cs) | Runs a window on a test thread with a timeout |
+| [Triangle renderer](samples/Divine.Window/TriangleRenderer.cs) | GLSL sources, aspect correction and two selectable meshes |
 | [Shader tests](tests/Divine.Engine.Tests/ShaderProgramTests.cs) | Headless validation and separate OpenGL failure, recovery and lifetime checks |
 | [Input state](src/Divine.Engine/Input/InputState.cs) and [codes](src/Divine.Engine/Input/Key.cs) | Per-update transitions, motion and wheel deltas |
 | [Window input](src/Divine.Engine.Desktop/WindowInput.cs) | Native events, focus and cursor capture |
@@ -71,12 +74,13 @@ Run `python3 .github/check_docs.py` from the repository root with Python 3.9 or 
 
 CI restores [Divine.Engine.slnx](Divine.Engine.slnx), builds Release and runs VSTest without rebuilding. Keep all projects in the solution. Mark GPU-dependent tests with the `GPU` value for `Category` or `TestCategory` and run them separately on suitable hardware. See the [README](README.md) for local commands.
 
-The separate desktop step runs the GPU tests and then the built sample under Xvfb with Mesa software OpenGL. The sample check uses the Ubuntu system Python with python3-xlib and a 24-bit X11 display. It samples the triangle and background before and after a resize. See the [CI workflow](.github/workflows/ci.yml) for the exact commands.
+The separate desktop step runs the GPU tests and then the built sample under Xvfb with Mesa software OpenGL. The sample check uses the Ubuntu system Python with python3-xlib and a 24-bit X11 display. It samples the triangle and background before and after a resize, then verifies three gem facets and the return to the triangle. See the [CI workflow](.github/workflows/ci.yml) for the exact commands.
 
 ## Verification and limitations
 
+- [Phase 2, Milestone 2 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51934752351) built .NET 10 Release with zero warnings and errors. All 44 headless and three software OpenGL tests passed. Xvfb verified three gem facets and switching back to the original triangle. This milestone still needs a native Windows hardware check.
 - Phase 2, Milestone 1 passed a Windows .NET 10.0.405 Release build with zero warnings and errors, 41 headless tests and two OpenGL tests. A local framebuffer check using the sample renderer on the RTX 2050 read RGB (119, 132, 245) at the centroid and (10, 18, 32) outside the triangle at 1280 × 720 and 480 × 720.
-- [Shader programs](ARCHITECTURE.md#shader-programs) accept source strings and expose scalar float updates. The sample uses an empty vertex array and generates positions in GLSL. The engine has no mesh API yet. No new packages or game changes.
+- [Meshes](ARCHITECTURE.md#indexed-meshes) support static indexed triangles with positions and colors. The caller binds the shader. No new packages or game changes.
 
 - [Milestone 7 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51922485704) built Release with zero warnings and errors. All 39 headless tests passed. Xvfb verified that the F2 cap survives a restart and invalid settings remain untouched. Unavailable storage did not prevent clean exit. Native Windows behavior remains unverified.
 - [Milestone 6 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51835328607) built Release with zero warnings and zero errors. All 29 headless tests passed. Xvfb verified session files, normal shutdown, input, cursor animation and frame timing. Unsupported OpenGL and missing display checks verified stack traces, standard error and exit code 1. A blocked log path still allowed normal window operation.
@@ -88,6 +92,6 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 If using a downloaded ZIP, extract the updated archive into a fresh folder and run the [sample](README.md#open-the-sample-window) from the directory containing Divine.Engine.slnx.
 
-The original Windows engine checkout was synchronized before Phase 2. Local `main` fast-forwarded to `33316ca` and passed `git fsck --full --strict`. The shader branch starts at the Phase 1 configuration commit `2f96dc4` from [PR #7](https://github.com/f1ldas-server/divine-engine/pull/7). Before resuming, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
+The original Windows engine checkout was synchronized before Phase 2. Local `main` fast-forwarded to `33316ca` and passed `git fsck --full --strict`. The mesh branch starts at shader commit `0974dd2` from [PR #8](https://github.com/f1ldas-server/divine-engine/pull/8). The shader branch starts at the Phase 1 configuration commit `2f96dc4` from [PR #7](https://github.com/f1ldas-server/divine-engine/pull/7). Before resuming, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
 
 On a clean `main` with no local-only commits, run `git merge --ff-only origin/main`. Preserve any local work and investigate divergence before proceeding. Confirm that `git rev-parse HEAD origin/main` prints identical IDs, then run `git fsck --full --strict` and the documentation check above.

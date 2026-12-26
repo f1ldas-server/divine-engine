@@ -14,7 +14,7 @@ dotnet build Divine.Engine.slnx --configuration Release --no-restore
 dotnet test Divine.Engine.slnx --configuration Release --no-build --filter "Category!=GPU&TestCategory!=GPU"
 ```
 
-On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests** on a desktop with OpenGL 3.3 support. To run just the graphics tests from the command line, use `dotnet test Divine.Engine.slnx -c Release --no-build --filter "TestCategory=GPU"`. Two small test windows open and close automatically.
+On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests** on a desktop with OpenGL 3.3 support. To run just the graphics tests from the command line, use `dotnet test Divine.Engine.slnx -c Release --no-build --filter "TestCategory=GPU"`. Three small test windows open and close automatically.
 
 ## Open the sample window
 
@@ -26,7 +26,7 @@ dotnet run --project samples/Divine.Window --configuration Release
 
 In Visual Studio, right-click **Divine.Window** in Solution Explorer, choose **Set as Startup Project**, then press **Ctrl+F5**.
 
-The [sample](samples/Divine.Window/Program.cs) opens by default in a resizable **Divine Engine** window with a 1280 × 720 client area. Look for a triangle with a cyan tip and blue and pink corners on a dark navy background. Resize the window from landscape to portrait. The triangle should keep its shape. Minimize and restore the window, then use the title bar's close button. The process should exit cleanly.
+The [sample](samples/Divine.Window/Program.cs) opens by default in a resizable **Divine Engine** window with a 1280 × 720 client area. Look for a triangle with a cyan tip and blue and pink corners on a dark navy background. Resize the window from landscape to portrait. The triangle should keep its shape. Press **M** to see a faceted blue and purple gem. Press **M** again to restore the triangle. Minimize and restore the window, then use the title bar's close button. The process should exit cleanly.
 
 After about half a second, the title shows measured FPS, the last frame interval in milliseconds and the active mode. Press **F2** to cycle through **VSync → 60 FPS → 144 FPS → uncapped → VSync**. Give each mode half a second to collect a fresh sample. A cap sets a maximum. Display drivers, load and timer precision can lower the actual rate.
 
@@ -39,6 +39,15 @@ The [triangle renderer](samples/Divine.Window/TriangleRenderer.cs) contains both
 3. In `GraphicsShutdown`, dispose the program and other graphics resources. Allow for partial initialization when a shader fails.
 
 Keep all three operations on the window thread. See the [shader lifetime rules](ARCHITECTURE.md#shader-programs) for details.
+
+## Draw an indexed mesh
+
+The [sample renderer](samples/Divine.Window/TriangleRenderer.cs) uploads both shapes once and switches between them without rebuilding the buffers. The gem shares ten vertices across eleven triangles.
+
+1. In `GraphicsInitialized`, call `window.CreateMesh(vertices, indices)` with a `MeshVertex[]` and a `uint[]`. Each vertex contains two `System.Numerics.Vector3` values for position and RGB color. Use finite components and colors in the 0–1 range for the sample shader.
+2. Supply three zero-based indices per triangle. For a quad with four corners in counterclockwise order, the triangles can use corners 0, 1, 2 and 0, 2, 3. The arrays can be reused after upload.
+3. In `Rendering`, bind a shader with a `vec3` position at location 0 and a `vec3` color at location 1. Call `mesh.Draw()` after setting uniforms. The mesh remains bound until you draw another mesh, bind a different vertex array or dispose it.
+4. Dispose each mesh during `GraphicsShutdown` on the window thread. See the [mesh lifetime rules](ARCHITECTURE.md#indexed-meshes).
 
 ## Configure the sample
 
@@ -78,6 +87,7 @@ Move the pointer inside the window. The [Moga White theme](src/Divine.Engine.Des
 | Hold left, right or middle mouse | Show the hand, precision or move cursor until released |
 | Hold F1 | Show the help cursor |
 | F2 | Cycle through frame rate modes |
+| M | Switch between the triangle and the indexed gem |
 | Tab | Toggle mouse capture. The cursor disappears while captured. |
 | Escape or switch away | Release capture |
 

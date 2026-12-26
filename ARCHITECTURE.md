@@ -53,7 +53,15 @@ The desktop host raises `GraphicsInitialized` once the context is ready. It rais
 
 `Use` binds a program. `SetFloat` binds it and writes an active scalar float using the location cached at link time. Missing, optimized-out, array and incompatible uniforms are rejected. The caller owns disposal. Disposing the current program unbinds it first. Applications must release programs while the creating context is current on the window thread.
 
-The [sample renderer](samples/Divine.Window/TriangleRenderer.cs) generates three positions from `gl_VertexID` using an empty vertex array. The aspect uniform scales the triangle relative to the shorter framebuffer dimension. No mesh buffers or simulation updates are involved.
+## Indexed meshes
+
+[Mesh](src/Divine.Engine.Desktop/Rendering/Mesh.cs) owns a vertex array, an interleaved static vertex buffer and a 32-bit unsigned element buffer. The public vertex format pairs XYZ position at location 0 with RGB color at location 1. The desktop library owns the OpenGL handles. The core library stays independent of OpenTK.
+
+Creation validates finite components, buffer sizes, complete triangles and index bounds before accessing OpenGL. Upload restores the previous vertex array and array buffer. Each vertex array keeps its own element binding. A failed upload releases any allocated objects. The source arrays stay with the caller.
+
+`Draw` binds the mesh's vertex array and submits all indices with the active shader. It leaves the array bound. Creation, drawing and disposal require the creating window's current context on its owning thread. Dispose before context shutdown. Repeated disposal is safe.
+
+The [sample renderer](samples/Divine.Window/TriangleRenderer.cs) uses the same aspect uniform for the original triangle and the gem. Changing the selection chooses a different mesh for the next draw.
 
 ## Frame timing
 
