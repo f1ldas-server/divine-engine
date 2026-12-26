@@ -24,7 +24,7 @@ Complete one approved milestone at a time. Stop for approval before moving on.
 | 4 | Input management | Complete |
 | 5 | Frame timing | Complete |
 | 6 | Logging and error handling | Complete |
-| 7 | Configuration management | In verification |
+| 7 | Configuration management | Complete |
 
 ## Engine phases
 

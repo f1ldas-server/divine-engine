@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 1, Milestone 6 is complete.** Applications can opt into lifecycle logging. The desktop sample writes [session logs](README.md#find-a-session-log) and reports managed failures. Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 1, Milestone 7 is complete.** Applications can opt into lifecycle logging. The desktop sample writes [session logs](README.md#find-a-session-log) and reports managed failures. Read [AGENTS.md](AGENTS.md) before making changes.
 
-**Phase 1, Milestone 7 is in verification.** The [sample](README.md#configure-the-sample) uses the package-free .NET 10 configuration store. Existing applications need no changes. Phase 2, Milestone 1 (shaders) awaits approval.
+The [sample](README.md#configure-the-sample) uses the package-free .NET 10 configuration store. Existing applications need no changes. **Phase 2, Milestone 1 (shaders) awaits approval.**
 
 ## Repository contents
 
@@ -72,6 +72,7 @@ The separate desktop smoke step runs the built sample under Xvfb with Mesa softw
 
 ## Verification and limitations
 
+- [Milestone 7 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51922485704) built Release with zero warnings and errors. All 39 headless tests passed. Xvfb verified that the F2 cap survives a restart and invalid settings remain untouched. Unavailable storage did not prevent clean exit. Native Windows behavior remains unverified.
 - [Milestone 6 CI](https://github.com/f1ldas-server/divine-engine/actions/runs/51835328607) built Release with zero warnings and zero errors. All 29 headless tests passed. Xvfb verified session files, normal shutdown, input, cursor animation and frame timing. Unsupported OpenGL and missing display checks verified stack traces, standard error and exit code 1. A blocked log path still allowed normal window operation.
 - The [desktop host](ARCHITECTURE.md#desktop-window) assumes sole ownership of the GLFW error callback. The Windows dialog needs a manual check on Windows. The sample keeps log files until manually removed.
 - Software caps are upper bounds. The virtual display cannot verify physical VSync or laptop performance. See [frame timing](ARCHITECTURE.md#frame-timing) for the reset and sampling rules.
