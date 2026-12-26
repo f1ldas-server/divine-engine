@@ -1,7 +1,7 @@
 namespace Divine.Engine.Ecs;
 
 /// <summary>
-/// Issues entity IDs and tracks their validity. Use a single owning thread per registry.
+/// Issues entity IDs and owns their component stores. Use a single owning thread per registry.
 /// </summary>
 public sealed class EntityRegistry
 {
@@ -14,10 +14,22 @@ public sealed class EntityRegistry
     private static long _lastRegistryId;
     private readonly uint _registryId = checked((uint)Interlocked.Increment(ref _lastRegistryId));
     private readonly List<Slot> _slots = [];
+    private readonly Dictionary<Type, IComponentStore> _stores = [];
     private int _freeHead = End;
 
     /// <summary>Number of currently live IDs.</summary>
     public int Count { get; private set; }
+
+    /// <summary>Return this registry's shared store for the component type, creating it on first use.</summary>
+    public ComponentStore<T> Components<T>() where T : struct
+    {
+        if (!_stores.TryGetValue(typeof(T), out var store))
+        {
+            store = new ComponentStore<T>(this);
+            _stores.Add(typeof(T), store);
+        }
+        return (ComponentStore<T>)store;
+    }
 
     /// <summary>Issue a fresh ID, reusing an available slot before growing the table.</summary>
     public EntityId Create()
@@ -51,11 +63,15 @@ public sealed class EntityRegistry
         return slot.NextFree == Occupied && slot.Generation == id.Generation;
     }
 
-    /// <summary>Invalidate a live ID. Default, foreign and stale IDs return false without changing the table.</summary>
+    /// <summary>Remove all components and invalidate a live ID. Invalid IDs return false without changes.</summary>
     public bool Destroy(EntityId id)
     {
         if (!IsAlive(id))
             return false;
+
+        // Remove components while this generation is still live, before the slot can be reused.
+        foreach (var store in _stores.Values)
+            store.Remove(id);
 
         // Retire an exhausted slot permanently so a generation can never wrap back to one.
         if (id.Generation == uint.MaxValue)
