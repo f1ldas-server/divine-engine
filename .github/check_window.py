@@ -1,5 +1,6 @@
 """Exercise the actual desktop sample in an isolated 24-bit Xvfb display."""
 
+import json
 import os
 import re
 import subprocess
@@ -113,6 +114,8 @@ def check_input(server, window, process):
     wait_for(process, lambda: not any(cursor().cursor_image), "hidden cursor during capture")
     tap("Escape")
     expect_cursor(8, 4)
+    tap("F2")
+    expect_rate("Cap 60", 60)
     tap("Tab")
     wait_for(process, lambda: not any(cursor().cursor_image), "second capture")
     server.screen().root.set_input_focus(X.RevertToParent, X.CurrentTime)
@@ -121,13 +124,16 @@ def check_input(server, window, process):
     print("Verified Moga White hotspots, animation, mouse, keyboard, wheel, capture, Escape and focus loss.")
 
 
-def check_window(command, environment, *, exercise_input):
+def check_window(command, environment, *, exercise_input, expected_mode=None):
     server = display.Display()
     try:
         with subprocess.Popen(command, env=environment) as process:
             try:
                 window = wait_for(process, lambda: find_window(server.screen().root), "window creation")
                 wait_for(process, lambda: has_frame(window, 1280, 720), "initial OpenGL frame")
+                if expected_mode:
+                    wait_for(process, lambda: (window.get_wm_name() or "").endswith(" | " + expected_mode),
+                             f"startup in {expected_mode} mode")
                 window.configure(width=1344, height=768)
                 server.sync()
                 wait_for(process, lambda: has_frame(window, 1344, 768), "new pixels after resize")
@@ -163,6 +169,18 @@ def main():
         if [line.partition("[Information] ")[2] for line in lines] != expected:
             raise AssertionError(f"Unexpected lifecycle log: {lines}")
         print("Verified one session log with startup, initialization and clean exit.")
+
+        config = folder.parent / "window.json"
+        if json.loads(config.read_text(encoding="utf-8"))["frameRateLimit"] != 60:
+            raise AssertionError("F2 preference was not saved.")
+        check_window(command, environment, exercise_input=False, expected_mode="Cap 60")
+        invalid = b'{"width": -1, "frameRateLimit": 60}'
+        config.write_bytes(invalid)
+        check_window(command, environment, exercise_input=False, expected_mode="VSync")
+        if config.read_bytes() != invalid:
+            raise AssertionError("Invalid settings were overwritten.")
+        config.unlink()
+        print("Verified F2 persistence across launches and recovery without overwriting invalid settings.")
 
         for name, settings in [
             ("unsupported OpenGL", {"MESA_GL_VERSION_OVERRIDE": "2.1"}),

@@ -4,14 +4,29 @@
 
 ### Added
 
-- Generic JSON configuration storage with caller-provided defaults and validation.
-- Explicit load outcomes for loaded, missing and invalid configuration files.
-- Preservation of malformed or invalid settings files while using safe defaults.
-- Validated saves using a flushed temporary file and same-directory replacement.
-- Desktop sample settings for window title, dimensions and frame-rate preference.
-- Headless configuration tests for missing, valid, malformed, null, invalid and saved settings.
+- Validated JSON settings with explicit load outcomes and same-directory replacement.
+- Configurable sample title and startup size, persistent F2 frame limit and recovery from invalid or inaccessible settings.
+- Configuration tests and a virtual-display check for persistence across launches and preservation of invalid files.
+
+- Optional per-application logging with UTC timestamps, severity filtering, multiple outputs and stage-specific errors.
+- Local session logs, standard error reporting and a Windows error dialog for the desktop sample.
+- Headless diagnostics tests and virtual-display checks for startup failure and unavailable file logging.
+- Desktop frame count, delta and FPS measurements with optional title bar statistics. F2 cycles between VSync, 60 FPS, 144 FPS and uncapped presentation in the sample.
+- Five clock tests and a virtual-display check for FPS reporting and mode switching.
+- Keyboard and mouse transitions, held state, pointer motion, two-axis scrolling and capture with automatic release on focus loss.
+- Moga White client-area cursors by moyash, including both animations. The desktop sample supports wheel selection, temporary cursor overrides and capture controls.
+- Headless input tests and a virtual-display check for native input and cursor behavior.
+- Resizable OpenTK desktop window with an OpenGL 3.3 core context, framebuffer-aware viewport and lifecycle-managed shutdown.
+- [Divine.Window](samples/Divine.Window/Divine.Window.csproj) launcher and a virtual-display check for window creation, presentation, resize and close.
+- [EngineApplication](src/Divine.Engine/EngineApplication.cs) with startup, synchronous updates, cooperative stop requests, cancellation and guaranteed shutdown after initialization begins.
+- Eleven headless lifecycle tests, including partial startup cleanup and simultaneous execution and shutdown failures.
+- [Divine.Engine.slnx](Divine.Engine.slnx) with a .NET 10 class library versioned 0.1.0, a stable SDK selection policy and a headless MSTest project.
+- Assembly checks for the target framework, library output and direct references to game or test assemblies.
+- Initial README, development status, phased roadmap and architecture decisions for the simulation engine and its public API boundary.
+- Git ignore rules for Visual Studio settings, .NET output, test and profiling artifacts, local environment overrides and certificate bundles.
+- [Contributor instructions](AGENTS.md) for milestone approval, engine API ownership, Git synchronization, focused verification and handoff.
+- [GitHub Actions CI](.github/workflows/ci.yml) checks documentation and runs .NET 10 restore, Release build and headless tests for the engine solution.
 
 ### Changed
 
-- The desktop sample restores its saved frame-rate preference and saves it after a clean exit.
-- Development documentation records Phase 1, Milestone 7 behavior and limitations.
+- Documented the verified repository state, local checks and steps for safely updating the Windows checkout.

@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using IOPath = System.IO.Path;
 
 namespace Divine.Engine;
 
@@ -12,7 +14,7 @@ public sealed record ConfigurationLoadResult<T>(T Value, ConfigurationLoadStatus
 /// <summary>Loads and atomically saves JSON settings while preserving invalid user files.</summary>
 public sealed class ConfigurationStore<T> where T : class
 {
-    private readonly string _path;
+    public string Path { get; }
     private readonly Func<T> _createDefaults;
     private readonly Func<T, string?>? _validate;
     private readonly JsonSerializerOptions _options;
@@ -22,30 +24,43 @@ public sealed class ConfigurationStore<T> where T : class
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(createDefaults);
-        _path = System.IO.Path.GetFullPath(path);
+        Path = IOPath.GetFullPath(path);
         _createDefaults = createDefaults;
         _validate = validate;
-        _options = options is null ? new JsonSerializerOptions(JsonSerializerDefaults.General) : new JsonSerializerOptions(options);
-        _options.PropertyNamingPolicy ??= JsonNamingPolicy.CamelCase;
-        _options.WriteIndented = true;
+        _options = options is null
+            ? new JsonSerializerOptions
+            {
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+                WriteIndented = true,
+                UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+                AllowDuplicateProperties = false
+            }
+            : new JsonSerializerOptions(options);
     }
-
-    public string Path => _path;
 
     /// <summary>Returns defaults for a missing or invalid file. Invalid files are never changed by Load.</summary>
     public ConfigurationLoadResult<T> Load()
     {
-        if (!File.Exists(_path))
+        FileStream stream;
+        try
+        {
+            stream = File.OpenRead(Path);
+        }
+        catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
+        {
             return new(_createDefaults(), ConfigurationLoadStatus.CreatedDefaults);
+        }
 
         T? value;
         try
         {
-            using var stream = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            value = JsonSerializer.Deserialize<T>(stream, _options);
+            using (stream)
+                value = JsonSerializer.Deserialize<T>(stream, _options);
         }
-        catch (JsonException error) { return Invalid(error.Message); }
-        catch (NotSupportedException error) { return Invalid(error.Message); }
+        catch (JsonException error)
+        {
+            return Invalid(error.Message);
+        }
 
         if (value is null)
             return Invalid("The configuration file contained JSON null instead of an object.");
@@ -64,11 +79,11 @@ public sealed class ConfigurationStore<T> where T : class
         if (!string.IsNullOrWhiteSpace(validationError))
             throw new ArgumentException($"Configuration is invalid: {validationError}", nameof(value));
 
-        string directory = System.IO.Path.GetDirectoryName(_path)
+        string directory = IOPath.GetDirectoryName(Path)
             ?? throw new InvalidOperationException("The configuration path has no parent directory.");
         Directory.CreateDirectory(directory);
-        string temporaryPath = System.IO.Path.Combine(directory,
-            $".{System.IO.Path.GetFileName(_path)}.{Guid.NewGuid():N}.tmp");
+        string temporaryPath = IOPath.Combine(directory,
+            $".{IOPath.GetFileName(Path)}.{Guid.NewGuid():N}.tmp");
 
         try
         {
@@ -78,7 +93,7 @@ public sealed class ConfigurationStore<T> where T : class
                 JsonSerializer.Serialize(stream, value, _options);
                 stream.Flush(flushToDisk: true);
             }
-            File.Move(temporaryPath, _path, overwrite: true);
+            File.Move(temporaryPath, Path, overwrite: true);
         }
         finally
         {

@@ -2,42 +2,78 @@
 
 ## Ownership
 
-Divine Engine provides reusable rendering, physics, input, audio, assets, simulation infrastructure, procedural generation, scripting and development tools. Divine Syntax depends on Divine Engine. The engine builds and tests without a game checkout.
+Divine Engine will provide reusable rendering, physics, input, audio, assets, simulation infrastructure, procedural generation, scripting and development tools. The dependency direction is **Divine Syntax → Divine Engine**. The engine must build and run its own tests without a game checkout.
 
-## Configuration management
+## Project boundary
 
-ConfigurationStore<T> is a dependency-free core service for small application settings. The caller supplies a defaults factory and may supply a validator. Load results identify valid, missing and invalid files. A missing file returns fresh defaults without creating a file. Invalid JSON, JSON null, unsupported JSON values and validator failures return defaults with a diagnostic while preserving the original invalid file. Ordinary filesystem errors propagate to the host.
-
-Save validates before disk mutation. It serializes to a unique temporary file in the destination directory, flushes it, closes it, and replaces the destination by a same-directory move. Temporary files are cleaned up after failures. The store is intended for one process and does not coordinate concurrent writers.
-
-The desktop sample persists its title, initial dimensions and frame-rate preference in local application data. It saves the selected frame-rate mode after a clean run. If settings are invalid, it logs the diagnostic, uses defaults and does not overwrite the source file during that run.
+[Divine.Engine.slnx](Divine.Engine.slnx) groups the core and desktop libraries under `src`, the window launcher under `samples` and headless tests under `tests`. The SDK builds `Divine.Engine.dll` with the version defined in its project file. The core library has no package dependencies. The test project references the library directly and owns the test packages. The core and its tests run without a display or game checkout.
 
 ## Application lifecycle
 
-EngineApplication runs on the calling thread. Each instance can run once. A stop or cancellation before initialization skips callbacks. Once initialization begins, shutdown runs exactly once, including after partial initialization. Execution and shutdown failures are preserved in order.
+[EngineApplication](src/Divine.Engine/EngineApplication.cs) runs on the thread that calls `Run`. Use a fresh instance per lifetime. An atomic guard rejects repeated, concurrent or recursive calls before they can start a second loop.
 
-## Logging
+1. If a stop or token cancellation is already visible at startup, return without callbacks. The run is still consumed.
+2. Call `OnInitialize` once. The application owns the resources it acquires.
+3. Check the stop flag and cancellation token before each `OnUpdate`. Any thread may call `RequestStop` repeatedly. The active callback must return before shutdown can begin.
+4. Once initialization starts, always invoke `OnShutdown` exactly once on the same thread. Cleanup must tolerate partial initialization. A single failure propagates to the caller. If cleanup also fails, an `AggregateException` carries the original failure first and the cleanup error second.
 
-EngineLogger delivers UTC timestamps, severity, messages and original exceptions to independent outputs. The default threshold is Information. Output failures do not prevent delivery to other outputs.
+The core loop leaves pacing to the application. A callback that never returns will delay shutdown indefinitely. An update does not imply a rendered frame or a fixed interval of simulation time.
+
+## Logging and failures
+
+Set `EngineApplication.Logger` before calling `Run` to opt in. [EngineLogger](src/Divine.Engine/EngineLogger.cs) delivers UTC timestamps, severity, a message and the original exception to each output on the calling thread. The default threshold is Information. Output callbacks own their resources and should return promptly. The logger isolates exceptions from each output so another output can still receive the event. Hosts sharing a logger across threads must synchronize their own output resources.
+
+The lifecycle reports initialization, successful startup and clean exit. It records errors at the failing stage before propagating them. A failed shutdown gets its own entry even when an earlier callback failed. A run skipped before initialization stays silent. The loop emits no per-frame messages.
+
+The [sample host](samples/Divine.Window/SampleDiagnostics.cs) owns the file path, standard error, Windows error dialog and exit code. It catches managed failures at its process boundary. Native process termination and forced shutdown may leave only a partial log.
+
+## Configuration
+
+[ConfigurationStore<T>](src/Divine.Engine/ConfigurationStore.cs) reads small JSON files on demand. The host supplies a path, a factory for fresh defaults and an optional validator returning an error message or null. The default serializer uses case-sensitive camelCase and rejects unknown and duplicate keys. Callers may supply their own serializer options.
+
+`Load` never writes. Missing files produce `CreatedDefaults`, invalid JSON, null or rejected settings produce `InvalidDefaults` with a diagnostic, and valid settings produce `Loaded`. Other I/O errors propagate. Explicit `Save` validates before writing, flushes a temporary file beside the destination, then replaces it using the filesystem's rename semantics. Hosts should coordinate concurrent edits.
+
+The [sample](samples/Divine.Window/WindowConfiguration.cs) owns the schema, path and recovery policy. It skips saving after invalid or unreadable input and logs storage failures as warnings. See [sample settings](README.md#configure-the-sample).
 
 ## Desktop window
 
-Divine.Engine.Desktop owns OpenTK. The window host creates an OpenGL 3.3 core context, processes native events, tracks framebuffer size, suspends while minimized and disposes native resources on its owning thread.
+[Divine.Engine.Desktop](src/Divine.Engine.Desktop/Divine.Engine.Desktop.csproj) depends on the core library and owns the OpenTK references. The [launcher](samples/Divine.Window/Program.cs) calls `WindowApplication.Run` on the process main thread. The engine lifecycle owns the loop. OpenTK supplies a native window and a current OpenGL 3.3 core context.
+
+The desktop host assumes sole ownership of GLFW's process-wide error callback. It installs a static callback that records the first error on the calling thread without throwing through native code. On the window thread, the host checks for pending errors after GLFW initialization, window setup, event processing, frame presentation and cleanup. An exception raised directly by OpenTK takes precedence. The callback keeps no application reference and remains installed after shutdown.
+
+Each update processes native events. A close request stops the loop before another swap. Minimized windows and empty framebuffers suspend presentation and wait for events for at most 100 ms at a time so cancellation can still be observed. When the drawable size changes, the viewport follows framebuffer pixels, which can differ from logical window dimensions on scaled displays.
+
+The desktop layer clears the color buffer before each swap. Shutdown disposes the native window and its context on the owning thread.
 
 ## Frame timing
 
-FrameClock uses monotonic timestamps after successful swaps. FrameRateLimit supports VSync, uncapped presentation and software caps. Simulation time remains independent of rendering.
+[FrameClock](src/Divine.Engine/FrameClock.cs) uses monotonic timestamps after successful swaps. `WindowApplication.Timing` exposes the completed frame count, the interval between the last two swaps and the number of intervals per second measured over at least 500 ms. At startup, after suspension or after a mode change, the first frame has zero delta and FPS stays zero until the next sample. The frame count continues across resets. These measurements are independent of simulation time.
 
-## Input and cursors
+Set `FrameRateLimit` on the window thread. The default (`null`) requests VSync. Zero disables pacing. Values from 1 to 1000 disable VSync and set a software cap. The window waits for events until another frame is due, at most 100 ms per wait. Early input wakes the window and reaches `InputUpdated` immediately. The window checks the remaining interval again before drawing. Late frames start a fresh interval without catch-up swaps.
 
-InputState tracks transitions, held state, pointer motion and scrolling. Focus loss releases held inputs and capture. The desktop layer embeds the Moga White cursor theme.
+Set `ShowFrameStats` during construction to update the title on each new FPS sample. Only the sample enables this by default.
+
+## Input and cursor lifetime
+
+[InputState](src/Divine.Engine/Input/InputState.cs) uses .NET vectors and engine-owned key and mouse codes. The [desktop adapter](src/Divine.Engine.Desktop/WindowInput.cs) feeds it OpenTK events on the window thread. Key values follow GLFW physical key positions with US layout names. Text entry and keyboard layout translation are outside this API.
+
+At the start of each update the window clears the previous edges and deltas. It pumps events, invokes `InputUpdated` and applies the selected cursor before presentation. Down state persists. A tap can produce both edges in one update. Repeated key-down events do not create extra presses. Pointer coordinates use window units, with the origin at top left. Movement and fractional scroll offsets accumulate independently.
+
+Focus loss releases held buttons and keys, cancels capture, clears pending presses and scroll, and ignores background input. After a focus or capture transition the first motion establishes a new baseline. Capture is explicit and must be requested again after refocusing.
+
+The desktop library embeds [Moga White](src/Divine.Engine.Desktop/Cursors/README.md) and caches the decoded cursor frames. It changes the native cursor only when the selected frame changes. Animation uses elapsed time independently of simulation. The sample owns the key bindings. Shutdown restores a standard cursor before disposing the window.
 
 ## Simulation and presentation
 
-- Simulation owns authoritative state and time. Physics uses defined simulation steps; rendering consumes state for presentation.
-- Keep astronomical coordinates precise and convert to camera-relative coordinates at the rendering boundary.
-- Rendering detail and simulation detail are separate choices.
+- The simulation owns time and authoritative state. Pause, time acceleration and fixed steps belong to the simulation clock. Camera movement and frame rate must not advance the world.
+- Physics updates bodies and constraints at defined simulation steps. Rendering consumes state for presentation. Input and debug tools request changes through public operations.
+- Keep world coordinates precise at astronomical scales. Convert to camera-relative coordinates at the rendering boundary in the astronomical systems phase.
+- Rendering detail and simulation detail are separate choices. An off-screen world can still advance. The engine schedules work at different levels of detail, while the game defines what an aggregate model preserves.
 
 ## Integration and validation
 
-Expose engine services through a public C# API. Keep OpenGL calls inside rendering and BepuPhysics integration inside physics. Keep headless logic tests separate from GPU-dependent checks.
+Expose engine services through a public C# API. Keep OpenGL calls inside rendering and BepuPhysics integration inside physics. Introduce each boundary with its first tested use.
+
+Use an adjacent project reference for local integration once projects exist. For reproducible builds, the game records the exact tested engine commit. Document migration steps for breaking API changes. Validate engine changes first, then test the game against that revision.
+
+Keep headless logic tests separate from checks that need an OpenGL context or physical GPU. Profile on the target laptop before committing to performance budgets.
