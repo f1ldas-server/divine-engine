@@ -36,35 +36,7 @@ internal sealed class LodDemo(WindowApplication window)
         uniform float showLevels;
         out vec4 color;
 
-        float hash(vec3 p)
-        {
-            p = fract(p * vec3(0.1031, 0.1030, 0.0973));
-            p += dot(p, p.yzx + 33.33);
-            return fract((p.x + p.y) * p.z);
-        }
-
-        float noise(vec3 p)
-        {
-            vec3 c = floor(p), f = fract(p);
-            f = f * f * (3.0 - 2.0 * f);
-            vec3 a = vec3(1, 0, 0), b = a.zxy, d = a.yzx;
-            return mix(mix(mix(hash(c), hash(c+a), f.x), mix(hash(c+b), hash(c+a+b), f.x), f.y),
-                       mix(mix(hash(c+d), hash(c+a+d), f.x), mix(hash(c+b+d), hash(c+a+b+d), f.x), f.y), f.z);
-        }
-
-        float terrain(vec3 p)
-        {
-            float h = 0.0;
-            float weight = 0.51;
-            for (int i = 0; i < 6; i++)
-            {
-                h += weight * noise(p);
-                p = p.yzx * 2.07 + 13.2;
-                weight *= 0.5;
-            }
-            return h;
-        }
-
+        """ + "\n" + NoiseSource + "\n" + """
         void main()
         {
             vec3 n = normalize(normal), v = normalize(toEye);
@@ -103,6 +75,38 @@ internal sealed class LodDemo(WindowApplication window)
         }
         """;
 
+    internal const string NoiseSource = """
+        float hash(vec3 p)
+        {
+            p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+            p += dot(p, p.yzx + 33.33);
+            return fract((p.x + p.y) * p.z);
+        }
+
+        float noise(vec3 p)
+        {
+            vec3 c = floor(p), f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            vec3 a = vec3(1, 0, 0), b = a.zxy, d = a.yzx;
+            return mix(mix(mix(hash(c), hash(c+a), f.x), mix(hash(c+b), hash(c+a+b), f.x), f.y),
+                       mix(mix(hash(c+d), hash(c+a+d), f.x), mix(hash(c+b+d), hash(c+a+b+d), f.x), f.y), f.z);
+        }
+
+        float terrain(vec3 p)
+        {
+            float h = 0.0;
+            float weight = 0.51;
+            for (int i = 0; i < 6; i++)
+            {
+                h += weight * noise(p);
+                p = p.yzx * 2.07 + 13.2;
+                weight *= 0.5;
+            }
+            return h;
+        }
+        """;
+
+    private readonly PlanetDescent _descent = new(window);
     private const int Bodies = 109;
     private static readonly int[] Segments = [96, 40, 16];
     private readonly PerspectiveCamera _camera = new(48, 0.02f, 300);
@@ -171,8 +175,14 @@ internal sealed class LodDemo(WindowApplication window)
 
     public void Reset() => Array.Fill(_history, -1);
 
-    public void Draw(Vector3 eye, int width, int height)
+    public void Draw(Vector3 eye, int width, int height, float travel)
     {
+        if (travel > 0)
+        {
+            _descent.Draw(eye, width, height, travel);
+            return;
+        }
+
         if (_group == null)
         {
             _program = window.CreateShaderProgram(VertexSource, FragmentSource);
@@ -222,6 +232,7 @@ internal sealed class LodDemo(WindowApplication window)
 
     public void Shutdown()
     {
+        _descent.Shutdown();
         foreach (var mesh in _meshes)
             mesh.Dispose();
         _program?.Dispose();

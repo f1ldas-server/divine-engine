@@ -226,6 +226,35 @@ def check_input(server, window, process):
     wait_for(process, lambda: globe_counts()[2] == automatic, "globe reset")
     tap("b")
     wait_for(process, lambda: center_color() == original, "restored globe shading")
+    def scroll_globe(steps):
+        button = 4 if steps > 0 else 5
+        for _ in range(abs(steps)):
+            send(X.ButtonPress, button)
+            send(X.ButtonRelease, button)
+
+    def horizon():
+        blue, green, red = window.get_image(672, 77, 1, 1, X.ZPixmap, 0xFFFFFF).data[:3]
+        b, g, r = center_color()
+        return blue > 180 and blue > red + 55 and g > r and g > b
+
+    def inside():
+        blue, green, red = center_color()
+        return red > 230 and green > 155 and blue < 180
+
+    scroll_globe(13)
+    wait_for(process, lambda: globe_counts()[0] == 0 and min(center_color()) > 135, "cloud layer")
+    scroll_globe(11)
+    wait_for(process, horizon, "terrain and sky below the clouds")
+    scroll_globe(7)
+    wait_for(process, inside, "core through the cutaway")
+    tap("p")
+    wait_for(process, lambda: inside() and window.get_image(134, 384, 1, 1, X.ZPixmap, 0xFFFFFF).data[2] > 230,
+             "automatic descent toward the core")
+    scroll_globe(-40)
+    wait_for(process, lambda: globe_counts()[0] > 0, "back to orbit")
+    tap("r")
+    wait_for(process, lambda: globe_counts()[2] == automatic and center_color() == original, "restored orbit")
+    print("Verified descent through clouds, surface horizon, interior, automatic flight and return to orbit.")
     tap("g")
     wait_for(process, initial_view, "cube after globe")
 

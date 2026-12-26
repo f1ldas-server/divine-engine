@@ -82,6 +82,7 @@ internal sealed class CameraDemo(WindowApplication window)
     private Mesh? _cube;
     private Mesh? _grid;
     private float _yaw, _pitch, _distance;
+    private bool _descending;
     private Vector3 _movement;
     private bool _textured = true;
     private Texture2D? _lagoon, _magma;
@@ -146,6 +147,7 @@ internal sealed class CameraDemo(WindowApplication window)
     private void Reset()
     {
         _globe.Reset();
+        _descending = false;
         _yaw = 0.56f;
         _pitch = 0.40f;
         _distance = 5.6f;
@@ -164,6 +166,7 @@ internal sealed class CameraDemo(WindowApplication window)
         {
             Active = !Active;
             _city.Active = _globe.Active = false;
+            _descending = false;
             window.DrawCounts = window.InstanceCounts = window.TriangleCounts = null;
             window.DepthTestingEnabled = Active;
         }
@@ -174,6 +177,7 @@ internal sealed class CameraDemo(WindowApplication window)
         {
             _city.Active = !_city.Active;
             _globe.Active = false;
+            _descending = false;
             window.DrawCounts = window.InstanceCounts = window.TriangleCounts = null;
         }
         if (keys.WasPressed(Key.G))
@@ -181,10 +185,13 @@ internal sealed class CameraDemo(WindowApplication window)
             _globe.Active = !_globe.Active;
             _globe.Reset();
             _city.Active = false;
+            _descending = false;
             window.DrawCounts = window.InstanceCounts = window.TriangleCounts = null;
         }
         if (_globe.Active)
         {
+            if (keys.WasPressed(Key.P))
+                _descending = !_descending;
             if (keys.WasPressed(Key.D))
                 _globe.Automatic = !_globe.Automatic;
             if (keys.WasPressed(Key.B))
@@ -222,6 +229,8 @@ internal sealed class CameraDemo(WindowApplication window)
 
         int Axis(Key positive, Key negative) => (keys.IsDown(positive) ? 1 : 0) - (keys.IsDown(negative) ? 1 : 0);
         _movement = new Vector3(Axis(Key.Right, Key.Left), Axis(Key.Up, Key.Down), Axis(Key.S, Key.W));
+        if (_movement.Z != 0 || input.ScrollDelta.Y != 0)
+            _descending = false;
         var drag = input.Mouse.IsDown(MouseButton.Left) ? input.MouseDelta : Vector2.Zero;
         Orbit(-drag.X * 0.006f, drag.Y * 0.006f, -input.ScrollDelta.Y * 0.45f);
     }
@@ -230,20 +239,32 @@ internal sealed class CameraDemo(WindowApplication window)
     {
         _yaw = MathF.IEEERemainder(_yaw + yaw, MathF.Tau);
         _pitch = Math.Clamp(_pitch + pitch, 0.05f, 1.48f);
-        _distance = Math.Clamp(_distance + distance, 2.5f, 12f);
+        // Continue past the orbit limit only for the globe. Each wheel notch advances one flight step.
+        float minimum = _globe.Active ? 2.5f - PlanetDescent.Steps * 0.45f : 2.5f;
+        _distance = Math.Clamp(_distance + distance, minimum, 12f);
+        if (_distance == minimum)
+            _descending = false;
     }
 
     public void Draw(int width, int height)
     {
         // Events can wake the window several times per frame. Integrate held keys once per draw.
         float dt = Math.Min((float)window.Timing.Delta.TotalSeconds, 0.1f);
-        Orbit(_movement.X * 1.5f * dt, _movement.Y * dt, _movement.Z * 4f * dt);
+        float zoom = _movement.Z * 4f;
+        if (_descending)
+        {
+            // Slow down near the terrain and again as the core fills the view.
+            float step = (2.5f - _distance) / 0.45f;
+            zoom = step is >= 13 and < 21 || step >= 29 ? -0.45f : -0.95f;
+        }
+        Orbit(_movement.X * 1.5f * dt, _movement.Y * dt, zoom * dt);
 
-        float radius = _distance * MathF.Cos(_pitch);
-        var eye = new Vector3(radius * MathF.Sin(_yaw), _distance * MathF.Sin(_pitch), radius * MathF.Cos(_yaw));
+        float orbitDistance = Math.Max(2.5f, _distance);
+        float radius = orbitDistance * MathF.Cos(_pitch);
+        var eye = new Vector3(radius * MathF.Sin(_yaw), orbitDistance * MathF.Sin(_pitch), radius * MathF.Cos(_yaw));
         if (_globe.Active)
         {
-            _globe.Draw(eye, width, height);
+            _globe.Draw(eye, width, height, (orbitDistance - _distance) / 0.45f);
             return;
         }
         if (_city.Active)
