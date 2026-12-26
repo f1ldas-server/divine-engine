@@ -125,13 +125,20 @@ def check_input(server, window, process):
              and pixel_matches(window, 820, 360, (134, 142, 133)), "perspective sunset cube")
     tap("t")
 
-    def initial_view():
-        return (pixel_matches(window, 672, 384, (255, 255, 255))
-                and pixel_matches(window, 820, 360, (224, 153, 133))
-                and pixel_matches(window, 672, 238, (255, 242, 217))
-                and pixel_matches(window, 390, 384, (32, 18, 10)))
+    def initial_view(width=1344):
+        x = width // 2
+        return (window.get_geometry().width == width
+                and pixel_matches(window, x, 384, (255, 255, 255))
+                and pixel_matches(window, x + 148, 360, (224, 153, 133))
+                and pixel_matches(window, x, 238, (255, 242, 217))
+                and pixel_matches(window, x - 282, 384, (32, 18, 10)))
 
     wait_for(process, initial_view, "three visible cube faces")
+    # Keep height fixed. Changing aspect should preserve the projected cube size.
+    for width in (576, 1344):
+        window.configure(width=width, height=768)
+        server.sync()
+        wait_for(process, lambda: initial_view(width), f"camera aspect at width {width}")
     for _ in range(3):
         send(X.ButtonPress, 4)
         send(X.ButtonRelease, 4)
@@ -145,7 +152,7 @@ def check_input(server, window, process):
     wait_for(process, initial_view, "camera reset")
     tap("c")
     wait_for(process, lambda: has_frame(window, 1344, 768), "restored 2D triangle")
-    print("Verified perspective, occlusion, zoom, orbit, reset and return to 2D.")
+    print("Verified perspective, occlusion, portrait resize, zoom, orbit, reset and return to 2D.")
 
     expect_rate("VSync")
     for mode, limit in [("Cap 60", 60), ("Cap 144", 144), ("Uncapped", None), ("VSync", None)]:

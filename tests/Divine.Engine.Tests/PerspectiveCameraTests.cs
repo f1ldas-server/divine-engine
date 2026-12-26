@@ -22,10 +22,10 @@ public sealed class PerspectiveCameraTests
         var camera = new PerspectiveCamera(90, 1, 10);
         Assert.AreEqual(-1f, Project(camera, -Vector3.UnitZ).Z, 1e-5f);
         Assert.AreEqual(1f, Project(camera, -10 * Vector3.UnitZ).Z, 1e-5f);
-        Assert.IsTrue(Project(camera, -0.5f * Vector3.UnitZ).Z < -1);
-        Assert.IsTrue(Project(camera, -11 * Vector3.UnitZ).Z > 1);
+        Assert.IsLessThan(-1f, Project(camera, -0.5f * Vector3.UnitZ).Z);
+        Assert.IsGreaterThan(1f, Project(camera, -11 * Vector3.UnitZ).Z);
         Vector4 behind = Vector4.Transform(new Vector4(0, 0, 1, 1), camera.GetViewProjection(1));
-        Assert.IsTrue(behind.W < 0);
+        Assert.IsLessThan(0f, behind.W);
     }
 
     [TestMethod]
@@ -38,7 +38,7 @@ public sealed class PerspectiveCameraTests
         Assert.AreEqual(0.5f, Project(camera, point, 0.5f).Y, 1e-5f);
         Assert.AreEqual(0.25f, Project(camera, new Vector3(1, 1, -4)).Y, 1e-5f);
         var narrow = new PerspectiveCamera(45);
-        Assert.IsTrue(Project(narrow, point).Y > Project(camera, point).Y);
+        Assert.IsGreaterThan(Project(camera, point).Y, Project(narrow, point).Y);
     }
 
     [TestMethod]
