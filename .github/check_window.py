@@ -189,6 +189,46 @@ def check_input(server, window, process):
     tap("v")
     wait_for(process, initial_view, "restored cube")
 
+    def globe_counts():
+        match = re.search(r"Instances (\d+)/109 \| Draws (\d+)/\d+ \| Triangles (\d+)/(\d+)$",
+                          window.get_wm_name() or "")
+        return tuple(map(int, match.groups())) if match else (0, 0, 0, 0)
+
+    def center_color():
+        return tuple(window.get_image(672, 384, 1, 1, X.ZPixmap, 0xFFFFFF).data[:3])
+
+    tap("g")
+    wait_for(process, lambda: globe_counts()[1] == 3, "three active globe detail levels")
+    bodies, _, automatic, full = globe_counts()
+    if not 0 < automatic < full == bodies * 9024:
+        raise AssertionError(f"Unexpected globe counts: {globe_counts()}")
+    original = center_color()
+    tap("d")
+    wait_for(process, lambda: globe_counts() == (bodies, 1, full, full), "full detail")
+    if center_color() != original:
+        raise AssertionError("The nearby globe changed at full detail")
+    tap("d")
+    wait_for(process, lambda: globe_counts()[2] == automatic, "automatic detail")
+    tap("b")
+    wait_for(process, lambda: center_color()[1] > center_color()[0] > center_color()[2], "fine mesh in mint")
+    for _ in range(6):
+        send(X.ButtonPress, 5)
+        send(X.ButtonRelease, 5)
+    wait_for(process, lambda: globe_counts()[1] == 2 and center_color()[2] > center_color()[1] > center_color()[0],
+             "medium mesh in amber")
+    for _ in range(9):
+        send(X.ButtonPress, 5)
+        send(X.ButtonRelease, 5)
+    wait_for(process, lambda: globe_counts() == (109, 1, 109 * 224, 109 * 9024)
+             and center_color()[0] > center_color()[2] > center_color()[1], "coarse meshes in violet")
+    print(f"Verified LOD: {automatic}/{full} triangles at reset, {109 * 224} far, three mesh levels and full detail.")
+    tap("r")
+    wait_for(process, lambda: globe_counts()[2] == automatic, "globe reset")
+    tap("b")
+    wait_for(process, lambda: center_color() == original, "restored globe shading")
+    tap("g")
+    wait_for(process, initial_view, "cube after globe")
+
     def lit_view():
         return (pixel_matches(window, 494, 431, (152, 171, 255))
                 and pixel_matches(window, 820, 430, (255, 255, 81))

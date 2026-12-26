@@ -82,6 +82,9 @@ public sealed class WindowApplication : EngineApplication
     /// <summary>Optional instance count before and after culling, reported as submitted / total.</summary>
     public (int Submitted, int Total)? InstanceCounts { get; set; }
 
+    /// <summary>Optional submitted triangle count compared with full detail for the same objects.</summary>
+    public (int Submitted, int FullDetail)? TriangleCounts { get; set; }
+
     /// <summary>Set on the window thread. Null requests VSync, zero is uncapped, 1–1000 caps FPS.</summary>
     public int? FrameRateLimit
     {
@@ -225,8 +228,9 @@ public sealed class WindowApplication : EngineApplication
             };
             string instances = InstanceCounts is { } batch ? $" | Instances {batch.Submitted}/{batch.Total}" : "";
             string counts = DrawCounts is { } draws ? $" | Draws {draws.Submitted}/{draws.Total}" : "";
+            string triangles = TriangleCounts is { } tris ? $" | Triangles {tris.Submitted}/{tris.FullDetail}" : "";
             window.Title = FormattableString.Invariant(
-                $"{_title} | {Timing.FramesPerSecond:F1} FPS | {Timing.Delta.TotalMilliseconds:F2} ms | {mode}{instances}{counts}");
+                $"{_title} | {Timing.FramesPerSecond:F1} FPS | {Timing.Delta.TotalMilliseconds:F2} ms | {mode}{instances}{counts}{triangles}");
         }
         CheckGlfw();
     }

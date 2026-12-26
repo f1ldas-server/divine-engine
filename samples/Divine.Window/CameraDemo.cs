@@ -75,6 +75,7 @@ internal sealed class CameraDemo(WindowApplication window)
         }
         """;
 
+    private readonly LodDemo _globe = new(window);
     private readonly CullingDemo _city = new(window);
     private readonly PerspectiveCamera _camera = new(48f, 0.1f, 50f);
     private ShaderProgram? _program;
@@ -144,6 +145,7 @@ internal sealed class CameraDemo(WindowApplication window)
 
     private void Reset()
     {
+        _globe.Reset();
         _yaw = 0.56f;
         _pitch = 0.40f;
         _distance = 5.6f;
@@ -161,8 +163,8 @@ internal sealed class CameraDemo(WindowApplication window)
         if (keys.WasPressed(Key.C))
         {
             Active = !Active;
-            _city.Active = false;
-            window.DrawCounts = window.InstanceCounts = null;
+            _city.Active = _globe.Active = false;
+            window.DrawCounts = window.InstanceCounts = window.TriangleCounts = null;
             window.DepthTestingEnabled = Active;
         }
         if (!Active)
@@ -171,9 +173,24 @@ internal sealed class CameraDemo(WindowApplication window)
         if (keys.WasPressed(Key.V))
         {
             _city.Active = !_city.Active;
-            window.DrawCounts = window.InstanceCounts = null;
+            _globe.Active = false;
+            window.DrawCounts = window.InstanceCounts = window.TriangleCounts = null;
         }
-        if (_city.Active)
+        if (keys.WasPressed(Key.G))
+        {
+            _globe.Active = !_globe.Active;
+            _globe.Reset();
+            _city.Active = false;
+            window.DrawCounts = window.InstanceCounts = window.TriangleCounts = null;
+        }
+        if (_globe.Active)
+        {
+            if (keys.WasPressed(Key.D))
+                _globe.Automatic = !_globe.Automatic;
+            if (keys.WasPressed(Key.B))
+                _globe.ShowLevels = !_globe.ShowLevels;
+        }
+        else if (_city.Active)
         {
             if (keys.WasPressed(Key.F))
                 _city.Enabled = !_city.Enabled;
@@ -224,6 +241,11 @@ internal sealed class CameraDemo(WindowApplication window)
 
         float radius = _distance * MathF.Cos(_pitch);
         var eye = new Vector3(radius * MathF.Sin(_yaw), _distance * MathF.Sin(_pitch), radius * MathF.Cos(_yaw));
+        if (_globe.Active)
+        {
+            _globe.Draw(eye, width, height);
+            return;
+        }
         if (_city.Active)
         {
             _city.Draw(_cube!, eye, (float)width / height);
@@ -282,6 +304,7 @@ internal sealed class CameraDemo(WindowApplication window)
 
     public void Shutdown()
     {
+        _globe.Shutdown();
         _city.Shutdown();
         _shadows?.Dispose();
         _grid?.Dispose();
