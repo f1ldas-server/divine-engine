@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/Divine.Engine.Benchmarks/Divine.Engine.Benchmarks.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/Divine.Engine/Divine.Engine.csproj" />
     <Project Path="src/Divine.Engine.Desktop/Divine.Engine.Desktop.csproj" />

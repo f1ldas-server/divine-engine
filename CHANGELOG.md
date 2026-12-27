@@ -4,6 +4,8 @@
 
 ### Added
 
+- Headless ECS benchmarks for entities, components, queries, scheduled updates, lifecycle callbacks and JSON snapshots. CI verifies the workloads separately from timing runs.
+
 - Versioned JSON snapshots for live ECS entities and named components. Loads rebuild entity references in a fresh registry. File saves preserve the previous snapshot when serialization fails.
 
 - ECS systems can initialize in dependency order and shut down in reverse. Partial startup failures trigger cleanup, and a group can restart with its existing entities and components.

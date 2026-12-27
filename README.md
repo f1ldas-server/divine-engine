@@ -16,6 +16,16 @@ dotnet test Divine.Engine.slnx --configuration Release --no-build --filter "Cate
 
 On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests** on a desktop with OpenGL 3.3 support. To run just the graphics tests from the command line, use `dotnet test Divine.Engine.slnx -c Release --no-build --filter "TestCategory=GPU"`. Eight small test windows open and close automatically.
 
+## Run ECS benchmarks
+
+From the engine root, run the [headless benchmark project](benchmarks/Divine.Engine.Benchmarks/Divine.Engine.Benchmarks.csproj) in Release without a debugger.
+
+```sh
+dotnet run --project benchmarks/Divine.Engine.Benchmarks -c Release
+```
+
+The full run measures time and managed allocations for 24 cases. Find the CSV, Markdown and HTML reports in `BenchmarkDotNet.Artifacts/results/`. Append `-- --filter "*ScheduledStep*"` to measure just the movement and reporting systems, or `-- --verify` to check the workloads without timing them. See the [baseline and workload definitions](BENCHMARKS.md) for entity counts and interpretation.
+
 ## Use entity IDs
 
 Create an [EntityRegistry](src/Divine.Engine/Ecs/EntityRegistry.cs) from `Divine.Engine.Ecs` for each independent set of entities. Call `Create()` to get an [EntityId](src/Divine.Engine/Ecs/EntityId.cs). Keep the entire ID when you store a reference or use a dictionary key. Check `IsAlive(id)` before acting on an old reference. Call `Destroy(id)` to release the slot. `Count` reports how many IDs are live.
