@@ -4,6 +4,8 @@
 
 ### Added
 
+- Cast rays against shaped bodies. Query the nearest hit or all hits in distance order, optionally ignoring one body.
+
 - Read contact points and per-pair begin, persist and end events after each physics step. Resting pairs retain their contacts while asleep.
 
 - Reusable sphere, box, capsule and cylinder collision shapes. Dynamic bodies can derive rotational inertia from geometry and mass.

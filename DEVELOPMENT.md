@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 4, Milestone 4 (contacts) is complete.** Read [contact points and pair events](README.md#read-physics-contacts) after each physics step. Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 4, Milestone 5 (raycasts) is complete.** [Cast physics rays](README.md#cast-physics-rays) to find the nearest hit or all hits in distance order. Read [AGENTS.md](AGENTS.md) before making changes.
 
-Existing callers need no migration. No new packages or game changes. **Phase 4, Milestone 5 (raycasts) awaits approval.**
+Existing callers need no migration. No new packages or game changes. **Phase 4, Milestone 6 (constraints) awaits approval.**
 
 ## Repository contents
 
@@ -21,6 +21,8 @@ Existing callers need no migration. No new packages or game changes. **Phase 4, 
 | [Contact data](src/Divine.Engine.Physics/PhysicsContact.cs) | Public contact geometry, pair phases and events |
 | [Contact tracker](src/Divine.Engine.Physics/ContactTracker.cs) | Per-world point collection and pair history |
 | [Contact tests](tests/Divine.Engine.Tests/PhysicsContactTests.cs) | Geometry, separation, sleeping pairs, handle reuse and read-only views |
+| [Raycast results and handler](src/Divine.Engine.Physics/RaycastHit.cs) | World-space hit data, body exclusion and hit ordering |
+| [Raycast tests](tests/Divine.Engine.Tests/RaycastTests.cs) | Primitive intersections, range, ordering, pose changes and body lifetime |
 | [Physics tests](tests/Divine.Engine.Tests/PhysicsWorldTests.cs) | Stepping, motion, impact, isolation and disposal |
 | [Benchmark project](benchmarks/Divine.Engine.Benchmarks/Divine.Engine.Benchmarks.csproj) and [runner](benchmarks/Divine.Engine.Benchmarks/Program.cs) | Headless .NET 10 measurements and command-line options |
 | [Registry benchmarks](benchmarks/Divine.Engine.Benchmarks/RegistryBenchmarks.cs) | Entity creation and turnover, components, queries, scheduled updates and snapshots |
@@ -132,6 +134,9 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 ## Verification and limitations
 
+- Phase 4, Milestone 5 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 157 headless tests, 11 OpenGL tests and ECS workload checks. The [README example](README.md#cast-physics-rays) printed `2` and `6`. Run the ten new tests with `dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~RaycastTests`.
+- [Raycasts](ARCHITECTURE.md#raycasts) query shaped bodies on the simulation thread. A hit at the origin has no surface normal. Queries accept one optional body to ignore. The desktop sample is unchanged.
+
 - Phase 4, Milestone 4 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 147 headless tests, 11 OpenGL tests and ECS workload checks. The [README example](README.md#read-physics-contacts) printed `Began`, `Persisted` and `Ended`. Run the ten new tests with `dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~PhysicsContactTests`.
 - [Contact reporting](ARCHITECTURE.md#physics-contacts) uses a minimum detection margin of 0.00001 world units. The lists cover the last successful step, exclude separated points and expose geometry sampled before resolution. Copy results to keep them across steps. The desktop sample is unchanged.
 
@@ -201,7 +206,7 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 If using a downloaded ZIP, extract the updated archive into a fresh folder and run the [sample](README.md#open-the-sample-window) from the directory containing Divine.Engine.slnx.
 
-The contacts branch starts at `ee78a40` on `main`, the merge of [collision shapes](https://github.com/f1ldas-server/divine-engine/pull/28). The Windows checkout matched GitHub before contact work began.
+The raycast branch starts at `96e2079` on `main`, the merge of [contacts](https://github.com/f1ldas-server/divine-engine/pull/29). The Windows checkout matched GitHub before raycast work began.
 
 Before resuming, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
 

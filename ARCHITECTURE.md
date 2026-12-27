@@ -275,6 +275,16 @@ Both bodies must have shapes and at least one must be dynamic. A minimum detecti
 - `ContactEvents` contains one event per pair present in either of the last two steps. A new pair reports `Began`. A continuing pair reports `Persisted` even if individual points change. Each uses the current deepest point. A pair that disappears reports `Ended` once with its previous deepest point.
 - Moving or removing a body leaves the last completed step's data intact. Removal ends the pair on the next step. The tracker keys pairs by body object identity so a replacement using a recycled handle starts a new contact. Copied records retain the original body references. Inspect `IsAlive` before using those bodies.
 
+## Raycasts
+
+[PhysicsWorld](src/Divine.Engine.Physics/PhysicsWorld.cs) casts a finite ray against the current poses of shaped dynamic and kinematic bodies, including sleeping bodies. Direct pose edits are visible immediately, even before the first step. Queries run on the owning thread and leave time, velocities and contact reports unchanged. The world owns a single lookup from Bepu handles to live shaped bodies for both raycasts and contact tracking.
+
+Use a finite origin, a finite nonzero direction and a finite positive maximum distance. The world scales the direction before normalizing it so very large and small magnitudes work. The range includes the endpoint. The optional `ignore` argument compares body references, so removed or foreign bodies cannot hide a local body using the same handle.
+
+- `Raycast` shortens the search as closer hits arrive. On a miss it returns false and sets the output to the default value. Read the output only on success.
+- `RaycastAll` returns a caller-owned array sorted nearest first, with one result per hit body and an empty array on a miss. Both queries break equal-distance ties by internal handle. This order can change when a body is replaced.
+- A [RaycastHit](src/Divine.Engine.Physics/RaycastHit.cs) captures distance, position and outward normal at query time. A ray starting inside a body reports zero distance at the origin with a zero normal. The body reference remains live until removal or world disposal. Check `IsAlive` before using a stored hit to access the body's current pose.
+
 ## Simulation and presentation
 
 - The simulation owns time and authoritative state. Pause, time acceleration and fixed steps belong to the simulation clock. Camera movement and frame rate must not advance the world.

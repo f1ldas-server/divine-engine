@@ -13,7 +13,8 @@ namespace Divine.Engine.Physics;
 public sealed class PhysicsWorld : IDisposable
 {
     private readonly BufferPool _pool;
-    private readonly ContactTracker _tracker = new();
+    private readonly Dictionary<BodyHandle, RigidBody> _colliders = [];
+    private readonly ContactTracker _tracker;
 
     internal Simulation Simulation { get; }
     internal bool IsDisposed { get; private set; }
@@ -37,6 +38,7 @@ public sealed class PhysicsWorld : IDisposable
     {
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(stepDuration, TimeSpan.Zero);
         StepDuration = stepDuration;
+        _tracker = new ContactTracker(_colliders);
         _pool = new BufferPool();
         try
         {
@@ -131,7 +133,7 @@ public sealed class PhysicsWorld : IDisposable
         }
         var body = new RigidBody(this, handle, mass, moments, shape);
         if (shape is not null)
-            _tracker.Register(handle, body);
+            _colliders.Add(handle, body);
         BodyCount++;
         return body;
     }
@@ -144,9 +146,43 @@ public sealed class PhysicsWorld : IDisposable
         if (!body.RemoveFrom(this))
             return false;
         if (body.Shape is not null)
-            _tracker.Unregister(body.Handle);
+            _colliders.Remove(body.Handle);
         BodyCount--;
         return true;
+    }
+
+    /// <summary>Find the closest shaped body along a ray. Distance is in world units.</summary>
+    public bool Raycast(Vector3 origin, Vector3 direction, float maxDistance, out RaycastHit hit,
+        RigidBody? ignore = null)
+    {
+        var handler = Cast(origin, direction, maxDistance, ignore, collectAll: false);
+        hit = handler.Closest;
+        return hit.Body is not null;
+    }
+
+    /// <summary>Return one hit per intersected body, nearest first, in a caller-owned array.</summary>
+    public RaycastHit[] RaycastAll(Vector3 origin, Vector3 direction, float maxDistance, RigidBody? ignore = null)
+    {
+        var handler = Cast(origin, direction, maxDistance, ignore, collectAll: true);
+        return handler.SortedHits();
+    }
+
+    private RaycastHandler Cast(Vector3 origin, Vector3 direction, float maxDistance, RigidBody? ignore, bool collectAll)
+    {
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        RigidBody.ValidateVector(origin, nameof(origin));
+        RigidBody.ValidateVector(direction, nameof(direction));
+        if (!(maxDistance > 0) || !float.IsFinite(maxDistance))
+            throw new ArgumentOutOfRangeException(nameof(maxDistance));
+
+        // Scale first so squaring large or tiny finite directions cannot overflow or underflow.
+        float scale = MathF.Max(MathF.Abs(direction.X), MathF.Max(MathF.Abs(direction.Y), MathF.Abs(direction.Z)));
+        if (scale == 0)
+            throw new ArgumentOutOfRangeException(nameof(direction));
+        var unit = Vector3.Normalize(direction / scale);
+        var handler = new RaycastHandler(_colliders, ignore, collectAll);
+        Simulation.RayCast(origin, unit, maxDistance, ref handler);
+        return handler;
     }
 
     /// <summary>Advance the simulation once using the configured interval.</summary>
@@ -166,6 +202,7 @@ public sealed class PhysicsWorld : IDisposable
 
         IsDisposed = true;
         BodyCount = 0;
+        _colliders.Clear();
         _tracker.Clear();
         try
         {
