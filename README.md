@@ -36,7 +36,7 @@ for (int i = 0; i < 100; i++)
 Console.WriteLine(world.StepCount);
 ```
 
-Choose a positive interval when creating the world. Call `Step()` once per simulation tick on the owning thread. Pause by skipping calls. The [physics world](ARCHITECTURE.md#physics-world) has no connection to rendering or camera updates. The test spheres are internal fixtures.
+Choose a positive interval when creating the world. Call `Step()` once per simulation tick on the owning thread. Pause by skipping calls. The [physics world](ARCHITECTURE.md#physics-world) has no connection to rendering or camera updates.
 
 ## Move rigid bodies
 
@@ -56,10 +56,45 @@ Console.WriteLine(body.Position.X);
 world.RemoveBody(body);
 ```
 
-Use `world.CreateKinematicBody()` for prescribed motion. Set `LinearVelocity` and `AngularVelocity` directly. Both body types expose writable `Position` and `Orientation`. Public bodies currently move freely without collision shapes or gravity. See [rigid body behavior](ARCHITECTURE.md#rigid-bodies) and run the [eight tests](tests/Divine.Engine.Tests/RigidBodyTests.cs) with the following command.
+Use `world.CreateKinematicBody()` for prescribed motion. Set `LinearVelocity` and `AngularVelocity` directly. Both body types expose writable `Position` and `Orientation`. Bodies created without a shape pass through other bodies. See [rigid body behavior](ARCHITECTURE.md#rigid-bodies) and run the [eight tests](tests/Divine.Engine.Tests/RigidBodyTests.cs) with the following command.
 
 ```sh
 dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~RigidBodyTests
+```
+
+## Use collision shapes
+
+Pass a [shape](src/Divine.Engine.Physics/CollisionShape.cs) when creating a body. This headless example sends a ball toward a stationary box whose top is at Y = 0. Gravity is off, so the example sets the velocity directly. The lowest height of the ball's center should be close to its radius of 0.5.
+
+```csharp
+using System;
+using System.Numerics;
+using Divine.Engine.Physics;
+
+using var world = new PhysicsWorld(TimeSpan.FromMilliseconds(10));
+world.CreateKinematicBody(new Vector3(0, -0.5f, 0), new BoxShape(8, 1, 8));
+var ball = world.CreateDynamicBody(1, new SphereShape(0.5f), new Vector3(0, 3, 0));
+ball.LinearVelocity = -2 * Vector3.UnitY;
+float lowest = ball.Position.Y;
+for (int i = 0; i < 175; i++)
+{
+    world.Step();
+    lowest = MathF.Min(lowest, ball.Position.Y);
+}
+Console.WriteLine(lowest);
+```
+
+| Shape | Dimensions in local coordinates |
+| --- | --- |
+| `SphereShape(radius)` | Distance from center to surface |
+| `BoxShape(width, height, depth)` | Full lengths along X, Y and Z |
+| `CapsuleShape(radius, segmentLength)` | Y-axis segment between the rounded ends' centers. Total height is the segment length plus two radii |
+| `CylinderShape(radius, height)` | Full height along Y |
+
+Reuse a shape across bodies and worlds. Dynamic bodies derive inertia from shape and mass. Kinematic bodies follow their assigned velocities. For a collision to affect motion, both bodies need shapes and at least one must be dynamic. Run the [shape tests](tests/Divine.Engine.Tests/CollisionShapeTests.cs) from the engine root.
+
+```sh
+dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~CollisionShapeTests
 ```
 
 ## Run ECS benchmarks

@@ -4,7 +4,9 @@
 
 ### Added
 
-- Dynamic and kinematic rigid bodies with editable poses and velocities, linear and angular impulses for dynamic bodies, and safe removal. Bodies have no collision shapes yet.
+- Reusable sphere, box, capsule and cylinder collision shapes. Dynamic bodies can derive rotational inertia from geometry and mass.
+
+- Dynamic and kinematic rigid bodies with editable poses and velocities, linear and angular impulses for dynamic bodies, and safe removal.
 
 - Optional headless physics library with BepuPhysics v2. Each `PhysicsWorld` owns its resources and advances one fixed interval per explicit step.
 

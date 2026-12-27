@@ -239,7 +239,7 @@ Save on the owning thread while the registry is stable. The writer batches outpu
 
 ## Physics world
 
-[PhysicsWorld](src/Divine.Engine.Physics/PhysicsWorld.cs) owns one BepuPhysics simulation and one private buffer pool. The separate [physics library](src/Divine.Engine.Physics/Divine.Engine.Physics.csproj) has no window, renderer or game dependency. Its public API uses engine and .NET types. Only the [integration tests](tests/Divine.Engine.Tests/PhysicsWorldTests.cs) access the internal simulation to set up bodies and inspect motion.
+[PhysicsWorld](src/Divine.Engine.Physics/PhysicsWorld.cs) owns one BepuPhysics simulation and one private buffer pool. The separate [physics library](src/Divine.Engine.Physics/Divine.Engine.Physics.csproj) has no window, renderer or game dependency. Its public API uses engine and .NET types. The [integration tests](tests/Divine.Engine.Tests/PhysicsWorldTests.cs) create bodies and inspect motion through that API.
 
 The host provides a positive `TimeSpan` at construction and decides when to call `Step()`. Each call advances Bepu once using that duration in single-precision seconds and increments `StepCount` on success. The solver uses one substep and eight velocity iterations. The [callbacks](src/Divine.Engine.Physics/SimulationCallbacks.cs) leave velocities unchanged during force integration and allow contact resolution for pairs with at least one dynamic body. There is no gravity, damping or public contact API yet.
 
@@ -247,13 +247,23 @@ Use each world on one thread. Dispose it with `using` to release the simulation 
 
 ## Rigid bodies
 
-[PhysicsWorld](src/Divine.Engine.Physics/PhysicsWorld.cs) creates [RigidBody](src/Divine.Engine.Physics/RigidBody.cs) instances at rest with identity orientation. Supply a starting position or use the origin. Both body types move freely without collision geometry. The [public API tests](tests/Divine.Engine.Tests/RigidBodyTests.cs) exercise motion and lifetime independently of the internal collision fixtures.
+[PhysicsWorld](src/Divine.Engine.Physics/PhysicsWorld.cs) creates [RigidBody](src/Divine.Engine.Physics/RigidBody.cs) instances at rest with identity orientation. Both body types accept optional collision geometry. The [rigid body tests](tests/Divine.Engine.Tests/RigidBodyTests.cs) exercise motion and lifetime without shapes.
 
-- Dynamic bodies require positive mass and a uniform moment of inertia with finite positive reciprocals. The inverse inertia tensor has the same diagonal value on each axis. A linear impulse at the center changes velocity by impulse divided by mass. An angular impulse changes angular velocity according to the moment of inertia.
+- Dynamic bodies require positive mass and either a shape or a uniform moment of inertia. Mass and moments must have finite positive reciprocals. A linear impulse at the center changes velocity by impulse divided by mass. An angular impulse changes angular velocity according to the body's orientation and inertia.
 - Kinematic bodies follow prescribed velocities. Their mass and moment of inertia properties are null. Applying an impulse throws `InvalidOperationException`.
 - Pose and velocity edits take effect immediately. Positions and velocities use finite world-space vectors. Angular velocity is in radians per second. Orientation uses a quaternion normalized on assignment. Its squared length must be a positive normal float. An impulse that would overflow velocity is rejected and the previous velocity restored.
 
 `BodyCount` tracks live public bodies. Each reference resolves its Bepu handle through its owner so storage relocation is safe. `RemoveBody` returns false for a foreign or already removed body. Successful removal detaches the reference before the handle can be reused. Removal or world disposal makes `IsAlive` false and subsequent pose, velocity or impulse operations throw `ObjectDisposedException`. Use the same owning thread as the world.
+
+## Collision shapes
+
+[CollisionShape](src/Divine.Engine.Physics/CollisionShape.cs) describes immutable geometry centered on a body. The [shape table](README.md#use-collision-shapes) defines dimensions and local axes. Dimensions must be positive with normal single-precision squares. `RigidBody.Shape` is fixed at creation and is null for a shapeless body. Direct position or orientation edits refresh collision bounds.
+
+Each body registers its own primitive in its world's shape store. It is safe to reuse the same description in multiple worlds. A failed body insertion releases its registration. Removal releases the body first and then its shape. World disposal releases all remaining registrations.
+
+For dynamic bodies Bepu computes the inverse inertia tensor from geometry and mass. `PrincipalMomentsOfInertia` gives the moments around local X, Y and Z. The scalar `MomentOfInertia` is available only when all three are equal. Both properties are null on kinematic bodies.
+
+The [collision tests](tests/Divine.Engine.Tests/CollisionShapeTests.cs) measure closest approach during an impact. Solver corrections can cause small overlaps and rebound. Use a short step relative to travel speed and object size. Public contact reporting is a later milestone.
 
 ## Simulation and presentation
 
