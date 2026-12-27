@@ -62,7 +62,8 @@ Complete one approved milestone at a time. Stop for approval before moving on.
 | 2 | [Rigid bodies](README.md#move-rigid-bodies) | Complete |
 | 3 | [Collision shapes](README.md#use-collision-shapes) | Complete |
 | 4 | [Contacts](README.md#read-physics-contacts) | Complete |
-| 5 | Raycasts | Awaiting approval |
+| 5 | [Raycasts](README.md#cast-physics-rays) | Complete |
+| 6 | Constraints | Awaiting approval |
 
 ## Engine phases
 

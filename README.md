@@ -128,6 +128,30 @@ Both lists are read-only views. Copy them with `ToArray()` to keep a step's resu
 dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~PhysicsContactTests
 ```
 
+## Cast physics rays
+
+Use `Raycast` for the nearest hit or `RaycastAll` for every hit in distance order. This example casts along positive X. It prints `2` for the sphere's near surface and `6` for the box when the sphere is ignored.
+
+```csharp
+using System;
+using System.Numerics;
+using Divine.Engine.Physics;
+
+using var world = new PhysicsWorld(TimeSpan.FromMilliseconds(10));
+var ball = world.CreateDynamicBody(1, new SphereShape(1), 3 * Vector3.UnitX);
+world.CreateKinematicBody(7 * Vector3.UnitX, new BoxShape(2, 2, 2));
+if (world.Raycast(Vector3.Zero, Vector3.UnitX, 10, out var nearest))
+    Console.WriteLine(nearest.Distance);
+foreach (var hit in world.RaycastAll(Vector3.Zero, Vector3.UnitX, 10, ignore: ball))
+    Console.WriteLine(hit.Distance);
+```
+
+Use a nonzero direction and a positive maximum distance in world units. The world normalizes the direction. Each [hit](src/Divine.Engine.Physics/RaycastHit.cs) includes the body, distance, world position and outward normal. A hit at the ray origin has a zero normal. Neither query advances time. See [raycast behavior](ARCHITECTURE.md#raycasts) and run the [tests](tests/Divine.Engine.Tests/RaycastTests.cs) from the engine root.
+
+```sh
+dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~RaycastTests
+```
+
 ## Run ECS benchmarks
 
 From the engine root, run the [headless benchmark project](benchmarks/Divine.Engine.Benchmarks/Divine.Engine.Benchmarks.csproj) in Release without a debugger.

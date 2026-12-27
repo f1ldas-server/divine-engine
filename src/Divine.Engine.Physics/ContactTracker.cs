@@ -6,7 +6,7 @@ namespace Divine.Engine.Physics;
 /// <summary>Collects points on the simulation thread and publishes them after a successful step.</summary>
 internal sealed class ContactTracker
 {
-    private readonly Dictionary<BodyHandle, RigidBody> _bodies = [];
+    private readonly IReadOnlyDictionary<BodyHandle, RigidBody> _bodies;
     private readonly List<PhysicsContact> _pending = [];
     private readonly List<PhysicsContact> _contacts = [];
     private readonly List<ContactEvent> _events = [];
@@ -16,14 +16,12 @@ internal sealed class ContactTracker
     public IReadOnlyList<PhysicsContact> Contacts { get; }
     public IReadOnlyList<ContactEvent> Events { get; }
 
-    public ContactTracker()
+    public ContactTracker(IReadOnlyDictionary<BodyHandle, RigidBody> bodies)
     {
+        _bodies = bodies;
         Contacts = _contacts.AsReadOnly();
         Events = _events.AsReadOnly();
     }
-
-    public void Register(BodyHandle handle, RigidBody body) => _bodies.Add(handle, body);
-    public void Unregister(BodyHandle handle) => _bodies.Remove(handle);
 
     public void BeginStep() => _pending.Clear();
 
@@ -83,7 +81,6 @@ internal sealed class ContactTracker
 
     public void Clear()
     {
-        _bodies.Clear();
         _pending.Clear();
         _contacts.Clear();
         _events.Clear();
