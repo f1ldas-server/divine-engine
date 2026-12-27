@@ -245,6 +245,16 @@ The host provides a positive `TimeSpan` at construction and decides when to call
 
 Use each world on one thread. Dispose it with `using` to release the simulation before clearing its pool. Repeated disposal is safe. Stepping a disposed world throws `ObjectDisposedException`. Disposing one world leaves other worlds intact.
 
+## Rigid bodies
+
+[PhysicsWorld](src/Divine.Engine.Physics/PhysicsWorld.cs) creates [RigidBody](src/Divine.Engine.Physics/RigidBody.cs) instances at rest with identity orientation. Supply a starting position or use the origin. Both body types move freely without collision geometry. The [public API tests](tests/Divine.Engine.Tests/RigidBodyTests.cs) exercise motion and lifetime independently of the internal collision fixtures.
+
+- Dynamic bodies require positive mass and a uniform moment of inertia with finite positive reciprocals. The inverse inertia tensor has the same diagonal value on each axis. A linear impulse at the center changes velocity by impulse divided by mass. An angular impulse changes angular velocity according to the moment of inertia.
+- Kinematic bodies follow prescribed velocities. Their mass and moment of inertia properties are null. Applying an impulse throws `InvalidOperationException`.
+- Pose and velocity edits take effect immediately. Positions and velocities use finite world-space vectors. Angular velocity is in radians per second. Orientation uses a quaternion normalized on assignment. Its squared length must be a positive normal float. An impulse that would overflow velocity is rejected and the previous velocity restored.
+
+`BodyCount` tracks live public bodies. Each reference resolves its Bepu handle through its owner so storage relocation is safe. `RemoveBody` returns false for a foreign or already removed body. Successful removal detaches the reference before the handle can be reused. Removal or world disposal makes `IsAlive` false and subsequent pose, velocity or impulse operations throw `ObjectDisposedException`. Use the same owning thread as the world.
+
 ## Simulation and presentation
 
 - The simulation owns time and authoritative state. Pause, time acceleration and fixed steps belong to the simulation clock. Camera movement and frame rate must not advance the world.

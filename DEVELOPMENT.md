@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 4, Milestone 1 (BepuPhysics v2 integration) is complete.** The optional [physics world](README.md#run-headless-physics) advances on explicit simulation steps. Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 4, Milestone 2 (rigid bodies) is complete.** The optional physics library supports [dynamic and kinematic bodies](README.md#move-rigid-bodies). Read [AGENTS.md](AGENTS.md) before making changes.
 
-The core, desktop library, sample and game need no changes. **Phase 4, Milestone 2 (rigid bodies) awaits approval.**
+The API is additive. Existing consumers need no migration or new packages. **Phase 4, Milestone 3 (collision shapes) awaits approval.**
 
 ## Repository contents
 
@@ -13,6 +13,8 @@ The core, desktop library, sample and game need no changes. **Phase 4, Milestone
 | [Engine project](src/Divine.Engine/Divine.Engine.csproj) | Class library with no package or game dependencies |
 | [Physics project](src/Divine.Engine.Physics/Divine.Engine.Physics.csproj) | Headless .NET 10 library containing the BepuPhysics dependency |
 | [Physics world](src/Divine.Engine.Physics/PhysicsWorld.cs) | Fixed interval, explicit steps and simulation resource ownership |
+| [Rigid bodies](src/Divine.Engine.Physics/RigidBody.cs) | Dynamic and kinematic motion, pose, velocity, impulses and lifetime |
+| [Rigid body tests](tests/Divine.Engine.Tests/RigidBodyTests.cs) | Public API checks for motion, invalid inputs, storage growth, removal and world ownership |
 | [Simulation callbacks](src/Divine.Engine.Physics/SimulationCallbacks.cs) | Internal velocity integration and contact policy |
 | [Physics tests](tests/Divine.Engine.Tests/PhysicsWorldTests.cs) | Stepping, motion, impact, isolation and disposal |
 | [Benchmark project](benchmarks/Divine.Engine.Benchmarks/Divine.Engine.Benchmarks.csproj) and [runner](benchmarks/Divine.Engine.Benchmarks/Program.cs) | Headless .NET 10 measurements and command-line options |
@@ -125,8 +127,11 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 ## Verification and limitations
 
+- Phase 4, Milestone 2 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 129 headless tests, 11 OpenGL tests and ECS workload checks. The [rigid body example](README.md#move-rigid-bodies) printed `4`. Run the eight new tests with `dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~RigidBodyTests`.
+- [Public rigid bodies](ARCHITECTURE.md#rigid-bodies) have no collision shapes or gravity yet. Dynamic bodies use one moment of inertia for all three axes. The engine sample and game are unchanged.
+
 - Phase 4, Milestone 1 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 121 headless tests, 11 OpenGL tests and the ECS workload checks. The [README example](README.md#run-headless-physics) printed `100`. Run the six new checks with `dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~PhysicsWorldTests`.
-- Each [physics world](ARCHITECTURE.md#physics-world) runs on one owning thread. The tests use internal sphere fixtures to verify motion and collision response. Public body creation, gravity, rendering and ECS bindings are outside this milestone.
+- Each [physics world](ARCHITECTURE.md#physics-world) runs on one owning thread. The integration tests use internal sphere fixtures to verify motion and collision response.
 
 - Phase 3, Milestone 8 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 115 headless tests, 11 OpenGL tests and the benchmark workload checks. All 24 timed cases finished. The [Windows baseline](BENCHMARKS.md) records medians, managed allocations and short iteration warnings. Repeat measurements on the same machine before judging performance changes.
 
@@ -185,7 +190,7 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 If using a downloaded ZIP, extract the updated archive into a fresh folder and run the [sample](README.md#open-the-sample-window) from the directory containing Divine.Engine.slnx.
 
-The physics integration branch starts at `f9b2655` on `main`, the merge of [ECS benchmarks](https://github.com/f1ldas-server/divine-engine/pull/25). The Windows checkout matched GitHub before physics work began.
+The rigid body branch starts at `0d51799` on `main`, the merge of [BepuPhysics integration](https://github.com/f1ldas-server/divine-engine/pull/26). The Windows checkout matched GitHub before rigid body work began.
 
 Before resuming, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
 

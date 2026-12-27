@@ -36,7 +36,31 @@ for (int i = 0; i < 100; i++)
 Console.WriteLine(world.StepCount);
 ```
 
-Choose a positive interval when creating the world. Call `Step()` once per simulation tick on the owning thread. Pause by skipping calls. The [physics world](ARCHITECTURE.md#physics-world) has no connection to rendering or camera updates. The test spheres are internal fixtures. Public rigid bodies come next.
+Choose a positive interval when creating the world. Call `Step()` once per simulation tick on the owning thread. Pause by skipping calls. The [physics world](ARCHITECTURE.md#physics-world) has no connection to rendering or camera updates. The test spheres are internal fixtures.
+
+## Move rigid bodies
+
+This example uses the same physics project. A linear impulse of 8 on a body of mass 2 gives it a speed of 4 units per second. After four quarter-second steps the program prints `4`.
+
+```csharp
+using System;
+using System.Numerics;
+using Divine.Engine.Physics;
+
+using var world = new PhysicsWorld(TimeSpan.FromMilliseconds(250));
+var body = world.CreateDynamicBody(mass: 2, momentOfInertia: 1);
+body.ApplyLinearImpulse(8 * Vector3.UnitX);
+for (int i = 0; i < 4; i++)
+    world.Step();
+Console.WriteLine(body.Position.X);
+world.RemoveBody(body);
+```
+
+Use `world.CreateKinematicBody()` for prescribed motion. Set `LinearVelocity` and `AngularVelocity` directly. Both body types expose writable `Position` and `Orientation`. Public bodies currently move freely without collision shapes or gravity. See [rigid body behavior](ARCHITECTURE.md#rigid-bodies) and run the [eight tests](tests/Divine.Engine.Tests/RigidBodyTests.cs) with the following command.
+
+```sh
+dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~RigidBodyTests
+```
 
 ## Run ECS benchmarks
 
