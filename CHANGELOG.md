@@ -4,6 +4,8 @@
 
 ### Added
 
+- Optional headless physics library with BepuPhysics v2. Each `PhysicsWorld` owns its resources and advances one fixed interval per explicit step.
+
 - Headless ECS benchmarks for entities, components, queries, scheduled updates, lifecycle callbacks and JSON snapshots. CI verifies the workloads separately from timing runs.
 
 - Versioned JSON snapshots for live ECS entities and named components. Loads rebuild entity references in a fresh registry. File saves preserve the previous snapshot when serialization fails.
