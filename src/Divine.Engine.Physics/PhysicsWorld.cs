@@ -13,12 +13,19 @@ namespace Divine.Engine.Physics;
 public sealed class PhysicsWorld : IDisposable
 {
     private readonly BufferPool _pool;
+    private readonly ContactTracker _tracker = new();
 
     internal Simulation Simulation { get; }
     internal bool IsDisposed { get; private set; }
 
     /// <summary>Number of live rigid bodies created through this world.</summary>
     public int BodyCount { get; private set; }
+
+    /// <summary>All touching points from the last successful step. Copy to retain across steps.</summary>
+    public IReadOnlyList<PhysicsContact> Contacts => _tracker.Contacts;
+
+    /// <summary>Changes per body pair from the last successful step. Copy to retain across steps.</summary>
+    public IReadOnlyList<ContactEvent> ContactEvents => _tracker.Events;
 
     /// <summary>The positive interval the host chose for each step.</summary>
     public TimeSpan StepDuration { get; }
@@ -33,7 +40,7 @@ public sealed class PhysicsWorld : IDisposable
         _pool = new BufferPool();
         try
         {
-            Simulation = Simulation.Create(_pool, new ContactCallbacks(), new PoseCallbacks(),
+            Simulation = Simulation.Create(_pool, new ContactCallbacks(_tracker), new PoseCallbacks(),
                 new SolveDescription(velocityIterationCount: 8, substepCount: 1));
         }
         catch
@@ -110,7 +117,10 @@ public sealed class PhysicsWorld : IDisposable
         try
         {
             if (index.Exists)
-                description.Collidable = new CollidableDescription(index);
+            {
+                // Include exact tangency in collision detection even when both bodies are at rest.
+                description.Collidable = new CollidableDescription(index) { MinimumSpeculativeMargin = 1e-5f };
+            }
             handle = Simulation.Bodies.Add(description);
         }
         catch
@@ -119,8 +129,11 @@ public sealed class PhysicsWorld : IDisposable
                 Simulation.Shapes.Remove(index);
             throw;
         }
+        var body = new RigidBody(this, handle, mass, moments, shape);
+        if (shape is not null)
+            _tracker.Register(handle, body);
         BodyCount++;
-        return new RigidBody(this, handle, mass, moments, shape);
+        return body;
     }
 
     /// <summary>Remove a live body. Returns false for a removed body or one from another world.</summary>
@@ -130,6 +143,8 @@ public sealed class PhysicsWorld : IDisposable
         ArgumentNullException.ThrowIfNull(body);
         if (!body.RemoveFrom(this))
             return false;
+        if (body.Shape is not null)
+            _tracker.Unregister(body.Handle);
         BodyCount--;
         return true;
     }
@@ -138,7 +153,9 @@ public sealed class PhysicsWorld : IDisposable
     public void Step()
     {
         ObjectDisposedException.ThrowIf(IsDisposed, this);
+        _tracker.BeginStep();
         Simulation.Timestep((float)StepDuration.TotalSeconds);
+        _tracker.Publish();
         StepCount++;
     }
 
@@ -149,6 +166,7 @@ public sealed class PhysicsWorld : IDisposable
 
         IsDisposed = true;
         BodyCount = 0;
+        _tracker.Clear();
         try
         {
             Simulation.Dispose();

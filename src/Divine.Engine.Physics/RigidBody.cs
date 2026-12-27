@@ -7,18 +7,19 @@ namespace Divine.Engine.Physics;
 public sealed class RigidBody
 {
     private PhysicsWorld? _world;
-    private readonly BodyHandle _handle;
+    internal BodyHandle Handle { get; }
 
     internal RigidBody(PhysicsWorld world, BodyHandle handle, float? mass, Vector3? moments, CollisionShape? shape)
     {
         _world = world;
-        _handle = handle;
+        Handle = handle;
         Mass = mass;
         PrincipalMomentsOfInertia = moments;
         Shape = shape;
     }
 
     public bool IsAlive => _world is { IsDisposed: false };
+    internal bool IsSleeping => IsAlive && !Reference.Awake;
     public bool IsKinematic => Mass is null;
 
     /// <summary>Translational mass, or null for a kinematic body.</summary>
@@ -39,7 +40,7 @@ public sealed class RigidBody
         get
         {
             ObjectDisposedException.ThrowIf(!IsAlive, this);
-            return _world!.Simulation.Bodies.GetBodyReference(_handle);
+            return _world!.Simulation.Bodies.GetBodyReference(Handle);
         }
     }
 
@@ -49,7 +50,7 @@ public sealed class RigidBody
             return false;
 
         var shape = Reference.Collidable.Shape;
-        world.Simulation.Bodies.Remove(_handle);
+        world.Simulation.Bodies.Remove(Handle);
         // Bepu can give the same handle to the next body.
         _world = null;
         if (shape.Exists)

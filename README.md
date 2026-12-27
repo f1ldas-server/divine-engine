@@ -97,6 +97,37 @@ Reuse a shape across bodies and worlds. Dynamic bodies derive inertia from shape
 dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~CollisionShapeTests
 ```
 
+## Read physics contacts
+
+Read `world.Contacts` and `world.ContactEvents` after each `Step()`. This example starts two unit spheres exactly touching, steps twice, then moves one away. It prints `Began`, `Persisted` and `Ended` on separate lines.
+
+```csharp
+using System;
+using System.Numerics;
+using Divine.Engine.Physics;
+
+using var world = new PhysicsWorld(TimeSpan.FromMilliseconds(10));
+var shape = new SphereShape(1);
+world.CreateKinematicBody(Vector3.Zero, shape);
+var ball = world.CreateDynamicBody(1, shape, 2 * Vector3.UnitX);
+for (int i = 0; i < 3; i++)
+{
+    if (i == 2)
+        ball.Position = 4 * Vector3.UnitX;
+    world.Step();
+    foreach (var change in world.ContactEvents)
+        Console.WriteLine(change.Phase);
+}
+```
+
+`Contacts` gives every touching point with both bodies, world position, normal from `BodyA` toward `BodyB` and penetration depth. `ContactEvents` gives one event per pair even when a box touches a surface at several points. Its `Contact` holds the deepest point, using the last known point when contact ends.
+
+Both lists are read-only views. Copy them with `ToArray()` to keep a step's results. A removed body can still appear in an end event. Check `IsAlive` before reading its current pose. See [contact timing](ARCHITECTURE.md#physics-contacts) and run the [contact tests](tests/Divine.Engine.Tests/PhysicsContactTests.cs) from the engine root.
+
+```sh
+dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~PhysicsContactTests
+```
+
 ## Run ECS benchmarks
 
 From the engine root, run the [headless benchmark project](benchmarks/Divine.Engine.Benchmarks/Divine.Engine.Benchmarks.csproj) in Release without a debugger.

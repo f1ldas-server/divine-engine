@@ -61,7 +61,8 @@ Complete one approved milestone at a time. Stop for approval before moving on.
 | 1 | [BepuPhysics v2 integration](ARCHITECTURE.md#physics-world) | Complete |
 | 2 | [Rigid bodies](README.md#move-rigid-bodies) | Complete |
 | 3 | [Collision shapes](README.md#use-collision-shapes) | Complete |
-| 4 | Contacts | Awaiting approval |
+| 4 | [Contacts](README.md#read-physics-contacts) | Complete |
+| 5 | Raycasts | Awaiting approval |
 
 ## Engine phases
 

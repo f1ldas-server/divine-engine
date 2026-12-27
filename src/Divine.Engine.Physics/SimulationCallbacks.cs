@@ -24,7 +24,7 @@ internal readonly struct PoseCallbacks : IPoseIntegratorCallbacks
     }
 }
 
-internal readonly struct ContactCallbacks : INarrowPhaseCallbacks
+internal readonly struct ContactCallbacks(ContactTracker tracker) : INarrowPhaseCallbacks
 {
     public void Initialize(Simulation simulation) { }
     public void Dispose() { }
@@ -39,6 +39,7 @@ internal readonly struct ContactCallbacks : INarrowPhaseCallbacks
         out PairMaterialProperties pairMaterial) where TManifold : unmanaged, IContactManifold<TManifold>
     {
         pairMaterial = new PairMaterialProperties(1f, 2f, new SpringSettings(30f, 1f));
+        tracker.Collect(pair, ref manifold);
         return true;
     }
 
