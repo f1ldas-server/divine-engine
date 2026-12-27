@@ -4,6 +4,8 @@
 
 ### Added
 
+- Dynamic and kinematic rigid bodies with editable poses and velocities, linear and angular impulses for dynamic bodies, and safe removal. Bodies have no collision shapes yet.
+
 - Optional headless physics library with BepuPhysics v2. Each `PhysicsWorld` owns its resources and advances one fixed interval per explicit step.
 
 - Headless ECS benchmarks for entities, components, queries, scheduled updates, lifecycle callbacks and JSON snapshots. CI verifies the workloads separately from timing runs.

@@ -1,4 +1,6 @@
+using System.Numerics;
 using BepuPhysics;
+using BepuUtilities;
 using BepuUtilities.Memory;
 
 namespace Divine.Engine.Physics;
@@ -10,9 +12,12 @@ namespace Divine.Engine.Physics;
 public sealed class PhysicsWorld : IDisposable
 {
     private readonly BufferPool _pool;
-    private bool _disposed;
 
     internal Simulation Simulation { get; }
+    internal bool IsDisposed { get; private set; }
+
+    /// <summary>Number of live rigid bodies created through this world.</summary>
+    public int BodyCount { get; private set; }
 
     /// <summary>The positive interval the host chose for each step.</summary>
     public TimeSpan StepDuration { get; }
@@ -37,20 +42,76 @@ public sealed class PhysicsWorld : IDisposable
         }
     }
 
+    /// <summary>Create a shapeless body at rest with the same moment of inertia around each axis.</summary>
+    public RigidBody CreateDynamicBody(float mass, float momentOfInertia, Vector3 position = default)
+    {
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        float inverseMass = InvertPositive(mass, nameof(mass));
+        float inverseMoment = InvertPositive(momentOfInertia, nameof(momentOfInertia));
+        var inertia = new BodyInertia
+        {
+            InverseMass = inverseMass,
+            InverseInertiaTensor = new Symmetric3x3 { XX = inverseMoment, YY = inverseMoment, ZZ = inverseMoment }
+        };
+        return AddBody(position, inertia, mass, momentOfInertia);
+    }
+
+    /// <summary>Create a shapeless body driven by prescribed velocities, unaffected by impulses.</summary>
+    public RigidBody CreateKinematicBody(Vector3 position = default)
+    {
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        return AddBody(position, default, null, null);
+    }
+
+    private static float InvertPositive(float value, string name)
+    {
+        float inverse = 1f / value;
+        if (!(inverse > 0) || !float.IsFinite(inverse))
+            throw new ArgumentOutOfRangeException(name);
+        return inverse;
+    }
+
+    private RigidBody AddBody(Vector3 position, BodyInertia inertia, float? mass, float? momentOfInertia)
+    {
+        RigidBody.ValidateVector(position, nameof(position));
+        var description = new BodyDescription
+        {
+            Pose = new RigidPose(position, Quaternion.Identity),
+            LocalInertia = inertia,
+            // Free bodies must keep moving even when their prescribed speed is very small.
+            Activity = new BodyActivityDescription(0)
+        };
+        var handle = Simulation.Bodies.Add(description);
+        BodyCount++;
+        return new RigidBody(this, handle, mass, momentOfInertia);
+    }
+
+    /// <summary>Remove a live body. Returns false for a removed body or one from another world.</summary>
+    public bool RemoveBody(RigidBody body)
+    {
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        ArgumentNullException.ThrowIfNull(body);
+        if (!body.RemoveFrom(this))
+            return false;
+        BodyCount--;
+        return true;
+    }
+
     /// <summary>Advance the simulation once using the configured interval.</summary>
     public void Step()
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
         Simulation.Timestep((float)StepDuration.TotalSeconds);
         StepCount++;
     }
 
     public void Dispose()
     {
-        if (_disposed)
+        if (IsDisposed)
             return;
 
-        _disposed = true;
+        IsDisposed = true;
+        BodyCount = 0;
         try
         {
             Simulation.Dispose();
