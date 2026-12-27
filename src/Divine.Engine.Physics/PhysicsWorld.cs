@@ -10,7 +10,7 @@ namespace Divine.Engine.Physics;
 /// A headless physics simulation advanced explicitly by its owner.
 /// Use and dispose each world on a single thread.
 /// </summary>
-public sealed class PhysicsWorld : IDisposable
+public sealed partial class PhysicsWorld : IDisposable
 {
     private readonly BufferPool _pool;
     private readonly Dictionary<BodyHandle, RigidBody> _colliders = [];
@@ -143,6 +143,7 @@ public sealed class PhysicsWorld : IDisposable
     {
         ObjectDisposedException.ThrowIf(IsDisposed, this);
         ArgumentNullException.ThrowIfNull(body);
+        RemoveAttachedConstraints(body);
         if (!body.RemoveFrom(this))
             return false;
         if (body.Shape is not null)
@@ -171,18 +172,23 @@ public sealed class PhysicsWorld : IDisposable
     {
         ObjectDisposedException.ThrowIf(IsDisposed, this);
         RigidBody.ValidateVector(origin, nameof(origin));
-        RigidBody.ValidateVector(direction, nameof(direction));
         if (!(maxDistance > 0) || !float.IsFinite(maxDistance))
             throw new ArgumentOutOfRangeException(nameof(maxDistance));
 
-        // Scale first so squaring large or tiny finite directions cannot overflow or underflow.
-        float scale = MathF.Max(MathF.Abs(direction.X), MathF.Max(MathF.Abs(direction.Y), MathF.Abs(direction.Z)));
-        if (scale == 0)
-            throw new ArgumentOutOfRangeException(nameof(direction));
-        var unit = Vector3.Normalize(direction / scale);
+        var unit = NormalizeDirection(direction, nameof(direction));
         var handler = new RaycastHandler(_colliders, ignore, collectAll);
         Simulation.RayCast(origin, unit, maxDistance, ref handler);
         return handler;
+    }
+
+    private static Vector3 NormalizeDirection(Vector3 direction, string name)
+    {
+        RigidBody.ValidateVector(direction, name);
+        // Scale first so squaring large or tiny finite directions cannot overflow or underflow.
+        float scale = MathF.Max(MathF.Abs(direction.X), MathF.Max(MathF.Abs(direction.Y), MathF.Abs(direction.Z)));
+        if (scale == 0)
+            throw new ArgumentOutOfRangeException(name);
+        return Vector3.Normalize(direction / scale);
     }
 
     /// <summary>Advance the simulation once using the configured interval.</summary>
@@ -202,6 +208,8 @@ public sealed class PhysicsWorld : IDisposable
 
         IsDisposed = true;
         BodyCount = 0;
+        ConstraintCount = 0;
+        _connections.Clear();
         _colliders.Clear();
         _tracker.Clear();
         try

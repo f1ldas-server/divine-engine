@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 4, Milestone 5 (raycasts) is complete.** [Cast physics rays](README.md#cast-physics-rays) to find the nearest hit or all hits in distance order. Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 4, Milestone 6 (constraints) is complete.** [Connect rigid bodies](README.md#connect-rigid-bodies) with distance constraints, distance limits, ball sockets, hinges and welds. Read [AGENTS.md](AGENTS.md) before making changes.
 
-Existing callers need no migration. No new packages or game changes. **Phase 4, Milestone 6 (constraints) awaits approval.**
+Existing callers need no migration. No new packages or game changes. **Phase 4, Milestone 7 (gravity) awaits approval.**
 
 ## Repository contents
 
@@ -23,6 +23,9 @@ Existing callers need no migration. No new packages or game changes. **Phase 4, 
 | [Contact tests](tests/Divine.Engine.Tests/PhysicsContactTests.cs) | Geometry, separation, sleeping pairs, handle reuse and read-only views |
 | [Raycast results and handler](src/Divine.Engine.Physics/RaycastHit.cs) | World-space hit data, body exclusion and hit ordering |
 | [Raycast tests](tests/Divine.Engine.Tests/RaycastTests.cs) | Primitive intersections, range, ordering, pose changes and body lifetime |
+| [Physics constraints](src/Divine.Engine.Physics/PhysicsConstraint.cs) | Joint kinds, endpoints and lifetime |
+| [World joint operations](src/Divine.Engine.Physics/PhysicsWorld.Constraints.cs) | Joint creation, solver settings, validation and cleanup |
+| [Constraint tests](tests/Divine.Engine.Tests/PhysicsConstraintTests.cs) | Motion, anchor transforms, removal, ownership and compatibility with contacts and raycasts |
 | [Physics tests](tests/Divine.Engine.Tests/PhysicsWorldTests.cs) | Stepping, motion, impact, isolation and disposal |
 | [Benchmark project](benchmarks/Divine.Engine.Benchmarks/Divine.Engine.Benchmarks.csproj) and [runner](benchmarks/Divine.Engine.Benchmarks/Program.cs) | Headless .NET 10 measurements and command-line options |
 | [Registry benchmarks](benchmarks/Divine.Engine.Benchmarks/RegistryBenchmarks.cs) | Entity creation and turnover, components, queries, scheduled updates and snapshots |
@@ -134,6 +137,9 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 ## Verification and limitations
 
+- Phase 4, Milestone 6 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 167 headless tests, 11 OpenGL tests and ECS workload checks. The [README example](README.md#connect-rigid-bodies) printed `2`. Run the ten new tests with `dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~PhysicsConstraintTests`.
+- [Physics constraints](ARCHITECTURE.md#physics-constraints) use fixed solver settings and correct errors over time. Connected bodies retain collision response. The desktop sample is unchanged.
+
 - Phase 4, Milestone 5 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 157 headless tests, 11 OpenGL tests and ECS workload checks. The [README example](README.md#cast-physics-rays) printed `2` and `6`. Run the ten new tests with `dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~RaycastTests`.
 - [Raycasts](ARCHITECTURE.md#raycasts) query shaped bodies on the simulation thread. A hit at the origin has no surface normal. Queries accept one optional body to ignore. The desktop sample is unchanged.
 
@@ -206,7 +212,7 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 If using a downloaded ZIP, extract the updated archive into a fresh folder and run the [sample](README.md#open-the-sample-window) from the directory containing Divine.Engine.slnx.
 
-The raycast branch starts at `96e2079` on `main`, the merge of [contacts](https://github.com/f1ldas-server/divine-engine/pull/29). The Windows checkout matched GitHub before raycast work began.
+The constraints branch starts at `0769c94` on `main`, the merge of [raycasts](https://github.com/f1ldas-server/divine-engine/pull/30). The Windows checkout matched GitHub before constraint work began.
 
 Before resuming, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
 

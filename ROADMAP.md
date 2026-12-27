@@ -63,7 +63,8 @@ Complete one approved milestone at a time. Stop for approval before moving on.
 | 3 | [Collision shapes](README.md#use-collision-shapes) | Complete |
 | 4 | [Contacts](README.md#read-physics-contacts) | Complete |
 | 5 | [Raycasts](README.md#cast-physics-rays) | Complete |
-| 6 | Constraints | Awaiting approval |
+| 6 | [Constraints](README.md#connect-rigid-bodies) | Complete |
+| 7 | Gravity | Awaiting approval |
 
 ## Engine phases
 
