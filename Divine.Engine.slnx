@@ -5,6 +5,7 @@
   <Folder Name="/src/">
     <Project Path="src/Divine.Engine/Divine.Engine.csproj" />
     <Project Path="src/Divine.Engine.Desktop/Divine.Engine.Desktop.csproj" />
+    <Project Path="src/Divine.Engine.Physics/Divine.Engine.Physics.csproj" />
   </Folder>
   <Folder Name="/samples/">
     <Project Path="samples/Divine.Window/Divine.Window.csproj" />

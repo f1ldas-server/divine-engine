@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 3, Milestone 8 (benchmarks) completes the entity component system phase.** See the [benchmark results](BENCHMARKS.md) and [run instructions](README.md#run-ecs-benchmarks). Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 4, Milestone 1 (BepuPhysics v2 integration) is complete.** The optional [physics world](README.md#run-headless-physics) advances on explicit simulation steps. Read [AGENTS.md](AGENTS.md) before making changes.
 
-The benchmark project leaves the engine libraries, desktop sample and game unchanged. **Phase 4, Milestone 1 (BepuPhysics v2 integration) awaits approval.**
+The core, desktop library, sample and game need no changes. **Phase 4, Milestone 2 (rigid bodies) awaits approval.**
 
 ## Repository contents
 
@@ -11,6 +11,10 @@ The benchmark project leaves the engine libraries, desktop sample and game uncha
 | [Divine.Engine.slnx](Divine.Engine.slnx) | Visual Studio and CLI solution |
 | [global.json](global.json) | Stable .NET 10 SDK selection |
 | [Engine project](src/Divine.Engine/Divine.Engine.csproj) | Class library with no package or game dependencies |
+| [Physics project](src/Divine.Engine.Physics/Divine.Engine.Physics.csproj) | Headless .NET 10 library containing the BepuPhysics dependency |
+| [Physics world](src/Divine.Engine.Physics/PhysicsWorld.cs) | Fixed interval, explicit steps and simulation resource ownership |
+| [Simulation callbacks](src/Divine.Engine.Physics/SimulationCallbacks.cs) | Internal velocity integration and contact policy |
+| [Physics tests](tests/Divine.Engine.Tests/PhysicsWorldTests.cs) | Stepping, motion, impact, isolation and disposal |
 | [Benchmark project](benchmarks/Divine.Engine.Benchmarks/Divine.Engine.Benchmarks.csproj) and [runner](benchmarks/Divine.Engine.Benchmarks/Program.cs) | Headless .NET 10 measurements and command-line options |
 | [Registry benchmarks](benchmarks/Divine.Engine.Benchmarks/RegistryBenchmarks.cs) | Entity creation and turnover, components, queries, scheduled updates and snapshots |
 | [System benchmarks](benchmarks/Divine.Engine.Benchmarks/SystemBenchmarks.cs) | Chain construction, cached dispatch and lifecycle callbacks |
@@ -93,12 +97,13 @@ The core library targets `net10.0` and sets its initial version to **0.1.0**. No
 
 The desktop library targets `net10.0` and uses OpenTK.Windowing.Desktop and OpenTK.Graphics 4.9.4. StbImageSharp 2.30.16 decodes trusted images in the desktop library. The sample references the desktop library. From the repository root, run `dotnet run --project samples/Divine.Window --configuration Release` on a desktop with OpenGL 3.3 core support.
 
+The physics library targets `net10.0` and references [BepuPhysics 2.4.0](https://www.nuget.org/packages/BepuPhysics/2.4.0). NuGet also resolved BepuUtilities 2.4.0. The public API exposes no Bepu types. Reference the physics project only where needed.
+
 The test project uses Microsoft.NET.Test.Sdk 18.0.1 with MSTest.TestFramework and MSTest.TestAdapter 4.0.2. These packages stay in the test project. Only the benchmark executable references [BenchmarkDotNet 0.15.8](https://www.nuget.org/packages/BenchmarkDotNet/0.15.8). The following systems are planned.
 
 | Area | Planned technology |
 | --- | --- |
 | Rendering | OpenTK and OpenGL |
-| Physics | BepuPhysics v2 |
 | Debug interface | ImGui.NET |
 | Audio | OpenAL |
 | Scripting | Roslyn C# scripting |
@@ -119,6 +124,9 @@ The benchmark step runs `dotnet run --project benchmarks/Divine.Engine.Benchmark
 The separate desktop step runs the GPU tests and then the built sample under Xvfb with Mesa software OpenGL. The sample check uses the Ubuntu system Python with python3-xlib and a 24-bit X11 display. It samples the triangle and background before and after a resize, then verifies three gem facets, the sunset on both shapes and the return to the original triangle. The 3D check samples visible cube faces, resizes the window, zooms, orbits, resets and switches back to 2D. It also checks light colors, shadow toggling, colored light inside a shadow, movement, reset, material changes and restoration of the sunset on the triangle. The tower check compares full frames for all four instancing and culling combinations. It repeats the instancing comparison in portrait mode with fewer visible towers. The globe check switches to full detail, verifies all three detail colors while zooming and checks the triangle counts before and after a camera reset. See the [CI workflow](.github/workflows/ci.yml) for the exact commands.
 
 ## Verification and limitations
+
+- Phase 4, Milestone 1 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 121 headless tests, 11 OpenGL tests and the ECS workload checks. The [README example](README.md#run-headless-physics) printed `100`. Run the six new checks with `dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~PhysicsWorldTests`.
+- Each [physics world](ARCHITECTURE.md#physics-world) runs on one owning thread. The tests use internal sphere fixtures to verify motion and collision response. Public body creation, gravity, rendering and ECS bindings are outside this milestone.
 
 - Phase 3, Milestone 8 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 115 headless tests, 11 OpenGL tests and the benchmark workload checks. All 24 timed cases finished. The [Windows baseline](BENCHMARKS.md) records medians, managed allocations and short iteration warnings. Repeat measurements on the same machine before judging performance changes.
 
@@ -177,7 +185,7 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 If using a downloaded ZIP, extract the updated archive into a fresh folder and run the [sample](README.md#open-the-sample-window) from the directory containing Divine.Engine.slnx.
 
-The ECS benchmark branch starts at `b5fd072` on `main`, the merge of [serialization](https://github.com/f1ldas-server/divine-engine/pull/24). The Windows checkout matched GitHub before benchmark work began.
+The physics integration branch starts at `f9b2655` on `main`, the merge of [ECS benchmarks](https://github.com/f1ldas-server/divine-engine/pull/25). The Windows checkout matched GitHub before physics work began.
 
 Before resuming, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
 

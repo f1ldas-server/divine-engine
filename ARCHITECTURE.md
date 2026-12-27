@@ -6,7 +6,7 @@ Divine Engine will provide reusable rendering, physics, input, audio, assets, si
 
 ## Project boundary
 
-[Divine.Engine.slnx](Divine.Engine.slnx) groups the core and desktop libraries under `src`, the window launcher under `samples`, tests under `tests` and performance measurements under `benchmarks`. The SDK builds `Divine.Engine.dll` with the version defined in its project file. The core library has no package dependencies. The test project references both libraries and owns the test packages. Only tests marked `GPU` require a display.
+[Divine.Engine.slnx](Divine.Engine.slnx) groups the core, desktop and physics libraries under `src`, the window launcher under `samples`, tests under `tests` and performance measurements under `benchmarks`. The SDK builds `Divine.Engine.dll` with the version defined in its project file. The core library has no package dependencies. The test project references all three libraries and owns the test packages. Only tests marked `GPU` require a display.
 
 ## Application lifecycle
 
@@ -236,6 +236,14 @@ The reader parses the complete document in memory and creates every entity befor
 Components use System.Text.Json with reflection, camelCase names, public fields and properties. Use JSON-compatible component contracts. Mark required members with `JsonRequired` where omission must fail. Optional members follow .NET defaults. Custom converters and ignored members are the host's responsibility. Entity references must be typed values, including in arrays. Dictionary keys of type `EntityId` and arbitrary object graphs are outside this format.
 
 Save on the owning thread while the registry is stable. The writer batches output at entity boundaries. [AtomicFile](src/Divine.Engine/AtomicFile.cs) handles same-directory temporary files and replacement for both snapshot and configuration saves. Caller-owned streams stay open and provide no replacement guarantee. Use trusted snapshots sized for available memory. Format migration and whole-game persistence are outside this milestone.
+
+## Physics world
+
+[PhysicsWorld](src/Divine.Engine.Physics/PhysicsWorld.cs) owns one BepuPhysics simulation and one private buffer pool. The separate [physics library](src/Divine.Engine.Physics/Divine.Engine.Physics.csproj) has no window, renderer or game dependency. Its public API uses engine and .NET types. Only the [integration tests](tests/Divine.Engine.Tests/PhysicsWorldTests.cs) access the internal simulation to set up bodies and inspect motion.
+
+The host provides a positive `TimeSpan` at construction and decides when to call `Step()`. Each call advances Bepu once using that duration in single-precision seconds and increments `StepCount` on success. The solver uses one substep and eight velocity iterations. The [callbacks](src/Divine.Engine.Physics/SimulationCallbacks.cs) leave velocities unchanged during force integration and allow contact resolution for pairs with at least one dynamic body. There is no gravity, damping or public contact API yet.
+
+Use each world on one thread. Dispose it with `using` to release the simulation before clearing its pool. Repeated disposal is safe. Stepping a disposed world throws `ObjectDisposedException`. Disposing one world leaves other worlds intact.
 
 ## Simulation and presentation
 

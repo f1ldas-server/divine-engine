@@ -16,6 +16,28 @@ dotnet test Divine.Engine.slnx --configuration Release --no-build --filter "Cate
 
 On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests** on a desktop with OpenGL 3.3 support. To run just the graphics tests from the command line, use `dotnet test Divine.Engine.slnx -c Release --no-build --filter "TestCategory=GPU"`. Eight small test windows open and close automatically.
 
+## Run headless physics
+
+Run the [physics integration tests](tests/Divine.Engine.Tests/PhysicsWorldTests.cs) from the engine root. They check motion, a two-sphere impact and world lifetime without opening a window.
+
+```sh
+dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~PhysicsWorldTests
+```
+
+In a .NET 10 console project, reference [Divine.Engine.Physics](src/Divine.Engine.Physics/Divine.Engine.Physics.csproj). NuGet restores BepuPhysics automatically. This example advances an empty world by one simulated second and prints `100`.
+
+```csharp
+using System;
+using Divine.Engine.Physics;
+
+using var world = new PhysicsWorld(TimeSpan.FromMilliseconds(10));
+for (int i = 0; i < 100; i++)
+    world.Step();
+Console.WriteLine(world.StepCount);
+```
+
+Choose a positive interval when creating the world. Call `Step()` once per simulation tick on the owning thread. Pause by skipping calls. The [physics world](ARCHITECTURE.md#physics-world) has no connection to rendering or camera updates. The test spheres are internal fixtures. Public rigid bodies come next.
+
 ## Run ECS benchmarks
 
 From the engine root, run the [headless benchmark project](benchmarks/Divine.Engine.Benchmarks/Divine.Engine.Benchmarks.csproj) in Release without a debugger.
