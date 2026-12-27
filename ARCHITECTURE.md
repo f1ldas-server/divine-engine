@@ -241,7 +241,7 @@ Save on the owning thread while the registry is stable. The writer batches outpu
 
 [PhysicsWorld](src/Divine.Engine.Physics/PhysicsWorld.cs) owns one BepuPhysics simulation and one private buffer pool. The separate [physics library](src/Divine.Engine.Physics/Divine.Engine.Physics.csproj) has no window, renderer or game dependency. Its public API uses engine and .NET types. The [integration tests](tests/Divine.Engine.Tests/PhysicsWorldTests.cs) create bodies and inspect motion through that API.
 
-The host provides a positive `TimeSpan` at construction and decides when to call `Step()`. Each call advances Bepu once using that duration in single-precision seconds and increments `StepCount` on success. The solver uses one substep and eight velocity iterations. The [callbacks](src/Divine.Engine.Physics/SimulationCallbacks.cs) leave velocities unchanged during force integration and allow contact resolution for pairs with at least one dynamic body. There is no gravity or free-motion damping yet.
+The host provides a positive `TimeSpan` at construction and decides when to call `Step()`. Each call advances Bepu once using that duration in single-precision seconds and increments `StepCount` on success. The solver uses one substep and eight velocity iterations. The [callbacks](src/Divine.Engine.Physics/SimulationCallbacks.cs) apply [gravity](#gravity) and allow contact resolution for pairs with at least one dynamic body. Free motion has no damping.
 
 Use each world on one thread. Dispose it with `using` to release the simulation before clearing its pool. Repeated disposal is safe. Stepping a disposed world throws `ObjectDisposedException`. Disposing one world leaves other worlds intact.
 
@@ -296,6 +296,14 @@ The [joint methods](src/Divine.Engine.Physics/PhysicsWorld.Constraints.cs) conne
 The solver corrects errors over simulation steps. Joints use critical damping and a spring frequency capped at the lower of 30 Hz and one quarter of the simulation step rate. Small errors can remain during motion. Use shorter steps for fast motion or long chains.
 
 Each [PhysicsConstraint](src/Divine.Engine.Physics/PhysicsConstraint.cs) exposes its kind, endpoints and lifetime. `ConstraintCount` counts explicit joints only. The world tracks joints by endpoint and removes them from the solver before releasing a body. `RemoveConstraint` returns false for a foreign or already removed joint. World disposal invalidates every joint. Use the owning thread for all operations.
+
+## Gravity
+
+Each [physics world](src/Divine.Engine.Physics/PhysicsWorld.cs) has a uniform `Gravity` vector in world units per second squared. The default is zero. Both the vector and its product with the step duration in seconds must be finite. Assignments after disposal throw `ObjectDisposedException`.
+
+The [velocity callback](src/Divine.Engine.Physics/SimulationCallbacks.cs) adds gravity times the integration interval to dynamic bodies' linear velocities. Acceleration is independent of mass and shape. Gravity leaves angular velocity and prescribed kinematic motion unchanged. Contacts and joints can counteract gravity during the same step. A free body moves using its updated velocity, so smaller steps reduce the position error during a fall.
+
+Changing the vector wakes sleeping groups and resets pending sleep decisions before the next step. Assigning the same value does nothing. The setter leaves positions, velocities, step count and published contact data intact. The [gravity tests](tests/Divine.Engine.Tests/GravityTests.cs) cover changes in flight, sleeping bodies, landing, liftoff and joint release. Spatially varying gravity and attraction between bodies are outside this milestone.
 
 ## Simulation and presentation
 

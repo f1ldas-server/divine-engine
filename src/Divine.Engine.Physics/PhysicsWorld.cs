@@ -15,6 +15,7 @@ public sealed partial class PhysicsWorld : IDisposable
     private readonly BufferPool _pool;
     private readonly Dictionary<BodyHandle, RigidBody> _colliders = [];
     private readonly ContactTracker _tracker;
+    private Vector3 _gravity;
 
     internal Simulation Simulation { get; }
     internal bool IsDisposed { get; private set; }
@@ -34,6 +35,26 @@ public sealed partial class PhysicsWorld : IDisposable
     /// <summary>The number of successfully completed steps.</summary>
     public long StepCount { get; private set; }
 
+    /// <summary>
+    /// Uniform world-space acceleration in distance units per second squared. Defaults to zero.
+    /// Changing it wakes resting bodies. Dynamic bodies respond on the next step.
+    /// </summary>
+    public Vector3 Gravity
+    {
+        get => _gravity;
+        set
+        {
+            ObjectDisposedException.ThrowIf(IsDisposed, this);
+            if (value == _gravity)
+                return;
+
+            // A finite acceleration can still overflow the velocity change for a long step.
+            RigidBody.ValidateVector(value * (float)StepDuration.TotalSeconds, nameof(value));
+            WakeForGravityChange();
+            _gravity = value;
+        }
+    }
+
     public PhysicsWorld(TimeSpan stepDuration)
     {
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(stepDuration, TimeSpan.Zero);
@@ -42,13 +63,30 @@ public sealed partial class PhysicsWorld : IDisposable
         _pool = new BufferPool();
         try
         {
-            Simulation = Simulation.Create(_pool, new ContactCallbacks(_tracker), new PoseCallbacks(),
+            Simulation = Simulation.Create(_pool, new ContactCallbacks(_tracker), new PoseCallbacks(this),
                 new SolveDescription(velocityIterationCount: 8, substepCount: 1));
         }
         catch
         {
             _pool.Clear();
             throw;
+        }
+    }
+
+    private void WakeForGravityChange()
+    {
+        var bodies = Simulation.Bodies;
+        // Set zero is active. Each allocated set after it is a sleeping group of bodies.
+        for (int i = 1; i < bodies.Sets.Length && bodies.ActiveSet.Count < BodyCount; i++)
+            if (bodies.Sets[i].Allocated)
+                Simulation.Awakener.AwakenSet(i);
+
+        // Bepu checks for sleep before applying forces, including on the very next step.
+        ref var active = ref bodies.ActiveSet;
+        for (int i = 0; i < active.Count; i++)
+        {
+            active.Activity[i].SleepCandidate = false;
+            active.Activity[i].TimestepsUnderThresholdCount = 0;
         }
     }
 

@@ -64,7 +64,7 @@ dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~Rig
 
 ## Use collision shapes
 
-Pass a [shape](src/Divine.Engine.Physics/CollisionShape.cs) when creating a body. This headless example sends a ball toward a stationary box whose top is at Y = 0. Gravity is off, so the example sets the velocity directly. The lowest height of the ball's center should be close to its radius of 0.5.
+Pass a [shape](src/Divine.Engine.Physics/CollisionShape.cs) when creating a body. This headless example sends a ball toward a stationary box whose top is at Y = 0. [Gravity](#apply-gravity) defaults to zero, so the example sets the velocity directly. The lowest height of the ball's center should be close to its radius of 0.5.
 
 ```csharp
 using System;
@@ -183,6 +183,35 @@ Supply anchors and hinge axes in world coordinates. Removing either body also re
 
 ```sh
 dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~PhysicsConstraintTests
+```
+
+## Apply gravity
+
+Set `PhysicsWorld.Gravity` to an acceleration in world units per second squared. Each world starts with zero gravity. This [physics library](src/Divine.Engine.Physics/Divine.Engine.Physics.csproj) example uses meters and drops a ball from rest. Its center is about 1.75 meters high after half a second and rests 0.50 meters above the floor after two seconds.
+
+```csharp
+using System;
+using System.Numerics;
+using Divine.Engine.Physics;
+
+using var world = new PhysicsWorld(TimeSpan.FromMilliseconds(10))
+{
+    Gravity = new Vector3(0, -9.81f, 0)
+};
+world.CreateKinematicBody(new Vector3(0, -0.5f, 0), new BoxShape(8, 1, 8));
+var ball = world.CreateDynamicBody(1, new SphereShape(0.5f), new Vector3(0, 3, 0));
+for (int step = 1; step <= 200; step++)
+{
+    world.Step();
+    if (step is 50 or 200)
+        Console.WriteLine($"{ball.Position.Y:F2}");
+}
+```
+
+Changing gravity wakes resting bodies and takes effect on the next step. Set `world.Gravity = Vector3.Zero` to stop acceleration while keeping the current velocity. All dynamic bodies receive the same acceleration. Kinematic bodies follow their assigned velocities. See [gravity behavior](ARCHITECTURE.md#gravity) or run the [gravity tests](tests/Divine.Engine.Tests/GravityTests.cs) from the engine root.
+
+```sh
+dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~GravityTests
 ```
 
 ## Run ECS benchmarks

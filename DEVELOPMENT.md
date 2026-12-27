@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 4, Milestone 6 (constraints) is complete.** [Connect rigid bodies](README.md#connect-rigid-bodies) with distance constraints, distance limits, ball sockets, hinges and welds. Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 4, Milestone 7 (gravity) is complete.** [Apply gravity](README.md#apply-gravity) to the dynamic bodies in a physics world. Read [AGENTS.md](AGENTS.md) before making changes.
 
-Existing callers need no migration. No new packages or game changes. **Phase 4, Milestone 7 (gravity) awaits approval.**
+Gravity defaults to zero. Existing callers need no migration. No new packages or game changes. **Phase 4, Milestone 8 (physics debugging) awaits approval.**
 
 ## Repository contents
 
@@ -12,12 +12,13 @@ Existing callers need no migration. No new packages or game changes. **Phase 4, 
 | [global.json](global.json) | Stable .NET 10 SDK selection |
 | [Engine project](src/Divine.Engine/Divine.Engine.csproj) | Class library with no package or game dependencies |
 | [Physics project](src/Divine.Engine.Physics/Divine.Engine.Physics.csproj) | Headless .NET 10 library containing the BepuPhysics dependency |
-| [Physics world](src/Divine.Engine.Physics/PhysicsWorld.cs) | Fixed interval, explicit steps and simulation resource ownership |
+| [Physics world](src/Divine.Engine.Physics/PhysicsWorld.cs) | Fixed interval, explicit steps, gravity settings and simulation resource ownership |
 | [Rigid bodies](src/Divine.Engine.Physics/RigidBody.cs) | Dynamic and kinematic motion, pose, velocity, impulses and lifetime |
 | [Rigid body tests](tests/Divine.Engine.Tests/RigidBodyTests.cs) | Public API checks for motion, invalid inputs, storage growth, removal and world ownership |
 | [Collision shapes](src/Divine.Engine.Physics/CollisionShape.cs) | Immutable geometry, dimension checks and inertia calculation |
 | [Collision shape tests](tests/Divine.Engine.Tests/CollisionShapeTests.cs) | Impact distances, orientation, inertia, shape reuse and invalid inputs |
-| [Simulation callbacks](src/Divine.Engine.Physics/SimulationCallbacks.cs) | Internal velocity integration and contact policy |
+| [Simulation callbacks](src/Divine.Engine.Physics/SimulationCallbacks.cs) | Gravity integration and contact policy |
+| [Gravity tests](tests/Divine.Engine.Tests/GravityTests.cs) | Free fall, world isolation, kinematic motion, gravity changes, sleep, contacts, joints and validation |
 | [Contact data](src/Divine.Engine.Physics/PhysicsContact.cs) | Public contact geometry, pair phases and events |
 | [Contact tracker](src/Divine.Engine.Physics/ContactTracker.cs) | Per-world point collection and pair history |
 | [Contact tests](tests/Divine.Engine.Tests/PhysicsContactTests.cs) | Geometry, separation, sleeping pairs, handle reuse and read-only views |
@@ -137,6 +138,9 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 ## Verification and limitations
 
+- Phase 4, Milestone 7 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 175 headless tests, 11 OpenGL tests and ECS workload checks. The [gravity example](README.md#apply-gravity) printed `1.75` and `0.50`. Run the eight new cases with `dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~GravityTests`.
+- [Gravity](ARCHITECTURE.md#gravity) is uniform within each world and affects dynamic bodies only. A change wakes sleeping groups and takes effect on the next step. The desktop sample is unchanged.
+
 - Phase 4, Milestone 6 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 167 headless tests, 11 OpenGL tests and ECS workload checks. The [README example](README.md#connect-rigid-bodies) printed `2`. Run the ten new tests with `dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~PhysicsConstraintTests`.
 - [Physics constraints](ARCHITECTURE.md#physics-constraints) use fixed solver settings and correct errors over time. Connected bodies retain collision response. The desktop sample is unchanged.
 
@@ -147,7 +151,7 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 - [Contact reporting](ARCHITECTURE.md#physics-contacts) uses a minimum detection margin of 0.00001 world units. The lists cover the last successful step, exclude separated points and expose geometry sampled before resolution. Copy results to keep them across steps. The desktop sample is unchanged.
 
 - Phase 4, Milestone 3 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 137 headless tests, 11 OpenGL tests and ECS workload checks. The [README example](README.md#use-collision-shapes) measured a minimum ball center height of 0.4976 for a radius of 0.5. Run the eight new tests with `dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~CollisionShapeTests`.
-- Each body accepts one [collision shape](ARCHITECTURE.md#collision-shapes) at creation. The physics tests use the public API exclusively. Gravity remains pending.
+- Each body accepts one [collision shape](ARCHITECTURE.md#collision-shapes) at creation. The physics tests use the public API exclusively.
 
 - Phase 4, Milestone 2 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 129 headless tests, 11 OpenGL tests and ECS workload checks. The [rigid body example](README.md#move-rigid-bodies) printed `4`. Run the eight new tests with `dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~RigidBodyTests`.
 - [Shapeless dynamic bodies](ARCHITECTURE.md#rigid-bodies) use one moment of inertia for all three axes.
@@ -212,7 +216,7 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 If using a downloaded ZIP, extract the updated archive into a fresh folder and run the [sample](README.md#open-the-sample-window) from the directory containing Divine.Engine.slnx.
 
-The constraints branch starts at `0769c94` on `main`, the merge of [raycasts](https://github.com/f1ldas-server/divine-engine/pull/30). The Windows checkout matched GitHub before constraint work began.
+The gravity branch starts at `81382b6` on `main`, the merge of [constraints](https://github.com/f1ldas-server/divine-engine/pull/31). The Windows checkout matched GitHub before gravity work began.
 
 Before resuming, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
 
