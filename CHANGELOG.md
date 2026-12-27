@@ -4,6 +4,8 @@
 
 ### Added
 
+- Set uniform gravity per physics world. Gravity defaults to zero. Changing it wakes resting bodies and affects dynamic motion on the next step.
+
 - Connect rigid bodies with fixed distances, distance limits, ball-and-socket joints, hinges and welds. Removing a body releases all of its joints.
 
 - Cast rays against shaped bodies. Query the nearest hit or all hits in distance order, optionally ignoring one body.

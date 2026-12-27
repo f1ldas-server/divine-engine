@@ -7,20 +7,25 @@ using BepuUtilities;
 
 namespace Divine.Engine.Physics;
 
-internal readonly struct PoseCallbacks : IPoseIntegratorCallbacks
+internal struct PoseCallbacks(PhysicsWorld world) : IPoseIntegratorCallbacks
 {
+    private Vector3Wide _gravityDelta;
+
     public AngularIntegrationMode AngularIntegrationMode => AngularIntegrationMode.Nonconserving;
     public bool AllowSubstepsForUnconstrainedBodies => false;
     public bool IntegrateVelocityForKinematics => false;
 
     public void Initialize(Simulation simulation) { }
-    public void PrepareForIntegration(float dt) { }
+    public void PrepareForIntegration(float dt) =>
+        Vector3Wide.Broadcast(world.Gravity * dt, out _gravityDelta);
 
     public void IntegrateVelocity(Vector<int> bodyIndices, Vector3Wide position, QuaternionWide orientation,
         BodyInertiaWide localInertia, Vector<int> integrationMask, int workerIndex, Vector<float> dt,
         ref BodyVelocityWide velocity)
     {
-        // Bepu integrates poses from velocity. This world applies no gravity or damping.
+        // Keep kinematic velocities intact even during bounds prediction in a mixed bundle.
+        Vector3Wide.ConditionalSelect(integrationMask, velocity.Linear + _gravityDelta, velocity.Linear,
+            out velocity.Linear);
     }
 }
 
