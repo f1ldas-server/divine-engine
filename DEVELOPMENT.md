@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 3, Milestone 7 (serialization) is complete.** The headless core can [save and load ECS data](README.md#save-and-load-ecs-data) with references between entities. Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 3, Milestone 8 (benchmarks) completes the entity component system phase.** See the [benchmark results](BENCHMARKS.md) and [run instructions](README.md#run-ecs-benchmarks). Read [AGENTS.md](AGENTS.md) before making changes.
 
-Serialization is opt-in. Existing registries and settings need no migration. No new packages or game changes. **Phase 3, Milestone 8 (benchmarks) awaits approval.**
+The benchmark project leaves the engine libraries, desktop sample and game unchanged. **Phase 4, Milestone 1 (BepuPhysics v2 integration) awaits approval.**
 
 ## Repository contents
 
@@ -11,6 +11,11 @@ Serialization is opt-in. Existing registries and settings need no migration. No 
 | [Divine.Engine.slnx](Divine.Engine.slnx) | Visual Studio and CLI solution |
 | [global.json](global.json) | Stable .NET 10 SDK selection |
 | [Engine project](src/Divine.Engine/Divine.Engine.csproj) | Class library with no package or game dependencies |
+| [Benchmark project](benchmarks/Divine.Engine.Benchmarks/Divine.Engine.Benchmarks.csproj) and [runner](benchmarks/Divine.Engine.Benchmarks/Program.cs) | Headless .NET 10 measurements and command-line options |
+| [Registry benchmarks](benchmarks/Divine.Engine.Benchmarks/RegistryBenchmarks.cs) | Entity creation and turnover, components, queries, scheduled updates and snapshots |
+| [System benchmarks](benchmarks/Divine.Engine.Benchmarks/SystemBenchmarks.cs) | Chain construction, cached dispatch and lifecycle callbacks |
+| [Workload checks](benchmarks/Divine.Engine.Benchmarks/WorkloadChecks.cs) | Untimed CI checks at both population sizes and both system counts |
+| [BENCHMARKS.md](BENCHMARKS.md) | Reproduction steps, measurement boundaries and Windows baseline |
 | [Registry serializer](src/Divine.Engine/Ecs/EntityRegistrySerializer.cs) | Named component types, versioned JSON, snapshot references, streams and files |
 | [Serialization tests](tests/Divine.Engine.Tests/EntityRegistrySerializerTests.cs) | Round trips, reference remapping, rejected inputs, file preservation and batched output |
 | [File replacement](src/Divine.Engine/AtomicFile.cs) | Shared write, flush and replacement for configuration and ECS snapshots |
@@ -88,7 +93,7 @@ The core library targets `net10.0` and sets its initial version to **0.1.0**. No
 
 The desktop library targets `net10.0` and uses OpenTK.Windowing.Desktop and OpenTK.Graphics 4.9.4. StbImageSharp 2.30.16 decodes trusted images in the desktop library. The sample references the desktop library. From the repository root, run `dotnet run --project samples/Divine.Window --configuration Release` on a desktop with OpenGL 3.3 core support.
 
-The test project uses Microsoft.NET.Test.Sdk 18.0.1 with MSTest.TestFramework and MSTest.TestAdapter 4.0.2. These packages stay in the test project. The following systems are planned.
+The test project uses Microsoft.NET.Test.Sdk 18.0.1 with MSTest.TestFramework and MSTest.TestAdapter 4.0.2. These packages stay in the test project. Only the benchmark executable references [BenchmarkDotNet 0.15.8](https://www.nuget.org/packages/BenchmarkDotNet/0.15.8). The following systems are planned.
 
 | Area | Planned technology |
 | --- | --- |
@@ -109,9 +114,13 @@ Run `python3 .github/check_docs.py` from the repository root with Python 3.9 or 
 
 CI restores [Divine.Engine.slnx](Divine.Engine.slnx), builds Release and runs VSTest without rebuilding. Keep all projects in the solution. Mark GPU-dependent tests with the `GPU` value for `Category` or `TestCategory` and run them separately on suitable hardware. See the [README](README.md) for local commands.
 
+The benchmark step runs `dotnet run --project benchmarks/Divine.Engine.Benchmarks -c Release --no-build -- --verify`. A wrong result fails CI. Run the timed suite separately on an idle machine.
+
 The separate desktop step runs the GPU tests and then the built sample under Xvfb with Mesa software OpenGL. The sample check uses the Ubuntu system Python with python3-xlib and a 24-bit X11 display. It samples the triangle and background before and after a resize, then verifies three gem facets, the sunset on both shapes and the return to the original triangle. The 3D check samples visible cube faces, resizes the window, zooms, orbits, resets and switches back to 2D. It also checks light colors, shadow toggling, colored light inside a shadow, movement, reset, material changes and restoration of the sunset on the triangle. The tower check compares full frames for all four instancing and culling combinations. It repeats the instancing comparison in portrait mode with fewer visible towers. The globe check switches to full detail, verifies all three detail colors while zooming and checks the triangle counts before and after a camera reset. See the [CI workflow](.github/workflows/ci.yml) for the exact commands.
 
 ## Verification and limitations
+
+- Phase 3, Milestone 8 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 115 headless tests, 11 OpenGL tests and the benchmark workload checks. All 24 timed cases finished. The [Windows baseline](BENCHMARKS.md) records medians, managed allocations and short iteration warnings. Repeat measurements on the same machine before judging performance changes.
 
 - Phase 3, Milestone 7 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 115 headless tests and 11 OpenGL tests. The README example printed `Planet`. Run the eight new tests with `dotnet test Divine.Engine.slnx -c Release --filter FullyQualifiedName~EntityRegistrySerializerTests`.
 - [ECS snapshots](ARCHITECTURE.md#ecs-snapshots) use System.Text.Json and explicit component names. Loads parse the full document and build a fresh registry. Recreate runtime systems and queries after loading. The version 1 reader rejects unknown formats. The 10,000-entity write test checks batching and correctness, without timing the operation.
@@ -168,7 +177,7 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 If using a downloaded ZIP, extract the updated archive into a fresh folder and run the [sample](README.md#open-the-sample-window) from the directory containing Divine.Engine.slnx.
 
-The ECS serialization branch starts at `02dc537` on `main`, the merge of [lifecycle](https://github.com/f1ldas-server/divine-engine/pull/23). The Windows checkout matched GitHub before serialization work began.
+The ECS benchmark branch starts at `b5fd072` on `main`, the merge of [serialization](https://github.com/f1ldas-server/divine-engine/pull/24). The Windows checkout matched GitHub before benchmark work began.
 
 Before resuming, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
 

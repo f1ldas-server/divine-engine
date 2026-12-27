@@ -51,6 +51,9 @@ jobs:
             dotnet test "./$target" --configuration Release --no-build --filter 'Category!=GPU&TestCategory!=GPU'
           done
 
+      - name: Verify ECS benchmark workloads without timing
+        run: dotnet run --project benchmarks/Divine.Engine.Benchmarks -c Release --no-build -- --verify
+
       - name: Test shaders and the window on a virtual display
         timeout-minutes: 3
         env:

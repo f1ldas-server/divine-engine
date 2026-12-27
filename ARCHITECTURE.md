@@ -6,7 +6,7 @@ Divine Engine will provide reusable rendering, physics, input, audio, assets, si
 
 ## Project boundary
 
-[Divine.Engine.slnx](Divine.Engine.slnx) groups the core and desktop libraries under `src`, the window launcher under `samples` and tests under `tests`. The SDK builds `Divine.Engine.dll` with the version defined in its project file. The core library has no package dependencies. The test project references both libraries and owns the test packages. Only tests marked `GPU` require a display.
+[Divine.Engine.slnx](Divine.Engine.slnx) groups the core and desktop libraries under `src`, the window launcher under `samples`, tests under `tests` and performance measurements under `benchmarks`. The SDK builds `Divine.Engine.dll` with the version defined in its project file. The core library has no package dependencies. The test project references both libraries and owns the test packages. Only tests marked `GPU` require a display.
 
 ## Application lifecycle
 
@@ -251,3 +251,5 @@ Expose engine services through a public C# API. Keep OpenGL calls inside renderi
 Use an adjacent project reference for local integration once projects exist. For reproducible builds, the game records the exact tested engine commit. Document migration steps for breaking API changes. Validate engine changes first, then test the game against that revision.
 
 Keep headless logic tests separate from checks that need an OpenGL context or physical GPU. Profile on the target laptop before committing to performance budgets.
+
+The [ECS benchmarks](BENCHMARKS.md) use the public core API. The standalone executable owns the BenchmarkDotNet dependency. Timed runs report complete batch costs. CI runs [workload checks](benchmarks/Divine.Engine.Benchmarks/WorkloadChecks.cs) to verify populations, component values and callback order independently of machine speed.

@@ -52,7 +52,13 @@ Complete one approved milestone at a time. Stop for approval before moving on.
 | 5 | Scheduling | Complete |
 | 6 | Lifecycle | Complete |
 | 7 | Serialization | Complete |
-| 8 | Benchmarks | Awaiting approval |
+| 8 | [Benchmarks](BENCHMARKS.md) | Complete |
+
+## Phase 4 - Physics
+
+| Milestone | Work | Status |
+| --- | --- | --- |
+| 1 | BepuPhysics v2 integration | Awaiting approval |
 
 ## Engine phases
 
