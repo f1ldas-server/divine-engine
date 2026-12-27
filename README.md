@@ -152,6 +152,39 @@ Use a nonzero direction and a positive maximum distance in world units. The worl
 dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~RaycastTests
 ```
 
+## Connect rigid bodies
+
+Use the [physics library](src/Divine.Engine.Physics/Divine.Engine.Physics.csproj) to join two distinct bodies in the same world. At least one must be dynamic. This example starts a body four units from a stationary pivot. After 60 steps the distance is approximately two units.
+
+```csharp
+using System;
+using System.Numerics;
+using Divine.Engine.Physics;
+
+using var world = new PhysicsWorld(TimeSpan.FromMilliseconds(10));
+var pivot = world.CreateKinematicBody();
+var weight = world.CreateDynamicBody(1, 1, 4 * Vector3.UnitX);
+var link = world.CreateDistanceConstraint(pivot, weight, distance: 2);
+for (int i = 0; i < 60; i++)
+    world.Step();
+Console.WriteLine(Vector3.Distance(pivot.Position, weight.Position));
+world.RemoveConstraint(link);
+```
+
+| Method on `PhysicsWorld` | Motion |
+| --- | --- |
+| `CreateDistanceConstraint(a, b, distance)` | Maintains a target distance between centers |
+| `CreateDistanceLimit(a, b, minimum, maximum)` | Allows slack within a range. Use zero minimum for a tether |
+| `CreateBallSocket(a, b, anchor)` | Holds the anchor together while allowing rotation in any direction |
+| `CreateHinge(a, b, anchor, axis)` | Allows rotation around a single axis through the anchor |
+| `CreateWeld(a, b)` | Preserves the current relative position and orientation |
+
+Supply anchors and hinge axes in world coordinates. Removing either body also removes its joints. Check `link.IsAlive` before using a stored joint. Connected bodies with shapes can still collide. See [constraint behavior](ARCHITECTURE.md#physics-constraints) and run the [joint tests](tests/Divine.Engine.Tests/PhysicsConstraintTests.cs) from the engine root.
+
+```sh
+dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~PhysicsConstraintTests
+```
+
 ## Run ECS benchmarks
 
 From the engine root, run the [headless benchmark project](benchmarks/Divine.Engine.Benchmarks/Divine.Engine.Benchmarks.csproj) in Release without a debugger.

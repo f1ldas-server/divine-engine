@@ -241,7 +241,7 @@ Save on the owning thread while the registry is stable. The writer batches outpu
 
 [PhysicsWorld](src/Divine.Engine.Physics/PhysicsWorld.cs) owns one BepuPhysics simulation and one private buffer pool. The separate [physics library](src/Divine.Engine.Physics/Divine.Engine.Physics.csproj) has no window, renderer or game dependency. Its public API uses engine and .NET types. The [integration tests](tests/Divine.Engine.Tests/PhysicsWorldTests.cs) create bodies and inspect motion through that API.
 
-The host provides a positive `TimeSpan` at construction and decides when to call `Step()`. Each call advances Bepu once using that duration in single-precision seconds and increments `StepCount` on success. The solver uses one substep and eight velocity iterations. The [callbacks](src/Divine.Engine.Physics/SimulationCallbacks.cs) leave velocities unchanged during force integration and allow contact resolution for pairs with at least one dynamic body. There is no gravity or damping yet.
+The host provides a positive `TimeSpan` at construction and decides when to call `Step()`. Each call advances Bepu once using that duration in single-precision seconds and increments `StepCount` on success. The solver uses one substep and eight velocity iterations. The [callbacks](src/Divine.Engine.Physics/SimulationCallbacks.cs) leave velocities unchanged during force integration and allow contact resolution for pairs with at least one dynamic body. There is no gravity or free-motion damping yet.
 
 Use each world on one thread. Dispose it with `using` to release the simulation before clearing its pool. Repeated disposal is safe. Stepping a disposed world throws `ObjectDisposedException`. Disposing one world leaves other worlds intact.
 
@@ -284,6 +284,18 @@ Use a finite origin, a finite nonzero direction and a finite positive maximum di
 - `Raycast` shortens the search as closer hits arrive. On a miss it returns false and sets the output to the default value. Read the output only on success.
 - `RaycastAll` returns a caller-owned array sorted nearest first, with one result per hit body and an empty array on a miss. Both queries break equal-distance ties by internal handle. This order can change when a body is replaced.
 - A [RaycastHit](src/Divine.Engine.Physics/RaycastHit.cs) captures distance, position and outward normal at query time. A ray starting inside a body reports zero distance at the origin with a zero normal. The body reference remains live until removal or world disposal. Check `IsAlive` before using a stored hit to access the body's current pose.
+
+## Physics constraints
+
+The [joint methods](src/Divine.Engine.Physics/PhysicsWorld.Constraints.cs) connect two different live bodies in one world. At least one must be dynamic. A stationary kinematic body can serve as a pivot. Shapes are optional. Adding a joint leaves normal collision filtering in effect, so avoid joint targets that force solid shapes to overlap.
+
+- A distance constraint targets a positive center-to-center distance. A distance limit allows free travel between a nonnegative minimum and a strictly greater maximum. Distances must be finite.
+- Ball sockets and hinges convert a world-space anchor into a local offset on each body at creation. Hinges also normalize the supplied nonzero world axis and store it in each local frame. The joint follows the bodies as they move.
+- A weld captures the second body's position and orientation relative to the first. Moving the first body changes the target pose of the second.
+
+The solver corrects errors over simulation steps. Joints use critical damping and a spring frequency capped at the lower of 30 Hz and one quarter of the simulation step rate. Small errors can remain during motion. Use shorter steps for fast motion or long chains.
+
+Each [PhysicsConstraint](src/Divine.Engine.Physics/PhysicsConstraint.cs) exposes its kind, endpoints and lifetime. `ConstraintCount` counts explicit joints only. The world tracks joints by endpoint and removes them from the solver before releasing a body. `RemoveConstraint` returns false for a foreign or already removed joint. World disposal invalidates every joint. Use the owning thread for all operations.
 
 ## Simulation and presentation
 

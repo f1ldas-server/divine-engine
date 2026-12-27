@@ -4,6 +4,8 @@
 
 ### Added
 
+- Connect rigid bodies with fixed distances, distance limits, ball-and-socket joints, hinges and welds. Removing a body releases all of its joints.
+
 - Cast rays against shaped bodies. Query the nearest hit or all hits in distance order, optionally ignoring one body.
 
 - Read contact points and per-pair begin, persist and end events after each physics step. Resting pairs retain their contacts while asleep.

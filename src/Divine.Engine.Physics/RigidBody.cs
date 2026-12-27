@@ -19,6 +19,7 @@ public sealed class RigidBody
     }
 
     public bool IsAlive => _world is { IsDisposed: false };
+    internal bool BelongsTo(PhysicsWorld world) => _world == world;
     internal bool IsSleeping => IsAlive && !Reference.Awake;
     public bool IsKinematic => Mass is null;
 
