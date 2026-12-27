@@ -1,5 +1,6 @@
 using System.Numerics;
 using BepuPhysics;
+using BepuPhysics.Collidables;
 using BepuUtilities;
 using BepuUtilities.Memory;
 
@@ -53,14 +54,35 @@ public sealed class PhysicsWorld : IDisposable
             InverseMass = inverseMass,
             InverseInertiaTensor = new Symmetric3x3 { XX = inverseMoment, YY = inverseMoment, ZZ = inverseMoment }
         };
-        return AddBody(position, inertia, mass, momentOfInertia);
+        return AddBody(position, inertia, mass, new Vector3(momentOfInertia), null);
+    }
+
+    /// <summary>Create a dynamic body with local inertia determined by its shape and mass.</summary>
+    public RigidBody CreateDynamicBody(float mass, CollisionShape shape, Vector3 position = default)
+    {
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        ArgumentNullException.ThrowIfNull(shape);
+        InvertPositive(mass, nameof(mass));
+        var inertia = shape.ComputeInertia(mass);
+        var tensor = inertia.InverseInertiaTensor;
+        var moments = new Vector3(InvertPositive(tensor.XX, nameof(shape)),
+            InvertPositive(tensor.YY, nameof(shape)), InvertPositive(tensor.ZZ, nameof(shape)));
+        return AddBody(position, inertia, mass, moments, shape);
     }
 
     /// <summary>Create a shapeless body driven by prescribed velocities, unaffected by impulses.</summary>
     public RigidBody CreateKinematicBody(Vector3 position = default)
     {
         ObjectDisposedException.ThrowIf(IsDisposed, this);
-        return AddBody(position, default, null, null);
+        return AddBody(position, default, null, null, null);
+    }
+
+    /// <summary>Create a collision surface that follows its prescribed motion.</summary>
+    public RigidBody CreateKinematicBody(Vector3 position, CollisionShape shape)
+    {
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        ArgumentNullException.ThrowIfNull(shape);
+        return AddBody(position, default, null, null, shape);
     }
 
     private static float InvertPositive(float value, string name)
@@ -71,7 +93,8 @@ public sealed class PhysicsWorld : IDisposable
         return inverse;
     }
 
-    private RigidBody AddBody(Vector3 position, BodyInertia inertia, float? mass, float? momentOfInertia)
+    private RigidBody AddBody(Vector3 position, BodyInertia inertia, float? mass, Vector3? moments,
+        CollisionShape? shape)
     {
         RigidBody.ValidateVector(position, nameof(position));
         var description = new BodyDescription
@@ -81,9 +104,23 @@ public sealed class PhysicsWorld : IDisposable
             // Free bodies must keep moving even when their prescribed speed is very small.
             Activity = new BodyActivityDescription(0)
         };
-        var handle = Simulation.Bodies.Add(description);
+        // Each body owns its registration, even when callers reuse the geometry.
+        var index = shape?.Register(Simulation.Shapes) ?? default;
+        BodyHandle handle;
+        try
+        {
+            if (index.Exists)
+                description.Collidable = new CollidableDescription(index);
+            handle = Simulation.Bodies.Add(description);
+        }
+        catch
+        {
+            if (index.Exists)
+                Simulation.Shapes.Remove(index);
+            throw;
+        }
         BodyCount++;
-        return new RigidBody(this, handle, mass, momentOfInertia);
+        return new RigidBody(this, handle, mass, moments, shape);
     }
 
     /// <summary>Remove a live body. Returns false for a removed body or one from another world.</summary>

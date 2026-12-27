@@ -8,6 +8,5 @@
 
   <ItemGroup>
     <PackageReference Include="BepuPhysics" Version="2.4.0" />
-    <InternalsVisibleTo Include="Divine.Engine.Tests" />
   </ItemGroup>
 </Project>

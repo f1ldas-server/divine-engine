@@ -1,6 +1,4 @@
 using System.Numerics;
-using BepuPhysics;
-using BepuPhysics.Collidables;
 using Divine.Engine.Physics;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -38,10 +36,10 @@ public sealed class PhysicsWorldTests
         var body = AddSphere(world, Vector3.Zero, velocity);
 
         world.Step();
-        Assert.AreEqual(velocity * 0.125f, body.Pose.Position);
+        Assert.AreEqual(velocity * 0.125f, body.Position);
         world.Step();
-        Assert.AreEqual(velocity * 0.25f, body.Pose.Position);
-        Assert.AreEqual(velocity, body.Velocity.Linear);
+        Assert.AreEqual(velocity * 0.25f, body.Position);
+        Assert.AreEqual(velocity, body.LinearVelocity);
     }
 
     [TestMethod]
@@ -54,9 +52,9 @@ public sealed class PhysicsWorldTests
         for (int i = 0; i < 100; i++)
             world.Step();
 
-        Assert.IsGreaterThan(0.99f, right.Pose.Position.X - left.Pose.Position.X);
-        Assert.IsGreaterThan(-0.75f, left.Pose.Position.X);
-        Assert.IsLessThan(0.75f, right.Pose.Position.X);
+        Assert.IsGreaterThan(0.99f, right.Position.X - left.Position.X);
+        Assert.IsGreaterThan(-0.75f, left.Position.X);
+        Assert.IsLessThan(0.75f, right.Position.X);
     }
 
     [TestMethod]
@@ -69,11 +67,11 @@ public sealed class PhysicsWorldTests
             AddSphere(first, Vector3.Zero, Vector3.UnitY);
             first.Step();
             Assert.AreEqual(0L, second.StepCount);
-            Assert.AreEqual(Vector3.Zero, body.Pose.Position);
+            Assert.AreEqual(Vector3.Zero, body.Position);
         }
 
         second.Step();
-        Assert.AreEqual(0.25f, body.Pose.Position.X);
+        Assert.AreEqual(0.25f, body.Position.X);
     }
 
     [TestMethod]
@@ -87,14 +85,10 @@ public sealed class PhysicsWorldTests
         Assert.AreEqual(1L, world.StepCount);
     }
 
-    // Keep the backend fixture private until the engine has a public rigid body API.
-    private static BodyReference AddSphere(PhysicsWorld world, Vector3 position, Vector3 velocity)
+    private static RigidBody AddSphere(PhysicsWorld world, Vector3 position, Vector3 velocity)
     {
-        var simulation = world.Simulation;
-        var sphere = new Sphere(0.5f);
-        var handle = simulation.Bodies.Add(BodyDescription.CreateDynamic(
-            new RigidPose(position), new BodyVelocity(velocity), sphere.ComputeInertia(1),
-            new CollidableDescription(simulation.Shapes.Add(sphere), 0.1f), new BodyActivityDescription(0.01f)));
-        return simulation.Bodies.GetBodyReference(handle);
+        var body = world.CreateDynamicBody(1, new SphereShape(0.5f), position);
+        body.LinearVelocity = velocity;
+        return body;
     }
 }

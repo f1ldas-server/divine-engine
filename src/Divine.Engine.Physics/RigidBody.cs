@@ -9,12 +9,13 @@ public sealed class RigidBody
     private PhysicsWorld? _world;
     private readonly BodyHandle _handle;
 
-    internal RigidBody(PhysicsWorld world, BodyHandle handle, float? mass, float? momentOfInertia)
+    internal RigidBody(PhysicsWorld world, BodyHandle handle, float? mass, Vector3? moments, CollisionShape? shape)
     {
         _world = world;
         _handle = handle;
         Mass = mass;
-        MomentOfInertia = momentOfInertia;
+        PrincipalMomentsOfInertia = moments;
+        Shape = shape;
     }
 
     public bool IsAlive => _world is { IsDisposed: false };
@@ -23,8 +24,15 @@ public sealed class RigidBody
     /// <summary>Translational mass, or null for a kinematic body.</summary>
     public float? Mass { get; }
 
-    /// <summary>Uniform rotational inertia, or null for a kinematic body.</summary>
-    public float? MomentOfInertia { get; }
+    /// <summary>Geometry fixed at creation, or null for a shapeless body.</summary>
+    public CollisionShape? Shape { get; }
+
+    /// <summary>Moments around the local X, Y and Z axes, or null for a kinematic body.</summary>
+    public Vector3? PrincipalMomentsOfInertia { get; }
+
+    /// <summary>Uniform rotational inertia, or null for a kinematic body or unequal moments.</summary>
+    public float? MomentOfInertia =>
+        PrincipalMomentsOfInertia is { } m && m.X == m.Y && m.Y == m.Z ? m.X : null;
 
     private BodyReference Reference
     {
@@ -40,9 +48,12 @@ public sealed class RigidBody
         if (_world != world)
             return false;
 
+        var shape = Reference.Collidable.Shape;
         world.Simulation.Bodies.Remove(_handle);
         // Bepu can give the same handle to the next body.
         _world = null;
+        if (shape.Exists)
+            world.Simulation.Shapes.Remove(shape);
         return true;
     }
 
@@ -55,6 +66,7 @@ public sealed class RigidBody
             ValidateVector(value, nameof(value));
             body.Awake = true;
             body.Pose.Position = value;
+            body.UpdateBounds();
         }
     }
 
@@ -70,6 +82,7 @@ public sealed class RigidBody
                 throw new ArgumentOutOfRangeException(nameof(value));
             body.Awake = true;
             body.Pose.Orientation = Quaternion.Normalize(value);
+            body.UpdateBounds();
         }
     }
 
