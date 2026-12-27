@@ -4,6 +4,8 @@
 
 ### Added
 
+- Read contact points and per-pair begin, persist and end events after each physics step. Resting pairs retain their contacts while asleep.
+
 - Reusable sphere, box, capsule and cylinder collision shapes. Dynamic bodies can derive rotational inertia from geometry and mass.
 
 - Dynamic and kinematic rigid bodies with editable poses and velocities, linear and angular impulses for dynamic bodies, and safe removal.

@@ -241,7 +241,7 @@ Save on the owning thread while the registry is stable. The writer batches outpu
 
 [PhysicsWorld](src/Divine.Engine.Physics/PhysicsWorld.cs) owns one BepuPhysics simulation and one private buffer pool. The separate [physics library](src/Divine.Engine.Physics/Divine.Engine.Physics.csproj) has no window, renderer or game dependency. Its public API uses engine and .NET types. The [integration tests](tests/Divine.Engine.Tests/PhysicsWorldTests.cs) create bodies and inspect motion through that API.
 
-The host provides a positive `TimeSpan` at construction and decides when to call `Step()`. Each call advances Bepu once using that duration in single-precision seconds and increments `StepCount` on success. The solver uses one substep and eight velocity iterations. The [callbacks](src/Divine.Engine.Physics/SimulationCallbacks.cs) leave velocities unchanged during force integration and allow contact resolution for pairs with at least one dynamic body. There is no gravity, damping or public contact API yet.
+The host provides a positive `TimeSpan` at construction and decides when to call `Step()`. Each call advances Bepu once using that duration in single-precision seconds and increments `StepCount` on success. The solver uses one substep and eight velocity iterations. The [callbacks](src/Divine.Engine.Physics/SimulationCallbacks.cs) leave velocities unchanged during force integration and allow contact resolution for pairs with at least one dynamic body. There is no gravity or damping yet.
 
 Use each world on one thread. Dispose it with `using` to release the simulation before clearing its pool. Repeated disposal is safe. Stepping a disposed world throws `ObjectDisposedException`. Disposing one world leaves other worlds intact.
 
@@ -263,7 +263,17 @@ Each body registers its own primitive in its world's shape store. It is safe to 
 
 For dynamic bodies Bepu computes the inverse inertia tensor from geometry and mass. `PrincipalMomentsOfInertia` gives the moments around local X, Y and Z. The scalar `MomentOfInertia` is available only when all three are equal. Both properties are null on kinematic bodies.
 
-The [collision tests](tests/Divine.Engine.Tests/CollisionShapeTests.cs) measure closest approach during an impact. Solver corrections can cause small overlaps and rebound. Use a short step relative to travel speed and object size. Public contact reporting is a later milestone.
+The [collision tests](tests/Divine.Engine.Tests/CollisionShapeTests.cs) measure closest approach during an impact. Solver corrections can cause small overlaps and rebound. Use a short step relative to travel speed and object size.
+
+## Physics contacts
+
+The [contact tracker](src/Divine.Engine.Physics/ContactTracker.cs) collects points on the simulation thread during collision detection. It publishes the [results](src/Divine.Engine.Physics/PhysicsContact.cs) when `Step()` succeeds. Coordinates describe the bodies before the solver updates their poses. Read the lists after each step on the owning thread. They are empty before the first step and cleared on disposal. They retain no event history across steps.
+
+Both bodies must have shapes and at least one must be dynamic. A minimum detection margin of 0.00001 world units lets Bepu inspect stationary shapes at exact tangency. Negative depths indicate a gap and are excluded from reports. A predicted collision may affect velocity before the engine reports touching. A sleeping pair retains its previous points while both bodies remain asleep.
+
+- `Contacts` contains every reported point. The normal points from `BodyA` to `BodyB` in world space. Pair order is stable for the bodies' lifetimes. List order is unspecified.
+- `ContactEvents` contains one event per pair present in either of the last two steps. A new pair reports `Began`. A continuing pair reports `Persisted` even if individual points change. Each uses the current deepest point. A pair that disappears reports `Ended` once with its previous deepest point.
+- Moving or removing a body leaves the last completed step's data intact. Removal ends the pair on the next step. The tracker keys pairs by body object identity so a replacement using a recycled handle starts a new contact. Copied records retain the original body references. Inspect `IsAlive` before using those bodies.
 
 ## Simulation and presentation
 
