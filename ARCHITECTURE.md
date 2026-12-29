@@ -315,6 +315,23 @@ Changing the vector wakes sleeping groups and resets pending sleep decisions bef
 
 The [sample controller](samples/Divine.Window/PhysicsDemo.cs) advances its own world in 10 ms steps using elapsed time, accepting at most 100 ms per update after stalls. Switching views or losing focus suspends the clock. The [viewer](samples/Divine.Window/PhysicsView.cs) projects the selected lines orthographically and batches the strokes and labels through one instanced quad draw. It shows hidden edges and has no simulation clock. The desktop and physics libraries remain independent.
 
+## Terrain noise
+
+[TerrainNoise](src/Divine.Engine/Terrain/TerrainNoise.cs) provides immutable, double-precision value noise in the core library. Sampling has no mutable random state or graphics dependency. Workers can share an instance and evaluate positions in any order. The [reference tests](tests/Divine.Engine.Tests/TerrainNoiseTests.cs) pin representative values and compare independent samplers.
+
+Each octave uses the signed 32-bit seed and octave index to choose a separate field. Integer lattice coordinates select corner values through fixed unsigned arithmetic. Flooring handles negative coordinates. Quintic interpolation blends adjacent corners. The weighted average lies in [−1, 1]. `Sample2D(x, y)` is the Z = 0 plane of `Sample3D`.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| Frequency | 1 | Positive finite lattice cells per world unit in the first octave |
+| Octaves | 1 | Number of layers, from 1 through 16 |
+| Lacunarity | 2 | Frequency multiplier per layer, finite and at least 1 |
+| Persistence | 0.5 | Weight multiplier per layer, greater than 0 and at most 1 |
+
+Every octave frequency must remain finite. Each coordinate scaled by the highest frequency must have magnitude below 2^52. Invalid inputs throw `ArgumentOutOfRangeException`. To match adjacent regions, sample identical global coordinates along shared edges. Treat changes to the algorithm or settings as changes to generated worlds.
+
+The [F4 preview](samples/Divine.Window/NoiseDemo.cs) samples a rotated 1200 × 540 grid at base frequency 1/180 and persistence 0.57. Two texture channels store a 16-bit height. The shader displays grayscale or derives contours and lighting from neighboring samples. The preview has no terrain mesh, collision or streaming. The existing globe uses its own illustrative shader.
+
 ## Simulation and presentation
 
 - The simulation owns time and authoritative state. Pause, time acceleration and fixed steps belong to the simulation clock. Camera movement and frame rate must not advance the world.

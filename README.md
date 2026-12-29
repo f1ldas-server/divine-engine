@@ -16,6 +16,37 @@ dotnet test Divine.Engine.slnx --configuration Release --no-build --filter "Cate
 
 On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests** on a desktop with OpenGL 3.3 support. To run just the graphics tests from the command line, use `dotnet test Divine.Engine.slnx -c Release --no-build --filter "TestCategory=GPU"`. Eight small test windows open and close automatically.
 
+## Preview terrain noise
+
+Press **F4** in the [sample window](#open-the-sample-window) or start the preview directly from the repository root.
+
+```sh
+dotnet run --project samples/Divine.Window -c Release -- --noise
+```
+
+The preview starts at seed 42 with seven octaves. Each octave adds finer detail. Dark blue indicates low values and pale gold indicates high values. The contours and lighting help reveal slopes on the flat map.
+
+| Key | Action |
+| --- | --- |
+| Left / Right | Previous or next seed, wrapping between 0000 and 9999 |
+| Down / Up | Remove or add an octave, from 1 to 8 |
+| Space | Switch between shaded relief and grayscale for the same field |
+| R | Restore seed 42, seven octaves and shaded relief |
+| F4 | Return to the standard sample |
+
+Use [TerrainNoise](src/Divine.Engine/Terrain/TerrainNoise.cs) from the core library without a window. This example samples a height field and a point in a volume. It prints approximately `0.3661` and `0.2151`.
+
+```csharp
+using System;
+using Divine.Engine.Terrain;
+
+var noise = new TerrainNoise(seed: 42, frequency: 0.25, octaves: 5);
+Console.WriteLine($"{noise.Sample2D(1.125, -2.5):F4}");
+Console.WriteLine($"{noise.Sample3D(1.125, -2.5, 4.75):F4}");
+```
+
+Samples range from −1 to 1. Use the same seed, settings and world coordinates to reproduce a value. Lower the frequency for larger features. Raise persistence to give finer detail more weight. See [noise settings and limits](ARCHITECTURE.md#terrain-noise) and run the [noise tests](tests/Divine.Engine.Tests/TerrainNoiseTests.cs) with `dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~TerrainNoiseTests`.
+
 ## Run headless physics
 
 Run the [physics integration tests](tests/Divine.Engine.Tests/PhysicsWorldTests.cs) from the engine root. They check motion, a two-sphere impact and world lifetime without opening a window.
@@ -419,7 +450,7 @@ dotnet run --project samples/Divine.Window --configuration Release
 
 In Visual Studio, right-click **Divine.Window** in Solution Explorer, choose **Set as Startup Project**, then press **Ctrl+F5**.
 
-Press **F3** to [inspect physics](#inspect-physics). Press it again to return.
+Press **F3** to [inspect physics](#inspect-physics) or **F4** to [preview terrain noise](#preview-terrain-noise). Press the same key again to return.
 
 The [sample](samples/Divine.Window/Program.cs) opens by default in a resizable **Divine Engine** window with a 1280 × 720 client area. Look for a triangle with a cyan tip and blue and pink corners on a dark navy background. Resize the window from landscape to portrait. The triangle should keep its shape. Press **M** to see a faceted blue and purple gem. Press **T** to toggle the sunset texture. Press **M** again to restore the triangle with the same texture setting. Minimize and restore the window, then use the title bar's close button. The process should exit cleanly.
 

@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 4 is complete.** Milestone 8 adds [physics debugging](README.md#inspect-physics) through a headless line API and an interactive sample. Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 5, Milestone 1 (noise) is complete.** [Preview terrain noise](README.md#preview-terrain-noise) or sample a seeded 2D or 3D field without graphics. Read [AGENTS.md](AGENTS.md) before making changes.
 
-Press **F3** or run `dotnet run --project samples/Divine.Window -c Release -- --physics`. No new packages, game changes or migration steps. **Phase 5, Milestone 1 (noise) awaits approval.**
+Press **F4** or run `dotnet run --project samples/Divine.Window -c Release -- --noise`. No new packages, game changes or migration steps. **Phase 5, Milestone 2 (chunks) awaits approval.**
 
 ## Repository contents
 
@@ -11,6 +11,10 @@ Press **F3** or run `dotnet run --project samples/Divine.Window -c Release -- --
 | [Divine.Engine.slnx](Divine.Engine.slnx) | Visual Studio and CLI solution |
 | [global.json](global.json) | Stable .NET 10 SDK selection |
 | [Engine project](src/Divine.Engine/Divine.Engine.csproj) | Class library with no package or game dependencies |
+| [Terrain noise](src/Divine.Engine/Terrain/TerrainNoise.cs) | Immutable seeded value noise with configurable frequency and octave weights |
+| [Noise tests](tests/Divine.Engine.Tests/TerrainNoiseTests.cs) | Reference samples, continuity, bounds, thread safety and validation |
+| [Noise preview](samples/Divine.Window/NoiseDemo.cs) | Parallel field generation, controls and both display modes |
+| [Sample canvas](samples/Divine.Window/SampleCanvas.cs) | Instanced lines and labels shared by the physics and noise views |
 | [Physics project](src/Divine.Engine.Physics/Divine.Engine.Physics.csproj) | Headless .NET 10 library containing the BepuPhysics dependency |
 | [Physics world](src/Divine.Engine.Physics/PhysicsWorld.cs) | Fixed interval, explicit steps, gravity settings and simulation resource ownership |
 | [Rigid bodies](src/Divine.Engine.Physics/RigidBody.cs) | Dynamic and kinematic motion, pose, velocity, impulses and lifetime |
@@ -141,6 +145,9 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 ## Verification and limitations
 
+- Phase 5, Milestone 1 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 189 headless tests, 11 OpenGL tests and ECS workload checks. Run the eight new tests with `dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~TerrainNoiseTests`.
+- The [noise preview](README.md#preview-terrain-noise) launched on Windows. Restoring the original settings reproduced the 1280 × 720 frame exactly. The [window check](.github/check_window.py) exercises seed changes, grayscale, octave changes and reset. The preview is a 2D field. See [sampling limits](ARCHITECTURE.md#terrain-noise).
+
 - Phase 4, Milestone 8 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 181 headless tests, 11 OpenGL tests and ECS workload checks. Run the six new checks with `dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~PhysicsDebugTests`.
 - The [physics viewer](ARCHITECTURE.md#physics-debugging) rendered at 1280 × 720 on Windows. The [window check](.github/check_window.py) exercises F3, pause, reset, single stepping, overlay toggles and orbit. Joint lines connect centers. Contact normals use the previous step's collision data.
 
@@ -222,7 +229,7 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 If using a downloaded ZIP, extract the updated archive into a fresh folder and run the [sample](README.md#open-the-sample-window) from the directory containing Divine.Engine.slnx.
 
-The physics debugging branch starts at `a3adb00` on `main`, the merge of [gravity](https://github.com/f1ldas-server/divine-engine/pull/32). The Windows checkout matched GitHub before debugging work began.
+The terrain noise branch starts at `54913c9` on `main`, the merge of [physics debugging](https://github.com/f1ldas-server/divine-engine/pull/33). The Windows checkout matched GitHub before noise work began.
 
 Before resuming, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
 
