@@ -310,6 +310,36 @@ def check_input(server, window, process):
     print("Verified three materials, solid tints and texture rebinding between 3D and 2D.")
     print("Verified perspective, occlusion, portrait resize, zoom, orbit, reset and return to 2D.")
 
+    def physics_scene():
+        # Exclude the colored legend so the actual wireframes and vectors must be visible.
+        return window.get_image(0, 120, 1344, 540, X.ZPixmap, 0xFFFFFF).data
+
+    amber = bytes((92, 189, 255))
+    coral = bytes((126, 99, 255))
+    tap("F3")
+    wait_for(process, lambda: physics_scene().count(amber) > 100, "pendulum connections")
+    tap("space")
+    wait_for(process, lambda: amber in window.get_image(200, 30, 120, 28, X.ZPixmap, 0xFFFFFF).data,
+             "paused physics label")
+    tap("r")
+    wait_for(process, lambda: coral not in physics_scene(), "reset before first contact")
+    tap("n")
+    wait_for(process, lambda: physics_scene().count(coral) > 40, "contact normals after one step")
+    paused = tower_frame()
+    time.sleep(0.15)
+    if tower_frame() != paused:
+        raise AssertionError("Single stepping did not leave the simulation paused")
+    tap("j")
+    wait_for(process, lambda: amber not in physics_scene(), "hidden joint lines")
+    tap("c")
+    wait_for(process, lambda: coral not in physics_scene(), "hidden contact normals")
+    front = physics_scene()
+    tap("Right")
+    wait_for(process, lambda: physics_scene() != front, "orbit while paused")
+    tap("F3")
+    wait_for(process, lambda: has_frame(window, 1344, 768), "return from physics to the triangle")
+    print("Verified physics wireframes, pause, reset, single step, contacts, joint visibility and orbit.")
+
     expect_rate("VSync")
     for mode, limit in [("Cap 60", 60), ("Cap 144", 144), ("Uncapped", None), ("VSync", None)]:
         tap("F2")

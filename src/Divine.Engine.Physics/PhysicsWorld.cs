@@ -13,7 +13,7 @@ namespace Divine.Engine.Physics;
 public sealed partial class PhysicsWorld : IDisposable
 {
     private readonly BufferPool _pool;
-    private readonly Dictionary<BodyHandle, RigidBody> _colliders = [];
+    private readonly Dictionary<BodyHandle, RigidBody> _bodies = [];
     private readonly ContactTracker _tracker;
     private Vector3 _gravity;
 
@@ -21,7 +21,7 @@ public sealed partial class PhysicsWorld : IDisposable
     internal bool IsDisposed { get; private set; }
 
     /// <summary>Number of live rigid bodies created through this world.</summary>
-    public int BodyCount { get; private set; }
+    public int BodyCount => _bodies.Count;
 
     /// <summary>All touching points from the last successful step. Copy to retain across steps.</summary>
     public IReadOnlyList<PhysicsContact> Contacts => _tracker.Contacts;
@@ -59,7 +59,7 @@ public sealed partial class PhysicsWorld : IDisposable
     {
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(stepDuration, TimeSpan.Zero);
         StepDuration = stepDuration;
-        _tracker = new ContactTracker(_colliders);
+        _tracker = new ContactTracker(_bodies);
         _pool = new BufferPool();
         try
         {
@@ -170,9 +170,7 @@ public sealed partial class PhysicsWorld : IDisposable
             throw;
         }
         var body = new RigidBody(this, handle, mass, moments, shape);
-        if (shape is not null)
-            _colliders.Add(handle, body);
-        BodyCount++;
+        _bodies.Add(handle, body);
         return body;
     }
 
@@ -184,9 +182,7 @@ public sealed partial class PhysicsWorld : IDisposable
         RemoveAttachedConstraints(body);
         if (!body.RemoveFrom(this))
             return false;
-        if (body.Shape is not null)
-            _colliders.Remove(body.Handle);
-        BodyCount--;
+        _bodies.Remove(body.Handle);
         return true;
     }
 
@@ -214,7 +210,7 @@ public sealed partial class PhysicsWorld : IDisposable
             throw new ArgumentOutOfRangeException(nameof(maxDistance));
 
         var unit = NormalizeDirection(direction, nameof(direction));
-        var handler = new RaycastHandler(_colliders, ignore, collectAll);
+        var handler = new RaycastHandler(_bodies, ignore, collectAll);
         Simulation.RayCast(origin, unit, maxDistance, ref handler);
         return handler;
     }
@@ -245,10 +241,9 @@ public sealed partial class PhysicsWorld : IDisposable
             return;
 
         IsDisposed = true;
-        BodyCount = 0;
         ConstraintCount = 0;
         _connections.Clear();
-        _colliders.Clear();
+        _bodies.Clear();
         _tracker.Clear();
         try
         {

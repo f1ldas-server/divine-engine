@@ -65,7 +65,13 @@ Complete one approved milestone at a time. Stop for approval before moving on.
 | 5 | [Raycasts](README.md#cast-physics-rays) | Complete |
 | 6 | [Constraints](README.md#connect-rigid-bodies) | Complete |
 | 7 | [Gravity](README.md#apply-gravity) | Complete |
-| 8 | Physics debugging | Awaiting approval |
+| 8 | [Physics debugging](README.md#inspect-physics) | Complete |
+
+## Phase 5 - Terrain and planets
+
+| Milestone | Work | Status |
+| --- | --- | --- |
+| 1 | Noise | Awaiting approval |
 
 ## Engine phases
 

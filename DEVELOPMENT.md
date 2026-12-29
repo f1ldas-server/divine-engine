@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 4, Milestone 7 (gravity) is complete.** [Apply gravity](README.md#apply-gravity) to the dynamic bodies in a physics world. Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 4 is complete.** Milestone 8 adds [physics debugging](README.md#inspect-physics) through a headless line API and an interactive sample. Read [AGENTS.md](AGENTS.md) before making changes.
 
-Gravity defaults to zero. Existing callers need no migration. No new packages or game changes. **Phase 4, Milestone 8 (physics debugging) awaits approval.**
+Press **F3** or run `dotnet run --project samples/Divine.Window -c Release -- --physics`. No new packages, game changes or migration steps. **Phase 5, Milestone 1 (noise) awaits approval.**
 
 ## Repository contents
 
@@ -19,6 +19,9 @@ Gravity defaults to zero. Existing callers need no migration. No new packages or
 | [Collision shape tests](tests/Divine.Engine.Tests/CollisionShapeTests.cs) | Impact distances, orientation, inertia, shape reuse and invalid inputs |
 | [Simulation callbacks](src/Divine.Engine.Physics/SimulationCallbacks.cs) | Gravity integration and contact policy |
 | [Gravity tests](tests/Divine.Engine.Tests/GravityTests.cs) | Free fall, world isolation, kinematic motion, gravity changes, sleep, contacts, joints and validation |
+| [Debug lines](src/Divine.Engine.Physics/PhysicsWorld.Debug.cs) | Selectable body, velocity, constraint and contact layers |
+| [Debug tests](tests/Divine.Engine.Tests/PhysicsDebugTests.cs) | Wireframe dimensions, filtering, lifetime, sleep, contact and joint checks |
+| [Physics demo](samples/Divine.Window/PhysicsDemo.cs) and [viewer](samples/Divine.Window/PhysicsView.cs) | Fixed-step sample, controls, instanced wireframes and counters |
 | [Contact data](src/Divine.Engine.Physics/PhysicsContact.cs) | Public contact geometry, pair phases and events |
 | [Contact tracker](src/Divine.Engine.Physics/ContactTracker.cs) | Per-world point collection and pair history |
 | [Contact tests](tests/Divine.Engine.Tests/PhysicsContactTests.cs) | Geometry, separation, sleeping pairs, handle reuse and read-only views |
@@ -108,7 +111,7 @@ Gravity defaults to zero. Existing callers need no migration. No new packages or
 
 The core library targets `net10.0` and sets its initial version to **0.1.0**. No release or compatible game revision exists yet. The SDK policy selects the latest stable .NET 10 feature band from 10.0.100 onward.
 
-The desktop library targets `net10.0` and uses OpenTK.Windowing.Desktop and OpenTK.Graphics 4.9.4. StbImageSharp 2.30.16 decodes trusted images in the desktop library. The sample references the desktop library. From the repository root, run `dotnet run --project samples/Divine.Window --configuration Release` on a desktop with OpenGL 3.3 core support.
+The desktop library targets `net10.0` and uses OpenTK.Windowing.Desktop and OpenTK.Graphics 4.9.4. StbImageSharp 2.30.16 decodes trusted images in the desktop library. The sample references both the desktop and physics libraries. From the repository root, run `dotnet run --project samples/Divine.Window --configuration Release` on a desktop with OpenGL 3.3 core support.
 
 The physics library targets `net10.0` and references [BepuPhysics 2.4.0](https://www.nuget.org/packages/BepuPhysics/2.4.0). NuGet also resolved BepuUtilities 2.4.0. The public API exposes no Bepu types. Reference the physics project only where needed.
 
@@ -137,6 +140,9 @@ The benchmark step runs `dotnet run --project benchmarks/Divine.Engine.Benchmark
 The separate desktop step runs the GPU tests and then the built sample under Xvfb with Mesa software OpenGL. The sample check uses the Ubuntu system Python with python3-xlib and a 24-bit X11 display. It samples the triangle and background before and after a resize, then verifies three gem facets, the sunset on both shapes and the return to the original triangle. The 3D check samples visible cube faces, resizes the window, zooms, orbits, resets and switches back to 2D. It also checks light colors, shadow toggling, colored light inside a shadow, movement, reset, material changes and restoration of the sunset on the triangle. The tower check compares full frames for all four instancing and culling combinations. It repeats the instancing comparison in portrait mode with fewer visible towers. The globe check switches to full detail, verifies all three detail colors while zooming and checks the triangle counts before and after a camera reset. See the [CI workflow](.github/workflows/ci.yml) for the exact commands.
 
 ## Verification and limitations
+
+- Phase 4, Milestone 8 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 181 headless tests, 11 OpenGL tests and ECS workload checks. Run the six new checks with `dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~PhysicsDebugTests`.
+- The [physics viewer](ARCHITECTURE.md#physics-debugging) rendered at 1280 × 720 on Windows. The [window check](.github/check_window.py) exercises F3, pause, reset, single stepping, overlay toggles and orbit. Joint lines connect centers. Contact normals use the previous step's collision data.
 
 - Phase 4, Milestone 7 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 175 headless tests, 11 OpenGL tests and ECS workload checks. The [gravity example](README.md#apply-gravity) printed `1.75` and `0.50`. Run the eight new cases with `dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~GravityTests`.
 - [Gravity](ARCHITECTURE.md#gravity) is uniform within each world and affects dynamic bodies only. A change wakes sleeping groups and takes effect on the next step. The desktop sample is unchanged.
@@ -216,7 +222,7 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 If using a downloaded ZIP, extract the updated archive into a fresh folder and run the [sample](README.md#open-the-sample-window) from the directory containing Divine.Engine.slnx.
 
-The gravity branch starts at `81382b6` on `main`, the merge of [constraints](https://github.com/f1ldas-server/divine-engine/pull/31). The Windows checkout matched GitHub before gravity work began.
+The physics debugging branch starts at `a3adb00` on `main`, the merge of [gravity](https://github.com/f1ldas-server/divine-engine/pull/32). The Windows checkout matched GitHub before debugging work began.
 
 Before resuming, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
 
