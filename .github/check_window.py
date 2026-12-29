@@ -340,6 +340,32 @@ def check_input(server, window, process):
     wait_for(process, lambda: has_frame(window, 1344, 768), "return from physics to the triangle")
     print("Verified physics wireframes, pause, reset, single step, contacts, joint visibility and orbit.")
 
+    def noise_region():
+        return window.get_image(512, 304, 320, 160, X.ZPixmap, 0xFFFFFF).data
+
+    def grayscale_region():
+        pixels = noise_region()
+        return pixels if pixels[0::4] == pixels[1::4] == pixels[2::4] else None
+
+    tap("F4")
+    wait_for(process, lambda: pixel_matches(window, 46, 50, (204, 230, 83)), "noise view")
+    initial = noise_region()
+    if len(set(initial[0::4])) < 32 or grayscale_region():
+        raise AssertionError("Expected varied, colored noise relief")
+    tap("Right")
+    wait_for(process, lambda: noise_region() != initial, "new noise seed")
+    tap("Left")
+    wait_for(process, lambda: noise_region() == initial, "repeatable noise seed")
+    tap("space")
+    gray = wait_for(process, grayscale_region, "grayscale noise field")
+    tap("Down")
+    wait_for(process, lambda: noise_region() != gray, "reduced octave count")
+    tap("r")
+    wait_for(process, lambda: noise_region() == initial, "original noise settings")
+    tap("F4")
+    wait_for(process, lambda: has_frame(window, 1344, 768), "return from noise to the triangle")
+    print("Verified noise relief, seed repeatability, grayscale, octave changes and reset.")
+
     expect_rate("VSync")
     for mode, limit in [("Cap 60", 60), ("Cap 144", 144), ("Uncapped", None), ("VSync", None)]:
         tap("F2")

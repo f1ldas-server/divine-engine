@@ -15,7 +15,9 @@ void Start(EngineLogger logger)
     };
     var renderer = new TriangleRenderer(app);
     using var physics = new PhysicsDemo(app);
-    bool showPhysics = args.Contains("--physics");
+    var noise = new NoiseDemo(app);
+    var view = args.Contains("--noise") ? SampleView.Noise
+        : args.Contains("--physics") ? SampleView.Physics : SampleView.Standard;
     var cursors = WindowApplication.AvailableCursors;
     int selected = 0;
     float scroll = 0;
@@ -33,16 +35,23 @@ void Start(EngineLogger logger)
             };
         }
 
-        if (input.IsFocused && input.Keyboard.WasPressed(Key.F3))
+        var keys = input.Keyboard;
+        if (input.IsFocused && (keys.WasPressed(Key.F3) || keys.WasPressed(Key.F4)))
         {
-            showPhysics = !showPhysics;
-            app.DepthTestingEnabled = !showPhysics && renderer.Camera.Active;
+            var requested = keys.WasPressed(Key.F4) ? SampleView.Noise : SampleView.Physics;
+            view = view == requested ? SampleView.Standard : requested;
+            app.DepthTestingEnabled = view == SampleView.Standard && renderer.Camera.Active;
             app.DrawCounts = app.InstanceCounts = app.TriangleCounts = null;
             app.SetCursorCaptured(false);
             app.Cursor = WindowCursor.Pointer;
             physics.ResetClock();
         }
-        if (showPhysics)
+        if (view == SampleView.Noise)
+        {
+            noise.Update(input);
+            return;
+        }
+        if (view == SampleView.Physics)
         {
             physics.Update(input);
             return;
@@ -86,14 +95,19 @@ void Start(EngineLogger logger)
     app.GraphicsInitialized += renderer.Initialize;
     app.Rendering += (width, height) =>
     {
-        if (showPhysics)
+        if (view == SampleView.Noise)
+            noise.Draw(width, height);
+        else if (view == SampleView.Physics)
             physics.Draw(width, height);
         else
             renderer.Draw(width, height);
     };
+    app.GraphicsShutdown += noise.Dispose;
     app.GraphicsShutdown += physics.Shutdown;
     app.GraphicsShutdown += renderer.Shutdown;
     app.Run();
     if (store is not null)
         settings.Save(store, app.FrameRateLimit, logger);
 }
+
+internal enum SampleView { Standard, Physics, Noise }
