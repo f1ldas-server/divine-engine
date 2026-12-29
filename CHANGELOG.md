@@ -4,6 +4,8 @@
 
 ### Added
 
+- Inspect live physics wireframes, velocity, joints and contacts with **F3** in the sample. Pause, step, reset or orbit the scene. Applications can collect the same debug lines without a window.
+
 - Set uniform gravity per physics world. Gravity defaults to zero. Changing it wakes resting bodies and affects dynamic motion on the next step.
 
 - Connect rigid bodies with fixed distances, distance limits, ball-and-socket joints, hinges and welds. Removing a body releases all of its joints.

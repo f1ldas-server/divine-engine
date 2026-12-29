@@ -214,6 +214,38 @@ Changing gravity wakes resting bodies and takes effect on the next step. Set `wo
 dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~GravityTests
 ```
 
+## Inspect physics
+
+Press **F3** in the [sample window](#open-the-sample-window) or start the physics view directly from the repository root.
+
+```sh
+dotnet run --project samples/Divine.Window -c Release -- --physics
+```
+
+Watch a double pendulum swing as boxes, a ball, a cylinder and a capsule land. The counters show simulation steps, live bodies, joints and contact points. Mint outlines indicate awake dynamic bodies, blue indicates kinematic bodies and gray indicates sleeping dynamic bodies.
+
+| Key | Action |
+| --- | --- |
+| Space | Pause or resume |
+| N | Advance one 10 ms step and stay paused |
+| R | Reset the scene, keeping the current pause state |
+| Left / Right | Orbit in 15° increments, including while paused |
+| V | Toggle lime velocity arrows representing 0.1 seconds of travel |
+| J | Toggle amber lines between connected body centers |
+| C | Toggle coral contact points and normal arrows |
+| F3 | Switch between the physics view and the previous sample view |
+
+To inspect your own world, reuse a list and call [CollectDebugLines](src/Divine.Engine.Physics/PhysicsWorld.Debug.cs) on the simulation thread. Each call replaces the contents. The returned values remain usable after the world changes. No graphics context is required.
+
+```csharp
+var lines = new List<PhysicsDebugLine>();
+world.CollectDebugLines(lines, PhysicsDebugLayer.Bodies | PhysicsDebugLayer.Contact);
+foreach (var line in lines)
+    Console.WriteLine($"{line.Layer}  {line.Start} -> {line.End}");
+```
+
+See [physics debugging](ARCHITECTURE.md#physics-debugging) for conventions and run the [headless tests](tests/Divine.Engine.Tests/PhysicsDebugTests.cs) with `dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~PhysicsDebugTests`.
+
 ## Run ECS benchmarks
 
 From the engine root, run the [headless benchmark project](benchmarks/Divine.Engine.Benchmarks/Divine.Engine.Benchmarks.csproj) in Release without a debugger.
@@ -386,6 +418,8 @@ dotnet run --project samples/Divine.Window --configuration Release
 ```
 
 In Visual Studio, right-click **Divine.Window** in Solution Explorer, choose **Set as Startup Project**, then press **Ctrl+F5**.
+
+Press **F3** to [inspect physics](#inspect-physics). Press it again to return.
 
 The [sample](samples/Divine.Window/Program.cs) opens by default in a resizable **Divine Engine** window with a 1280 × 720 client area. Look for a triangle with a cyan tip and blue and pink corners on a dark navy background. Resize the window from landscape to portrait. The triangle should keep its shape. Press **M** to see a faceted blue and purple gem. Press **T** to toggle the sunset texture. Press **M** again to restore the triangle with the same texture setting. Minimize and restore the window, then use the title bar's close button. The process should exit cleanly.
 

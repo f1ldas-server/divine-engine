@@ -12,5 +12,6 @@
     <EmbeddedResource Include="Lagoon.png" LogicalName="Divine.Window.Lagoon.png" />
     <EmbeddedResource Include="Magma.png" LogicalName="Divine.Window.Magma.png" />
     <ProjectReference Include="../../src/Divine.Engine.Desktop/Divine.Engine.Desktop.csproj" />
+    <ProjectReference Include="../../src/Divine.Engine.Physics/Divine.Engine.Physics.csproj" />
   </ItemGroup>
 </Project>

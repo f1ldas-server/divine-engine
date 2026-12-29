@@ -305,6 +305,16 @@ The [velocity callback](src/Divine.Engine.Physics/SimulationCallbacks.cs) adds g
 
 Changing the vector wakes sleeping groups and resets pending sleep decisions before the next step. Assigning the same value does nothing. The setter leaves positions, velocities, step count and published contact data intact. The [gravity tests](tests/Divine.Engine.Tests/GravityTests.cs) cover changes in flight, sleeping bodies, landing, liftoff and joint release. Spatially varying gravity and attraction between bodies are outside this milestone.
 
+## Physics debugging
+
+[PhysicsWorld.CollectDebugLines](src/Divine.Engine.Physics/PhysicsWorld.Debug.cs) clears and fills a caller-owned list on the owning thread. Each segment contains two world positions and a layer. The list has no references to live bodies. Copy it or transfer ownership before another thread reads it. Collection is opt-in and does not step the simulation, wake bodies or consume contact events.
+
+- The world indexes every live body by handle. The body layers distinguish active dynamics, sleeping dynamics and kinematics. Shapeless bodies have three short local axes. Shaped bodies use oriented wireframes with 32 segments per circle.
+- Velocity lines start at body centers and show linear velocity times 0.1 seconds. Constraint lines connect current centers once per joint. They show connectivity only. Anchors and joint limits are omitted.
+- Contact lines start at the last successful step's contact positions and extend one unit along the normal from A toward B. The points can precede pose correction. Removing either body hides the line immediately while preserving the original contact report.
+
+The [sample controller](samples/Divine.Window/PhysicsDemo.cs) advances its own world in 10 ms steps using elapsed time, accepting at most 100 ms per update after stalls. Switching views or losing focus suspends the clock. The [viewer](samples/Divine.Window/PhysicsView.cs) projects the selected lines orthographically and batches the strokes and labels through one instanced quad draw. It shows hidden edges and has no simulation clock. The desktop and physics libraries remain independent.
+
 ## Simulation and presentation
 
 - The simulation owns time and authoritative state. Pause, time acceleration and fixed steps belong to the simulation clock. Camera movement and frame rate must not advance the world.
