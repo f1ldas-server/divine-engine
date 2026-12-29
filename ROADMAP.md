@@ -72,7 +72,8 @@ Complete one approved milestone at a time. Stop for approval before moving on.
 | Milestone | Work | Status |
 | --- | --- | --- |
 | 1 | [Noise](README.md#preview-terrain-noise) | Complete |
-| 2 | Chunks | Awaiting approval |
+| 2 | [Chunks](README.md#explore-terrain-chunks) | Complete |
+| 3 | Terrain meshes | Awaiting approval |
 
 ## Engine phases
 

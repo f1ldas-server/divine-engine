@@ -47,6 +47,43 @@ Console.WriteLine($"{noise.Sample3D(1.125, -2.5, 4.75):F4}");
 
 Samples range from −1 to 1. Use the same seed, settings and world coordinates to reproduce a value. Lower the frequency for larger features. Raise persistence to give finer detail more weight. See [noise settings and limits](ARCHITECTURE.md#terrain-noise) and run the [noise tests](tests/Divine.Engine.Tests/TerrainNoiseTests.cs) with `dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~TerrainNoiseTests`.
 
+## Explore terrain chunks
+
+Press **F5** in the [sample window](#open-the-sample-window) or start the chunk preview from the repository root.
+
+```sh
+dotnet run --project samples/Divine.Window -c Release -- --chunks
+```
+
+White brackets mark the center of the 7 × 3 window. Labels show chunk X and Z. Amber markers identify new chunks and mint markers identify reused chunks. Move right once to keep 18 chunks, generate three along the right edge and drop three from the left. Hide the grid to inspect the shared edges.
+
+| Key | Action |
+| --- | --- |
+| Arrow keys | Move one chunk. Right increases X and down increases Z |
+| G | Toggle boundaries, coordinates and markers |
+| Space | Switch between relief and grayscale |
+| R | Reset the window to the origin and restore the grid and relief |
+| F5 | Return to the standard sample |
+
+Use the [chunk grid](src/Divine.Engine/Terrain/TerrainChunkGrid.cs) to generate individual height fields or a [moving window](src/Divine.Engine/Terrain/TerrainChunkWindow.cs) to keep nearby chunks. This core library example prints `3 new, 18 kept` and `True` for the shared edge.
+
+```csharp
+using System;
+using Divine.Engine.Terrain;
+
+var noise = new TerrainNoise(42, frequency: 1.0 / 150, octaves: 7, persistence: 0.57);
+var grid = new TerrainChunkGrid(noise, cellsPerSide: 128, cellSize: 1);
+var window = new TerrainChunkWindow(grid, radiusX: 3, radiusZ: 1);
+window.MoveTo(new ChunkCoordinate(0, 0));
+var changes = window.MoveTo(grid.GetCoordinate(worldX: 128, worldZ: 0));
+Console.WriteLine($"{changes.Added.Count} new, {changes.ReusedCount} kept");
+var left = window.Chunks[new ChunkCoordinate(0, 0)];
+var right = window.Chunks[new ChunkCoordinate(1, 0)];
+Console.WriteLine(left[128, 64] == right[0, 64]);
+```
+
+Generation is synchronous. The preview displays a flat height map. See [chunk coordinates and limits](ARCHITECTURE.md#terrain-chunks) or run the [headless tests](tests/Divine.Engine.Tests/TerrainChunkTests.cs) with `dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~TerrainChunkTests`.
+
 ## Run headless physics
 
 Run the [physics integration tests](tests/Divine.Engine.Tests/PhysicsWorldTests.cs) from the engine root. They check motion, a two-sphere impact and world lifetime without opening a window.
@@ -450,7 +487,7 @@ dotnet run --project samples/Divine.Window --configuration Release
 
 In Visual Studio, right-click **Divine.Window** in Solution Explorer, choose **Set as Startup Project**, then press **Ctrl+F5**.
 
-Press **F3** to [inspect physics](#inspect-physics) or **F4** to [preview terrain noise](#preview-terrain-noise). Press the same key again to return.
+Press **F3** to [inspect physics](#inspect-physics), **F4** to [preview terrain noise](#preview-terrain-noise) or **F5** to [explore terrain chunks](#explore-terrain-chunks). Press the same key again to return.
 
 The [sample](samples/Divine.Window/Program.cs) opens by default in a resizable **Divine Engine** window with a 1280 × 720 client area. Look for a triangle with a cyan tip and blue and pink corners on a dark navy background. Resize the window from landscape to portrait. The triangle should keep its shape. Press **M** to see a faceted blue and purple gem. Press **T** to toggle the sunset texture. Press **M** again to restore the triangle with the same texture setting. Minimize and restore the window, then use the title bar's close button. The process should exit cleanly.
 

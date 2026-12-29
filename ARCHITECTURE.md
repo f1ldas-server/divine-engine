@@ -332,6 +332,18 @@ Every octave frequency must remain finite. Each coordinate scaled by the highest
 
 The [F4 preview](samples/Divine.Window/NoiseDemo.cs) samples a rotated 1200 × 540 grid at base frequency 1/180 and persistence 0.57. Two texture channels store a 16-bit height. The shader displays grayscale or derives contours and lighting from neighboring samples. The preview has no terrain mesh, collision or streaming. The existing globe uses its own illustrative shader.
 
+## Terrain chunks
+
+[TerrainChunkGrid](src/Divine.Engine/Terrain/TerrainChunkGrid.cs) partitions the horizontal X/Z plane into square chunks. Each axis uses a signed 32-bit chunk index. The default is 64 cells per side at one world unit per cell. Choose 1–1024 cells per side and a positive finite spacing with a finite product. The noise sampler's coordinate limits still apply.
+
+- A chunk with N cells per side stores (N + 1)² normalized double heights in rows of increasing Z, with X varying fastest. Read a local sample with `chunk[x, z]` or the whole field through the read-only `Heights` span.
+- Each sample uses the global integer index `(long)chunkIndex * N + localIndex` before multiplying by cell size. Independent neighbors evaluate identical coordinates on shared edges and corners. The grid has no cache or mutable state and supports concurrent generation.
+- `GetCoordinate` uses floor division and checks the neighboring boundaries to account for rounding. A boundary belongs to the chunk starting there. For example, immediately west of X = 0 the chunk index is −1.
+
+[TerrainChunkWindow](src/Divine.Engine/Terrain/TerrainChunkWindow.cs) starts empty. A call to `MoveTo` on the owning thread retains overlapping chunks, generates missing chunks synchronously and reports added and removed coordinates plus the reuse count. The window includes its center and the specified number of neighbors on each side along each axis. A failed move preserves the previous center and snapshot. Moving to the same center reuses the existing snapshot. `Clear` releases the window's references. Previous snapshots remain usable while callers retain them.
+
+One window allows up to 128 MiB of height samples. This excludes collection overhead, previous snapshots and temporary data during movement. The [F5 preview](samples/Divine.Window/ChunkDemo.cs) combines 21 chunks into one texture for the [height map renderer](samples/Divine.Window/HeightMapView.cs). Each shared edge occupies one row or column so the shader can use samples from both sides for lighting. No terrain mesh, collision geometry or background loading is created.
+
 ## Simulation and presentation
 
 - The simulation owns time and authoritative state. Pause, time acceleration and fixed steps belong to the simulation clock. Camera movement and frame rate must not advance the world.
