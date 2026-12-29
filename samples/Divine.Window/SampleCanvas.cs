@@ -70,8 +70,8 @@ internal sealed class SampleCanvas : IDisposable
         _count = 0;
     }
 
-    // Five columns per glyph, low bit at the top. Only the sample's uppercase labels and digits are needed.
-    private const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    // Five columns per glyph, low bit at the top.
+    private const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-";
     private static readonly byte[] Columns =
     [
         126,9,9,9,126, 127,73,73,73,54, 62,65,65,65,34, 127,65,65,34,28,
@@ -82,7 +82,8 @@ internal sealed class SampleCanvas : IDisposable
         63,64,64,64,63, 31,32,64,32,31, 127,32,24,32,127, 99,20,8,20,99,
         3,4,120,4,3, 97,81,73,69,67, 62,81,73,69,62, 0,66,127,64,0,
         98,81,73,73,70, 34,65,73,73,54, 24,20,18,127,16, 39,69,69,69,57,
-        62,73,73,73,50, 1,113,9,5,3, 54,73,73,73,54, 38,73,73,73,62
+        62,73,73,73,50, 1,113,9,5,3, 54,73,73,73,54, 38,73,73,73,62,
+        8,8,8,8,8
     ];
 
     public void Text(int x, int y, string text, int color, int size = 2)

@@ -366,6 +366,26 @@ def check_input(server, window, process):
     wait_for(process, lambda: has_frame(window, 1344, 768), "return from noise to the triangle")
     print("Verified noise relief, seed repeatability, grayscale, octave changes and reset.")
 
+    # Inspect the markers in the first and last columns, away from the counters.
+    tap("F5")
+    wait_for(process, lambda: pixel_matches(window, 66, 138, amber)
+             and pixel_matches(window, 1137, 138, amber), "initial terrain chunks")
+    origin = noise_region()
+    tap("Right")
+    wait_for(process, lambda: pixel_matches(window, 66, 138, (204, 230, 83))
+             and pixel_matches(window, 1137, 138, amber)
+             and noise_region() != origin, "retained and new columns after movement")
+    moved = noise_region()
+    tap("g")
+    wait_for(process, lambda: noise_region() != moved, "hidden chunk grid")
+    tap("space")
+    wait_for(process, grayscale_region, "grayscale chunks without grid lines")
+    tap("r")
+    wait_for(process, lambda: noise_region() == origin, "repeatable terrain chunk reset")
+    tap("F5")
+    wait_for(process, lambda: has_frame(window, 1344, 768), "return from chunks to the triangle")
+    print("Verified terrain chunk movement, reuse markers, grid toggle, grayscale and reset.")
+
     expect_rate("VSync")
     for mode, limit in [("Cap 60", 60), ("Cap 144", 144), ("Uncapped", None), ("VSync", None)]:
         tap("F2")

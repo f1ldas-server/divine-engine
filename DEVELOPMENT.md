@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 5, Milestone 1 (noise) is complete.** [Preview terrain noise](README.md#preview-terrain-noise) or sample a seeded 2D or 3D field without graphics. Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 5, Milestone 2 (chunks) is complete.** [Explore terrain chunks](README.md#explore-terrain-chunks) or generate height fields from the core library. Read [AGENTS.md](AGENTS.md) before making changes.
 
-Press **F4** or run `dotnet run --project samples/Divine.Window -c Release -- --noise`. No new packages, game changes or migration steps. **Phase 5, Milestone 2 (chunks) awaits approval.**
+Press **F5** or run `dotnet run --project samples/Divine.Window -c Release -- --chunks`. No new packages, game changes or migration steps. **Phase 5, Milestone 3 (terrain meshes) awaits approval.**
 
 ## Repository contents
 
@@ -14,7 +14,12 @@ Press **F4** or run `dotnet run --project samples/Divine.Window -c Release -- --
 | [Terrain noise](src/Divine.Engine/Terrain/TerrainNoise.cs) | Immutable seeded value noise with configurable frequency and octave weights |
 | [Noise tests](tests/Divine.Engine.Tests/TerrainNoiseTests.cs) | Reference samples, continuity, bounds, thread safety and validation |
 | [Noise preview](samples/Divine.Window/NoiseDemo.cs) | Parallel field generation, controls and both display modes |
-| [Sample canvas](samples/Divine.Window/SampleCanvas.cs) | Instanced lines and labels shared by the physics and noise views |
+| [Chunk grid](src/Divine.Engine/Terrain/TerrainChunkGrid.cs) | Signed chunk coordinates, immutable sampled heights and world mapping |
+| [Chunk window](src/Divine.Engine/Terrain/TerrainChunkWindow.cs) | Bounded region, overlap reuse, generation and eviction |
+| [Chunk tests](tests/Divine.Engine.Tests/TerrainChunkTests.cs) | Shared samples, boundaries, movement, snapshots, failure recovery and limits |
+| [Chunk preview](samples/Divine.Window/ChunkDemo.cs) | F5 navigation, coordinates and reuse indicators |
+| [Height map renderer](samples/Divine.Window/HeightMapView.cs) | Texture encoding, grayscale and shaded relief for F4 and F5 |
+| [Sample canvas](samples/Divine.Window/SampleCanvas.cs) | Instanced lines and labels shared by the physics and terrain views |
 | [Physics project](src/Divine.Engine.Physics/Divine.Engine.Physics.csproj) | Headless .NET 10 library containing the BepuPhysics dependency |
 | [Physics world](src/Divine.Engine.Physics/PhysicsWorld.cs) | Fixed interval, explicit steps, gravity settings and simulation resource ownership |
 | [Rigid bodies](src/Divine.Engine.Physics/RigidBody.cs) | Dynamic and kinematic motion, pose, velocity, impulses and lifetime |
@@ -145,6 +150,9 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 ## Verification and limitations
 
+- Phase 5, Milestone 2 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 199 headless tests, 11 OpenGL tests and ECS workload checks. Run the ten new cases with `dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~TerrainChunkTests`.
+- The [chunk preview](README.md#explore-terrain-chunks) launched on Windows. Moving right kept 18 of 21 chunks. Reset restored the original frame exactly. Five F4 frames matched the prior implementation. The [window check](.github/check_window.py) covers movement, markers, grid visibility, grayscale and reset. [Chunk generation](ARCHITECTURE.md#terrain-chunks) is synchronous and the preview is a 2D height map.
+
 - Phase 5, Milestone 1 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 189 headless tests, 11 OpenGL tests and ECS workload checks. Run the eight new tests with `dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~TerrainNoiseTests`.
 - The [noise preview](README.md#preview-terrain-noise) launched on Windows. Restoring the original settings reproduced the 1280 × 720 frame exactly. The [window check](.github/check_window.py) exercises seed changes, grayscale, octave changes and reset. The preview is a 2D field. See [sampling limits](ARCHITECTURE.md#terrain-noise).
 
@@ -229,7 +237,7 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 If using a downloaded ZIP, extract the updated archive into a fresh folder and run the [sample](README.md#open-the-sample-window) from the directory containing Divine.Engine.slnx.
 
-The terrain noise branch starts at `54913c9` on `main`, the merge of [physics debugging](https://github.com/f1ldas-server/divine-engine/pull/33). The Windows checkout matched GitHub before noise work began.
+The terrain chunks branch starts at `21b02c6` on `main`, the merge of [terrain noise](https://github.com/f1ldas-server/divine-engine/pull/34). The Windows checkout matched GitHub before chunk work began.
 
 Before resuming, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
 
