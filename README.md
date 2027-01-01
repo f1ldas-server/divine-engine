@@ -208,7 +208,7 @@ Press **F8** or launch the ocean directly. Use `--splash` in place of `--water` 
 dotnet run --project samples/Divine.Window -c Release -- --water
 ```
 
-Press **H** for the coast, then **Up** a few times to flood low ground. Press **L** for the local view and **Space** to drop the ball. Press **P** to see how the 980 water particles move. Drop the ball again while the water is still moving to see a different splash.
+Press **H** for the coast, then **Up** a few times to flood low ground. Press **L** for the local view and **Space** to drop the ball. Press **P** to inspect the particles. Watch the count rise from 980 to at most 1,316 as smaller, lighter blue particles form near the impact. Drop the ball again while the water is moving to see a different splash.
 
 | Control | Action |
 | --- | --- |
@@ -216,26 +216,31 @@ Press **H** for the coast, then **Up** a few times to flood low ground. Press **
 | H / T | Switch orbit and horizon / cycle sunlight on the planet |
 | Up / Down | Raise / lower the ocean by 0.25 units per press |
 | L | Switch between the planet and a separate local test volume |
-| Space / P in local view | Launch the sphere / toggle particle inspection |
+| Space / P in local view | Release the sphere from rest / toggle particle inspection |
 | Enter / N | Pause or resume / advance one 5 ms step and pause |
 | R / F8 | Reset the current scene and clock / exit water |
 
-The [ocean shader](src/Divine.Engine.Desktop/Rendering/OceanShader.cs) runs in both views. The [local physics solver](src/Divine.Engine.Physics/SphFluid.cs) runs only in the close-up. It also works headlessly. Pass a dynamic sphere to exchange impulses, or omit the argument for water alone.
+### Local water physics
+
+The [ocean shader](src/Divine.Engine.Desktop/Rendering/OceanShader.cs) runs in both views. Only the close-up runs the [position-based fluid solver](src/Divine.Engine.Physics/PositionBasedFluid.cs). The 320 kg sphere falls from rest. Its submerged volume determines buoyancy, and drag depends on the surrounding current. The original [SPH solver](src/Divine.Engine.Physics/SphFluid.cs) remains available.
+
+The example below runs without graphics. Advance the rigid world first, then the fluid, then the optional [spray](src/Divine.Engine.Physics/FluidSpray.cs). Read the particle spans after each step because refinement can change their length. Multiply each volume fraction by the cube of the initial spacing to get cubic meters.
 
 ```csharp
 using System.Numerics;
 using Divine.Engine.Physics;
 
 var dt = TimeSpan.FromMilliseconds(5);
-var fluid = new SphFluid(14, 5, 14, 0.22f, dt);
+var fluid = new PositionBasedFluid(14, 5, 14, 0.22f, dt, refinementBudget: 48);
+var spray = new FluidSpray(fluid, 384);
 using var world = new PhysicsWorld(dt) { Gravity = -9.81f * Vector3.UnitY };
 world.CreateKinematicBody(new Vector3(0, -1.3f, 0), new BoxShape(5, 0.4f, 5));
-var ball = world.CreateDynamicBody(620, new SphereShape(0.65f), new Vector3(0, 2, 0));
-ball.LinearVelocity = new(0, -9, 0);
+var ball = world.CreateDynamicBody(320, new SphereShape(0.65f), new Vector3(0, 2, 0));
 for (int tick = 0; tick < 200; tick++)
 {
     world.Step();
     fluid.Step(ball);
+    spray.Step();
 }
 Console.WriteLine(ball.Position);
 ```

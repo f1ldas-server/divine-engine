@@ -4,6 +4,8 @@
 
 ### Added
 
+- Improve [local water physics](README.md#local-water-physics) with position-based density constraints, impact refinement, displacement buoyancy, drag, spray, foam and ripples. The F8 ball now drops from rest. Existing SPH callers remain compatible.
+
 - Render oceans and simulate local splashes in [F8](README.md#water). Add shared wave and shading functions, fixed-step SPH with sphere interaction, in-place RGBA8 texture updates and a combined water benchmark.
 
 - Render planetary atmospheres with Rayleigh and Mie scattering, sunlight attenuation and a planet shadow. In F7, press **H** for the horizon, **T** for sunset and **A** to compare the scene without air.

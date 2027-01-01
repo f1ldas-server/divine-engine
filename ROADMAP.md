@@ -78,6 +78,7 @@ Complete one approved milestone at a time. Stop for approval before moving on.
 | 5 | [Spherical surfaces](README.md#explore-spherical-terrain) | Complete |
 | 6 | [Atmospheres](README.md#planetary-atmospheres) | Complete |
 | 7 | [Water](README.md#water) | Complete |
+| 7.1 | [Local water physics](README.md#local-water-physics) | Complete |
 | 8 | Space-to-surface transitions | Awaiting approval |
 
 ## Engine phases
