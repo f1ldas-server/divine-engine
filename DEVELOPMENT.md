@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 5, Milestone 6 (atmospheres) is complete.** [View the atmosphere](README.md#planetary-atmospheres) from orbit or the horizon. Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 5, Milestone 7 (water) is complete.** [Explore the ocean and local splashes](README.md#water). Read [AGENTS.md](AGENTS.md) before making changes.
 
-Press **F7** or run `dotnet run --project samples/Divine.Window -c Release -- --sphere`. Press **H** then **T** for sunset. No new packages, game changes or migration steps. **Phase 5, Milestone 7 (water) awaits approval.** The agreed scope covers both planet-scale ocean waves and local SPH particle physics for splashes and object interactions.
+Press **F8** or run `dotnet run --project samples/Divine.Window -c Release -- --water`. Press **L** then **Space** for the ball drop. No new packages, game changes or migration steps. **Phase 5, Milestone 8 (space-to-surface transitions) awaits approval.**
 
 ## Repository contents
 
@@ -28,6 +28,11 @@ Press **F7** or run `dotnet run --project samples/Divine.Window -c Release -- --
 | [Atmosphere profile](src/Divine.Engine/Rendering/PlanetAtmosphere.cs) | Molecular and aerosol density, sunlight transmission and planet shadow |
 | [Atmosphere map](src/Divine.Engine.Desktop/Rendering/AtmosphereMap.cs) | Cached sunlight texture, shader binding and view-ray scattering |
 | [Atmosphere tests](tests/Divine.Engine.Tests/AtmosphereTests.cs) | Analytical transmission, sun angles, input validation and framebuffer comparisons |
+| [Ocean shader](src/Divine.Engine.Desktop/Rendering/OceanShader.cs) | Radial and planar waves, surface normals, depth and reflection |
+| [Fluid solver](src/Divine.Engine.Physics/SphFluid.cs) | Fixed-step SPH and sphere interaction |
+| [Water tests](tests/Divine.Engine.Tests/WaterTests.cs) | Validation, repeatability, confinement, impulse exchange and impact |
+| [Water viewer](samples/Divine.Window/WaterDemo.cs) | F8 clock, planet and [local surface](samples/Divine.Window/SplashView.cs) |
+| [Water benchmark](samples/Divine.Window/WaterBenchmark.cs) | Local ocean, impact and GPU timing |
 | [Terrain tile](samples/Divine.Window/TerrainTile.cs) | Mesh ownership, detail selection and shadow casters shared by F6 and F7 |
 | [Height map renderer](samples/Divine.Window/HeightMapView.cs) | Texture encoding, grayscale and shaded relief for F4 and F5 |
 | [Sample canvas](samples/Divine.Window/SampleCanvas.cs) | Instanced lines and labels shared by the physics and terrain views |
@@ -161,6 +166,8 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 ## Verification and limitations
 
+- Phase 5, Milestone 7 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 237 headless tests, 13 OpenGL tests and ECS workload checks. Both water startup modes rendered and exited cleanly. The [window check](.github/check_window.py) covers sea level, wave motion, local water, particles and stepping.
+- The [combined benchmark](README.md#water) averaged 4.87 ms per frame (4.11 ms median, 8.14 ms p95) at 1280 × 720 on the i5-13420H and NVIDIA GeForce RTX 2050 laptop. After 60 warm-up frames, 300 measured frames included three drops, 1,000 fixed steps for 980 particles, surface reconstruction, ocean rendering and a GPU finish per frame. Timing excludes display swaps and uses the local ocean view. The [bounded fluid](ARCHITECTURE.md#water) only interacts with one sphere and stays separate from the planet.
 - Phase 5, Milestone 6 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 231 headless tests, 13 OpenGL tests and ECS workload checks. The eight new cases include a framebuffer comparison against the headless sunlight calculation.
 - The [F7 atmosphere](README.md#planetary-atmospheres) restored the original 1280 × 720 frame after reset. The [window check](.github/check_window.py) exercises the air toggle, blue daylight, sunset and night from the horizon. The [atmosphere model](ARCHITECTURE.md#planetary-atmospheres) uses single scattering, a spherical planet shadow and three fixed sun directions in the sample. Clouds and weather remain outside this milestone.
 
@@ -260,7 +267,7 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 If using a downloaded ZIP, extract the updated archive into a fresh folder and run the [sample](README.md#open-the-sample-window) from the directory containing Divine.Engine.slnx.
 
-The atmospheres branch starts at `a533b7f` on `main`, the merge of [spherical surfaces](https://github.com/f1ldas-server/divine-engine/pull/38). The Windows checkout matched GitHub before atmosphere work began.
+The water branch starts at `ee7c2a0` on `main`, the merge of [atmospheres](https://github.com/f1ldas-server/divine-engine/pull/39). The Windows checkout matched GitHub before water work began.
 
 Before resuming, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
 

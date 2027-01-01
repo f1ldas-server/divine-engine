@@ -86,7 +86,9 @@ internal sealed class SphereDemo(WindowApplication window) : IDisposable
             _tiles.Add(new TerrainTile(window, _terrain.Generate(face, x, y), Selector));
     }
 
-    public void Draw(int width, int height)
+    public void Draw(int width, int height) => DrawScene(width, height, 0, 0);
+
+    public void DrawScene(int width, int height, float seaRadius, float seconds)
     {
         _canvas ??= new SampleCanvas(window);
         _program ??= window.CreateShaderProgram(Vertex, Fragment);
@@ -136,6 +138,8 @@ internal sealed class SphereDemo(WindowApplication window) : IDisposable
         _program.SetFloat("relief", heightScale);
         _program.SetFloat("grid", _grid ? 1 : 0);
         _program.SetFloat("sky", 0);
+        _program.SetFloat("seconds", seconds);
+        _program.SetFloat("sea", 0);
         int triangles = 0, full = 0;
         foreach (var tile in _tiles)
         {
@@ -147,10 +151,25 @@ internal sealed class SphereDemo(WindowApplication window) : IDisposable
             triangles += mesh.TriangleCount;
             full += tile.Group[0].TriangleCount;
         }
+        if (seaRadius > 0)
+        {
+            _program.SetFloat("sea", seaRadius);
+            // Terrain bounds can be submerged and outside the frustum while water is visible.
+            foreach (var tile in _tiles)
+            {
+                var mesh = tile.Group[Math.Max(0, tile.VisibleLevel)];
+                mesh.Draw();
+                triangles += mesh.TriangleCount;
+                full += tile.Group[0].TriangleCount;
+            }
+            _program.SetFloat("sea", 0);
+        }
         // Draw the sky last so the planet occludes the expensive air pass on those pixels.
         _program.SetFloat("sky", 1);
         _background.Draw();
         window.TriangleCounts = (triangles, full);
+        if (seaRadius > 0)
+            return;
 
         const int white = 0xEBF4FF, muted = 0xA6BBD2, gold = 0xFFB756;
         _canvas.Stroke(new(40, 32), new(48, 32), gold, 22);
@@ -183,13 +202,14 @@ internal sealed class SphereDemo(WindowApplication window) : IDisposable
         _canvas?.Dispose();
     }
 
-    private const string Vertex = """
-        #version 330 core
+    private const string Vertex = "#version 330 core\n" + OceanShader.VertexSource + "\n" + """
         layout(location = 0) in vec3 position;
         layout(location = 2) in vec2 texCoord;
         layout(location = 3) in vec3 normal;
         uniform mat4 vp;
         uniform float sky;
+        uniform float sea, seconds;
+        out float depth;
         uniform vec3 eye;
         out vec3 world, n, sight;
         out vec2 uv;
@@ -197,19 +217,27 @@ internal sealed class SphereDemo(WindowApplication window) : IDisposable
             world = position;
             n = normal;
             uv = texCoord;
+            depth = 0.0;
+            if (sea > 0.0) {
+                vec3 up = normalize(position);
+                world = divineOcean(sea * up, up, seconds, n);
+                depth = length(world) - length(position);
+            }
             if (sky > 0.5) {
                 gl_Position = vec4(position.xy, 0.99999, 1);
                 vec4 farPoint = inverse(vp) * vec4(position.xy, 1, 1);
                 sight = farPoint.xyz / farPoint.w - eye;
             } else {
-                gl_Position = vp * vec4(position, 1);
-                sight = position - eye;
+                gl_Position = vp * vec4(world, 1);
+                sight = world - eye;
             }
         }
         """;
 
     private static readonly string Fragment = "#version 330 core\n" + ShadowMap.FragmentSource + "\n"
-        + Lighting.FragmentSource + "\n" + AtmosphereMap.FragmentSource + "\n" + """
+        + Lighting.FragmentSource + "\n" + AtmosphereMap.FragmentSource + "\n" + OceanShader.FragmentSource + "\n" + """
+        in float depth;
+        uniform float sea, seconds;
         in vec3 world, n, sight;
         in vec2 uv;
         uniform vec3 eye;
@@ -266,6 +294,17 @@ internal sealed class SphereDemo(WindowApplication window) : IDisposable
 
             vec3 radial = normalize(world);
             vec3 normal = normalize(n);
+            if (sea > 0.0) {
+                normal = divineRipples(world, normal, seconds);
+                vec3 light = divineLight(world, normal);
+                vec3 skyLight = vec3(0.28, 0.58, 0.96) * light;
+                float shore = (1.0 - smoothstep(0.0, 0.14, depth)) * 0.75;
+                vec3 water = divineWater(normal, -ray, sun, light, skyLight, depth, shore);
+                if (air > 0.5)
+                    water = divineAtmosphere(eye, ray, length(sight), sun, power, water);
+                color = vec4(sqrt(water), 1);
+                return;
+            }
             float height = (length(world) - radius) / max(relief, 0.001);
             float slope = 1.0 - dot(normal, radial);
             float rock = grain(radial * 134.0) * 0.58 + grain(radial * 319.0) * 0.28

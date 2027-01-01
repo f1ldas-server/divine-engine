@@ -200,6 +200,52 @@ Console.WriteLine(air.SunTransmittance(altitude: 0, sunCosine: 0));
 
 For rendering, call `window.CreateAtmosphereMap(air)` once on the graphics thread. Include `AtmosphereMap.FragmentSource` in your GLSL fragment shader, call `divineAtmosphere` and bind the map with `map.Bind(program)` before drawing. Dispose the map before the graphics context closes. See [shader inputs and limitations](ARCHITECTURE.md#planetary-atmospheres).
 
+## Water
+
+Press **F8** or launch the ocean directly. Use `--splash` in place of `--water` to start at the ball drop.
+
+```powershell
+dotnet run --project samples/Divine.Window -c Release -- --water
+```
+
+Press **H** for the coast, then **Up** a few times to flood low ground. Press **L** for the local view and **Space** to drop the ball. Press **P** to see how the 980 water particles move. Drop the ball again while the water is still moving to see a different splash.
+
+| Control | Action |
+| --- | --- |
+| Drag / wheel | Orbit / zoom |
+| H / T | Switch orbit and horizon / cycle sunlight on the planet |
+| Up / Down | Raise / lower the ocean by 0.25 units per press |
+| L | Switch between the planet and a separate local test volume |
+| Space / P in local view | Launch the sphere / toggle particle inspection |
+| Enter / N | Pause or resume / advance one 5 ms step and pause |
+| R / F8 | Reset the current scene and clock / exit water |
+
+The [ocean shader](src/Divine.Engine.Desktop/Rendering/OceanShader.cs) runs in both views. The [local physics solver](src/Divine.Engine.Physics/SphFluid.cs) runs only in the close-up. It also works headlessly. Pass a dynamic sphere to exchange impulses, or omit the argument for water alone.
+
+```csharp
+using System.Numerics;
+using Divine.Engine.Physics;
+
+var dt = TimeSpan.FromMilliseconds(5);
+var fluid = new SphFluid(14, 5, 14, 0.22f, dt);
+using var world = new PhysicsWorld(dt) { Gravity = -9.81f * Vector3.UnitY };
+world.CreateKinematicBody(new Vector3(0, -1.3f, 0), new BoxShape(5, 0.4f, 5));
+var ball = world.CreateDynamicBody(620, new SphereShape(0.65f), new Vector3(0, 2, 0));
+ball.LinearVelocity = new(0, -9, 0);
+for (int tick = 0; tick < 200; tick++)
+{
+    world.Step();
+    fluid.Step(ball);
+}
+Console.WriteLine(ball.Position);
+```
+
+To [benchmark](samples/Divine.Window/WaterBenchmark.cs) the waves, surface reconstruction and physics together, build Release and run the following command. Leave the window at 1280 × 720 until it closes. Results go to standard error and the sample session log. See [measurements](DEVELOPMENT.md#verification-and-limitations) and [model limits](ARCHITECTURE.md#water).
+
+```powershell
+dotnet samples/Divine.Window/bin/Release/net10.0/Divine.Window.dll --benchmark-water
+```
+
 ## Run headless physics
 
 Run the [physics integration tests](tests/Divine.Engine.Tests/PhysicsWorldTests.cs) from the engine root. They check motion, a two-sphere impact and world lifetime without opening a window.
@@ -603,7 +649,7 @@ dotnet run --project samples/Divine.Window --configuration Release
 
 In Visual Studio, right-click **Divine.Window** in Solution Explorer, choose **Set as Startup Project**, then press **Ctrl+F5**.
 
-Press **F3** to [inspect physics](#inspect-physics), **F4** to [preview terrain noise](#preview-terrain-noise), **F5** to [explore terrain chunks](#explore-terrain-chunks), **F6** to [view terrain meshes](#view-terrain-meshes) or **F7** to [explore spherical terrain](#explore-spherical-terrain). Press the same key again to return.
+Press **F3** to [inspect physics](#inspect-physics), **F4** to [preview terrain noise](#preview-terrain-noise), **F5** to [explore terrain chunks](#explore-terrain-chunks), **F6** to [view terrain meshes](#view-terrain-meshes), **F7** to [explore spherical terrain](#explore-spherical-terrain) or **F8** for [water](#water). Press the same key again to return.
 
 The [sample](samples/Divine.Window/Program.cs) opens by default in a resizable **Divine Engine** window with a 1280 × 720 client area. Look for a triangle with a cyan tip and blue and pink corners on a dark navy background. Resize the window from landscape to portrait. The triangle should keep its shape. Press **M** to see a faceted blue and purple gem. Press **T** to toggle the sunset texture. Press **M** again to restore the triangle with the same texture setting. Minimize and restore the window, then use the title bar's close button. The process should exit cleanly.
 

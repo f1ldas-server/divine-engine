@@ -4,6 +4,8 @@
 
 ### Added
 
+- Render oceans and simulate local splashes in [F8](README.md#water). Add shared wave and shading functions, fixed-step SPH with sphere interaction, in-place RGBA8 texture updates and a combined water benchmark.
+
 - Render planetary atmospheres with Rayleigh and Mie scattering, sunlight attenuation and a planet shadow. In F7, press **H** for the horizon, **T** for sunset and **A** to compare the scene without air.
 
 - Generate spherical terrain from seeded 3D noise with matching positions and normals across all six faces. Press **F7** to orbit a planet, inspect patch boundaries and compare the terrain with a smooth sphere.

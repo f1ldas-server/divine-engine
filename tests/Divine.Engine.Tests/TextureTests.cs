@@ -121,6 +121,16 @@ public sealed class TextureTests
             Check(3 * width / 4, 3 * height / 4, 0, 255, 0);
             Check(width / 4, height / 4, 0, 0, 255);
             Check(3 * width / 4, height / 4, 255, 255, 0);
+            Assert.ThrowsExactly<ArgumentException>(() => image!.Update(new byte[15]));
+            int previous = GL.GetInteger(GetPName.TextureBinding2D);
+            GL.PixelStore(PixelStoreParameter.UnpackRowLength, 9);
+            image!.Update([12, 34, 56, 255, 0, 0, 0, 255, 0, 0, 0, 255, 65, 43, 21, 255]);
+            Assert.AreEqual(previous, GL.GetInteger(GetPName.TextureBinding2D));
+            Assert.AreEqual(9, GL.GetInteger(GetPName.UnpackRowLength));
+            GL.PixelStore(PixelStoreParameter.UnpackRowLength, 0);
+            quad.Draw();
+            Check(width / 4, 3 * height / 4, 12, 34, 56);
+            Check(3 * width / 4, height / 4, 65, 43, 21);
             Assert.AreEqual(ErrorCode.NoError, GL.GetError());
             window.RequestStop();
         };
@@ -137,5 +147,6 @@ public sealed class TextureTests
         GraphicsTestHost.Run(window);
         Assert.AreNotEqual(0, handle);
         image!.Dispose();
+        Assert.ThrowsExactly<ObjectDisposedException>(() => image.Update(new byte[16]));
     }
 }

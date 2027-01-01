@@ -77,9 +77,8 @@ Complete one approved milestone at a time. Stop for approval before moving on.
 | 4 | [Terrain level of detail](README.md#terrain-level-of-detail) | Complete |
 | 5 | [Spherical surfaces](README.md#explore-spherical-terrain) | Complete |
 | 6 | [Atmospheres](README.md#planetary-atmospheres) | Complete |
-| 7 | Water | Awaiting approval |
-
-The water milestone will combine planet-scale ocean waves and shading with local smoothed particle hydrodynamics (SPH) for splashes and object interactions. Benchmark the two systems together on the reference laptop.
+| 7 | [Water](README.md#water) | Complete |
+| 8 | Space-to-surface transitions | Awaiting approval |
 
 ## Engine phases
 

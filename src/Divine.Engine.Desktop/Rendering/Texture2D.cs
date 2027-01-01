@@ -9,7 +9,7 @@ public enum TextureFilter
     Nearest
 }
 
-/// <summary>A static RGBA8 texture with clamped edges. UV (0, 0) addresses the first row.</summary>
+/// <summary>An RGBA8 texture with clamped edges. UV (0, 0) addresses the first row.</summary>
 public sealed class Texture2D : IDisposable
 {
     private readonly WindowApplication _window;
@@ -35,7 +35,22 @@ public sealed class Texture2D : IDisposable
         int limit = GL.GetInteger(GetPName.MaxTextureSize);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(width, limit);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(height, limit);
+        Upload(rgba, filter);
+    }
 
+    /// <summary>Replace all pixels on the graphics thread without reallocating texture storage.</summary>
+    public void Update(byte[] rgba)
+    {
+        ObjectDisposedException.ThrowIf(_handle == 0, this);
+        ArgumentNullException.ThrowIfNull(rgba);
+        if (rgba.Length != Width * Height * 4)
+            throw new ArgumentException("Supply exactly four bytes per pixel in RGBA order.", nameof(rgba));
+        _window.RequireGraphicsContext();
+        Upload(rgba, null);
+    }
+
+    private void Upload(byte[] rgba, TextureFilter? filter)
+    {
         // A bound unpack buffer would turn the managed pointer into a buffer offset.
         int binding = GL.GetInteger(GetPName.TextureBinding2D);
         int buffer = GL.GetInteger(GetPName.PixelUnpackBufferBinding);
@@ -45,7 +60,8 @@ public sealed class Texture2D : IDisposable
         int pixels = GL.GetInteger(GetPName.UnpackSkipPixels);
         try
         {
-            _handle = GL.GenTexture();
+            if (filter.HasValue)
+                _handle = GL.GenTexture();
             if (_handle == 0)
                 throw new InvalidOperationException("OpenGL could not allocate a texture.");
 
@@ -56,11 +72,16 @@ public sealed class Texture2D : IDisposable
             GL.PixelStore(PixelStoreParameter.UnpackRowLength, 0);
             GL.PixelStore(PixelStoreParameter.UnpackSkipRows, 0);
             GL.PixelStore(PixelStoreParameter.UnpackSkipPixels, 0);
-            GL.TexImage2D(target, 0, PixelInternalFormat.Rgba8, width, height, 0,
+            if (!filter.HasValue)
+            {
+                GL.TexSubImage2D(target, 0, 0, 0, Width, Height, PixelFormat.Rgba, PixelType.UnsignedByte, rgba);
+                return;
+            }
+            GL.TexImage2D(target, 0, PixelInternalFormat.Rgba8, Width, Height, 0,
                 PixelFormat.Rgba, PixelType.UnsignedByte, rgba);
             GL.GetTexLevelParameter(target, 0, GetTextureParameter.TextureWidth, out int actual);
-            if (actual != width)
-                throw new InvalidOperationException($"OpenGL could not upload a {width} by {height} texture.");
+            if (actual != Width)
+                throw new InvalidOperationException($"OpenGL could not upload a {Width} by {Height} texture.");
 
             bool linear = filter == TextureFilter.Linear;
             GL.TexParameter(target, TextureParameterName.TextureMinFilter,
@@ -70,7 +91,7 @@ public sealed class Texture2D : IDisposable
             GL.TexParameter(target, TextureParameterName.TextureWrapS, (int)TextureWrapMode.ClampToEdge);
             GL.TexParameter(target, TextureParameterName.TextureWrapT, (int)TextureWrapMode.ClampToEdge);
         }
-        catch
+        catch when (filter.HasValue)
         {
             Dispose();
             throw;

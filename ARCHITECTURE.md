@@ -73,7 +73,7 @@ Each nonempty call streams the populated prefix into the same OpenGL buffer obje
 
 ## Textures
 
-[Texture2D](src/Divine.Engine.Desktop/Rendering/Texture2D.cs) owns one static RGBA8 image in the creating window. Upload checks the byte count and device size limit. It restores the texture binding, pixel unpack buffer and unpack layout on exit. The caller retains the source array or stream. Image decoding runs synchronously on the window thread before the device size check. Use trusted assets of known size.
+[Texture2D](src/Divine.Engine.Desktop/Rendering/Texture2D.cs) owns one RGBA8 image in the creating window. Upload checks the byte count and device size limit. Use `Update(rgba)` on the graphics thread to replace every pixel while keeping dimensions, storage and filtering. Both paths restore the texture binding, pixel unpack buffer and unpack layout on exit. The caller retains the source array or stream. Image decoding runs synchronously on the window thread before the device size check. Use trusted assets of known size.
 
 The first input row maps to V = 0. No row flip or color space conversion is requested. Sampling uses clamped edges and either linear or nearest filtering with a single mip level.
 
@@ -396,6 +396,16 @@ The [F7 viewer](samples/Divine.Window/SphereDemo.cs) caches 96 patches with thre
 Call `divineAtmosphere(eye, ray, limit, toSun, sunlight, background)` with a planet-centered eye, unit directions, a distance limit, linear sun intensity and linear background color. The shader clips the camera ray to the outer sphere and the first opaque surface supplied by the caller. It integrates 16 midpoint samples with Rayleigh and Henyey–Greenstein phase functions, attenuating the background and adding scattered light. A miss returns the background unchanged. Use `divineSunTransmittance` separately on the direct surface light.
 
 The [F7 viewer](samples/Divine.Window/SphereDemo.cs) shades terrain first and draws the sky at far depth. It uses the actual terrain distance for the view path and a spherical occluder for the atmospheric sunlight lookup. Below the reference radius density stays at its base value. The renderer approximates single scattering. It omits multiple scattering, weather and clouds. The horizon camera stays above the maximum terrain radius and switches views directly.
+
+## Water
+
+The [ocean shader](src/Divine.Engine.Desktop/Rendering/OceanShader.cs) evaluates four directed waves using a shared world-space phase and deep-water dispersion. Pass a radial unit vector for spherical water or +Y for a plane. Each wave perturbs both height and horizontal position. The normal approximates the slope. Fragment shading adds filtered ripples, a Fresnel reflection of the sky, sun highlights, depth tint and foam. The [planet](samples/Divine.Window/SphereDemo.cs) reprojects a second copy of the terrain geometry in the vertex shader. Depth testing exposes the islands. The difference in radii approximates water depth. Water submits every patch because terrain culling bounds can miss raised water.
+
+[SphFluid](src/Divine.Engine.Physics/SphFluid.cs) is a bounded, weakly compressible smoothed particle hydrodynamics solver. It uses meters, seconds, 1000 kg/m³ rest density and constant downward gravity. A linked grid with cells twice the particle spacing finds neighbors for a poly6 density pass and a symmetric pressure and viscosity pass. Wall support is approximate. The step must be positive and at most one quarter of the kernel radius divided by the model sound speed (11 m/s). A speed cap limits unstable motion. Read the position and velocity spans on the simulation thread before the next step.
+
+Advance the rigid world first. Each fluid step can accept one live sphere. Contact projects penetrating particles outward and exchanges normal impulses with a dynamic body. A kinematic sphere keeps its prescribed velocity. Contact is discrete and omits friction, torque and continuous collision detection. Keep speeds moderate and give the rigid world its own floor. This model approximates displacement and rebound in a small box.
+
+[F8](samples/Divine.Window/WaterDemo.cs) advances time in fixed 5 ms increments and limits catch-up to 50 ms. Drawing never steps the simulation. The [local renderer](samples/Divine.Window/SplashView.cs) reconstructs height and foam from upper particles into a 32 × 32 texture, blends into the surrounding waves and draws spray with instanced spheres. The visual ocean does not drive the solver. The box is independent of the planet, and its boundaries can reflect waves. The sample switches views directly.
 
 ## Simulation and presentation
 
