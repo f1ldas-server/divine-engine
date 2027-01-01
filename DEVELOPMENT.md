@@ -1,6 +1,6 @@
 # Divine Engine development
 
-**Phase 5, Milestone 7 (water) is complete.** [Explore the ocean and local splashes](README.md#water). Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 5, Milestone 7.1 (local water physics) is complete.** [Try the updated ball drop](README.md#local-water-physics). Read [AGENTS.md](AGENTS.md) before making changes.
 
 Press **F8** or run `dotnet run --project samples/Divine.Window -c Release -- --water`. Press **L** then **Space** for the ball drop. No new packages, game changes or migration steps. **Phase 5, Milestone 8 (space-to-surface transitions) awaits approval.**
 
@@ -30,6 +30,10 @@ Press **F8** or run `dotnet run --project samples/Divine.Window -c Release -- --
 | [Atmosphere tests](tests/Divine.Engine.Tests/AtmosphereTests.cs) | Analytical transmission, sun angles, input validation and framebuffer comparisons |
 | [Ocean shader](src/Divine.Engine.Desktop/Rendering/OceanShader.cs) | Radial and planar waves, surface normals, depth and reflection |
 | [Fluid solver](src/Divine.Engine.Physics/SphFluid.cs) | Fixed-step SPH and sphere interaction |
+| [Position-based fluid](src/Divine.Engine.Physics/PositionBasedFluid.cs) | Density projection, adaptive subdivision, buoyancy and drag |
+| [Fluid spray](src/Divine.Engine.Physics/FluidSpray.cs) | Droplet motion and decaying foam |
+| [Ripple field](samples/Divine.Window/RippleField.cs) | Damped wave propagation driven by the local fluid |
+| [Position-based fluid tests](tests/Divine.Engine.Tests/PositionBasedFluidTests.cs) | Calm water, cap volume, drag, refinement, spray and rebound |
 | [Water tests](tests/Divine.Engine.Tests/WaterTests.cs) | Validation, repeatability, confinement, impulse exchange and impact |
 | [Water viewer](samples/Divine.Window/WaterDemo.cs) | F8 clock, planet and [local surface](samples/Divine.Window/SplashView.cs) |
 | [Water benchmark](samples/Divine.Window/WaterBenchmark.cs) | Local ocean, impact and GPU timing |
@@ -166,8 +170,11 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 ## Verification and limitations
 
+- Phase 5, Milestone 7.1 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 244 headless tests, 13 OpenGL tests and ECS workload checks. The new [position-based water](ARCHITECTURE.md#position-based-water) replaces the F8 close-up solver. The existing SPH API and planet view remain available. No migration or package changes are required.
+- The [combined benchmark](README.md#local-water-physics) on the i5-13420H and RTX 2050 measured 8.04 ms mean, 7.22 ms median and 12.35 ms p95 at 1280 × 720. It used the same 60 warm-up frames, 300 measured frames, three drops and 1,000 fixed steps as Milestone 7, with up to 1,316 fluid particles and 384 spray tracers. It includes a GPU finish and excludes swaps. Timing varies with machine load.
+- In a matched test with 100 settling steps and a 320 kg, 0.65 m radius sphere released from rest at Y = 2 m, the new ball cleared the floor by 0.45 m. During seconds four to five its peak vertical speed was 0.094 m/s. The solver uses one sphere and a bounded volume. Refinement persists until reset. Spray carries no fluid mass.
 - Phase 5, Milestone 7 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 237 headless tests, 13 OpenGL tests and ECS workload checks. Both water startup modes rendered and exited cleanly. The [window check](.github/check_window.py) covers sea level, wave motion, local water, particles and stepping.
-- The [combined benchmark](README.md#water) averaged 4.87 ms per frame (4.11 ms median, 8.14 ms p95) at 1280 × 720 on the i5-13420H and NVIDIA GeForce RTX 2050 laptop. After 60 warm-up frames, 300 measured frames included three drops, 1,000 fixed steps for 980 particles, surface reconstruction, ocean rendering and a GPU finish per frame. Timing excludes display swaps and uses the local ocean view. The [bounded fluid](ARCHITECTURE.md#water) only interacts with one sphere and stays separate from the planet.
+- The original Milestone 7 benchmark averaged 4.87 ms per frame (4.11 ms median, 8.14 ms p95) at 1280 × 720 on the i5-13420H and NVIDIA GeForce RTX 2050 laptop. After 60 warm-up frames, 300 measured frames included three drops, 1,000 fixed steps for 980 particles, surface reconstruction, ocean rendering and a GPU finish per frame. Timing excludes display swaps and uses the local ocean view.
 - Phase 5, Milestone 6 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 231 headless tests, 13 OpenGL tests and ECS workload checks. The eight new cases include a framebuffer comparison against the headless sunlight calculation.
 - The [F7 atmosphere](README.md#planetary-atmospheres) restored the original 1280 × 720 frame after reset. The [window check](.github/check_window.py) exercises the air toggle, blue daylight, sunset and night from the horizon. The [atmosphere model](ARCHITECTURE.md#planetary-atmospheres) uses single scattering, a spherical planet shadow and three fixed sun directions in the sample. Clouds and weather remain outside this milestone.
 
@@ -267,7 +274,7 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 If using a downloaded ZIP, extract the updated archive into a fresh folder and run the [sample](README.md#open-the-sample-window) from the directory containing Divine.Engine.slnx.
 
-The water branch starts at `ee7c2a0` on `main`, the merge of [atmospheres](https://github.com/f1ldas-server/divine-engine/pull/39). The Windows checkout matched GitHub before water work began.
+The water physics branch starts at `d66efc7` on `main`, the merge of [water](https://github.com/f1ldas-server/divine-engine/pull/40). The Windows checkout matched GitHub before Milestone 7.1 began.
 
 Before resuming, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
 

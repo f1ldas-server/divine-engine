@@ -7,7 +7,8 @@ using Divine.Engine.Rendering;
 
 internal sealed class SplashView(WindowApplication window) : IDisposable
 {
-    private const int Size = 32;
+    private const int Size = RippleField.Size;
+    private readonly Vector3[] _samples = new Vector3[Size * Size];
     private readonly PerspectiveCamera _camera = new(50, 0.1f, 260);
     private readonly byte[] _pixels = new byte[Size * Size * 4];
     private MeshInstance[] _instances = [];
@@ -57,31 +58,43 @@ internal sealed class SplashView(WindowApplication window) : IDisposable
         return s * (5 + 135 * MathF.Pow(s, 6));
     }
 
-    // Splat particle caps into a small height and foam map. Only the highest cap at each sample is visible.
-    private void Reconstruct(SphFluid fluid)
+    // Smooth upper envelope. A continuous weight favors surface samples without
+    // switching abruptly between the highest particles or exposing gaps under the ball.
+    private void Reconstruct(PositionBasedFluid fluid, FluidSpray spray, RippleField ripples)
     {
-        Array.Clear(_pixels);
+        Array.Clear(_samples);
         float scale = Size / (2 * fluid.Max.X);
+        float reach = 1.45f * fluid.Spacing * scale;
+        int range = (int)MathF.Ceiling(reach);
         for (int i = 0; i < fluid.Positions.Length; i++)
         {
             var p = fluid.Positions[i];
-            if (p.Y < -0.55f || p.Y > 0.38f)
+            if (p.Y < -1.65f * fluid.Spacing)
                 continue;
             float x = (p.X - fluid.Min.X) * scale - 0.5f;
             float z = (p.Z - fluid.Min.Z) * scale - 0.5f;
-            float speed = fluid.Velocities[i].Length();
-            for (int v = Math.Max(0, (int)z - 3); v <= Math.Min(Size - 1, (int)z + 3); v++)
-            for (int u = Math.Max(0, (int)x - 3); u <= Math.Min(Size - 1, (int)x + 3); u++)
+            float fraction = fluid.VolumeFractions[i];
+            float height = p.Y + fluid.Spacing * (fraction == 1 ? 0.56f : 0.28f);
+            float weight = fraction * MathF.Exp(Math.Clamp(14 * height, -6, 6));
+            var sample = new Vector3(height, spray.Foam[i], 1) * weight;
+            for (int v = Math.Max(0, (int)z - range); v <= Math.Min(Size - 1, (int)z + range); v++)
+            for (int u = Math.Max(0, (int)x - range); u <= Math.Min(Size - 1, (int)x + range); u++)
             {
                 float d2 = (u - x) * (u - x) + (v - z) * (v - z);
-                float h = p.Y + 0.17f - 0.022f * d2;
-                int index = 4 * (v * Size + u);
-                byte height = (byte)Math.Clamp(128 + h * 230, 0, 255);
-                if (height <= _pixels[index])
-                    continue;
-                _pixels[index] = height;
-                _pixels[index + 1] = (byte)Math.Clamp(65 * (speed - 1.4f) + 580 * (h - 0.14f), 0, 255);
+                float w = 1 - d2 / (reach * reach);
+                if (w > 0)
+                    _samples[v * Size + u] += sample * (w * w * w);
             }
+        }
+        for (int i = 0; i < _samples.Length; i++)
+        {
+            var s = _samples[i];
+            float inv = 1 / (0.12f + s.Z);
+            _pixels[4 * i] = (byte)Math.Clamp(128.5f + 210 * s.X * inv, 0, 255);
+            _pixels[4 * i + 1] = (byte)Math.Clamp(255 * s.Y * inv, 0, 255);
+            int wave = (int)Math.Clamp(32768.5f + 65535 * ripples.Height[i], 0, 65535);
+            _pixels[4 * i + 2] = (byte)(wave >> 8);
+            _pixels[4 * i + 3] = (byte)(wave & 255);
         }
         if (_surface == null)
             _surface = window.CreateTexture2D(Size, Size, _pixels);
@@ -112,7 +125,8 @@ internal sealed class SplashView(WindowApplication window) : IDisposable
         float aspect = (float)width / height;
         var ball = splash.Ball;
         float radius = ((SphereShape)ball.Shape!).Radius;
-        Reconstruct(fluid);
+        Reconstruct(fluid, splash.Spray, splash.Ripples);
+        _program.SetFloat("waveWidth", RippleField.Width);
         _program.SetTexture("surface", _surface!);
         _program.SetMatrix4("vp", _camera.GetViewProjection(aspect));
         _program.SetVector3("eye", eye);
@@ -121,17 +135,27 @@ internal sealed class SplashView(WindowApplication window) : IDisposable
         _program.SetFloat("aspect", aspect);
         _program.SetFloat("seconds", seconds);
         _program.SetFloat("extent", fluid.Max.X);
-        if (_instances.Length < fluid.Positions.Length + 1)
-            _instances = new MeshInstance[fluid.Positions.Length + 1];
+        if (_instances.Length < fluid.Capacity + 1)
+            _instances = new MeshInstance[fluid.Capacity + 1];
         _instances[0] = new(Matrix4x4.CreateScale(radius) * Matrix4x4.CreateTranslation(ball.Position), Vector4.UnitX);
         int count = 1;
-        foreach (var p in fluid.Positions)
+        if (particles)
         {
-            if (!particles && p.Y < 0.085f)
-                continue;
-            float size = particles ? fluid.Spacing * 0.47f : 0.053f;
-            _instances[count++] = new(Matrix4x4.CreateScale(size) * Matrix4x4.CreateTranslation(p),
-                new Vector4(0, particles ? 1 : 0, 0, 0));
+            for (int i = 0; i < fluid.Positions.Length; i++)
+            {
+                bool refined = fluid.VolumeFractions[i] < 1;
+                float size = fluid.Spacing * (refined ? 0.235f : 0.47f);
+                _instances[count++] = new(Matrix4x4.CreateScale(size) * Matrix4x4.CreateTranslation(fluid.Positions[i]),
+                    new Vector4(0, refined ? 0.45f : 1, 0, 0));
+            }
+        }
+        else
+        {
+            foreach (var drop in splash.Spray.Drops)
+            {
+                var size = new Vector3(1, 1 + 0.24f * Math.Abs(drop.Velocity.Y), 1) * drop.Radius;
+                _instances[count++] = new(Matrix4x4.CreateScale(size) * Matrix4x4.CreateTranslation(drop.Position));
+            }
         }
         _program.SetFloat("pass", 1);
         _sphere.DrawInstanced(_instances, count);
@@ -162,14 +186,19 @@ internal sealed class SplashView(WindowApplication window) : IDisposable
         uniform mat4 vp;
         uniform sampler2D surface;
         uniform vec3 eye;
+        uniform float waveWidth;
         uniform float seconds, pass, extent;
         out vec3 world, n;
         out vec2 kind;
         out float foam;
+        float ripple(vec2 p) {
+            vec2 value = texture(surface, 0.5 + p / waveWidth).ba;
+            return (dot(value,vec2(256,1)) * 255.0 - 32768.0) / 65535.0;
+        }
         vec2 sampleFluid(vec2 p) {
             vec2 uv = 0.5 + 0.5 * p / extent;
             vec2 value = texture(surface, uv).rg;
-            return vec2((value.r * 255.0 - 128.0) / 230.0, value.g);
+            return vec2((value.r * 255.0 - 128.0) / 210.0, value.g);
         }
         void main() {
             kind = data.xy;
@@ -187,7 +216,8 @@ internal sealed class SplashView(WindowApplication window) : IDisposable
             } else {
                 world = divineOcean(position, vec3(0,1,0), seconds, n);
                 vec2 p = position.xz;
-                float weight = 1.0 - smoothstep(0.68, 1.04, length(p) / extent);
+                float distance = length(p);
+                float weight = 1.0 - smoothstep(0.58, 0.99, distance / extent);
                 if (weight > 0.0) {
                     vec2 local = sampleFluid(p);
                     vec2 d = vec2(0.12,0);
@@ -196,6 +226,13 @@ internal sealed class SplashView(WindowApplication window) : IDisposable
                     world = mix(world, vec3(p.x,local.x,p.y), weight);
                     n = mix(n, normalize(slope), weight);
                     foam = local.y * weight;
+                }
+                if (distance < waveWidth * 0.5 && weight < 1.0) {
+                    float blend = (1.0-weight) * (1.0-smoothstep(0.38,0.5,distance/waveWidth));
+                    vec2 d = vec2(0.14,0);
+                    world.y += blend * ripple(p);
+                    n.xz += blend * vec2(ripple(p-d.xy)-ripple(p+d.xy),
+                                         ripple(p-d.yx)-ripple(p+d.yx)) / (2.0*d.x);
                 }
             }
             gl_Position = vp * vec4(world,1);
@@ -242,7 +279,10 @@ internal sealed class SplashView(WindowApplication window) : IDisposable
                 vec3 reflected = mix(sky(r), vec3(1,0.12,0.02), 1.0 - smoothstep(0.58,0.73,separation));
                 float shadow = smoothstep(0.35,0.85,length(delta - sun * max(0.0,dot(delta,sun))));
                 vec3 light = vec3(0.48,0.65,0.86) + shadow * max(0.0,dot(normal,sun)) * vec3(1.5,1.2,0.86);
-                rgb = divineWater(normal,v,sun,light,reflected,1.35-world.y,foam);
+                vec3 flow = world + 0.035 * sin(18.0 * world.zxy + 2.0 * seconds);
+                float bubbles = fract(52.982 * fract(dot(floor(flow.xz*114.0), vec2(0.0671,0.00584))));
+                float froth = foam * (0.36 + 0.48 * bubbles + 0.14 * sin(64.0 * flow.x + 42.0 * flow.z));
+                rgb = divineWater(normal,v,sun,light,reflected,1.35-world.y,froth);
                 rgb *= 0.68 + 0.32 * shadow;
                 rgb = mix(rgb,sky(-v),smoothstep(22.0,120.0,length(eye-world)));
             }

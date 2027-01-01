@@ -37,7 +37,7 @@ internal static class WaterBenchmark
                 throw new InvalidOperationException("OpenGL reported an error during the water benchmark.");
             Array.Sort(times);
             logger.Write(LogLevel.Information,
-                $"Water 1280x720 on {GL.GetString(StringName.Renderer)}, {frames} frames, 1000 SPH steps, " +
+                $"Water 1280x720 on {GL.GetString(StringName.Renderer)}, {frames} frames, 1000 PBF steps, " +
                 $"mean {times.Average():F2} ms, median {times[149]:F2} ms, p95 {times[284]:F2} ms.");
             app.RequestStop();
         };

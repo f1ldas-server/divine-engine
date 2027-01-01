@@ -405,7 +405,17 @@ The [ocean shader](src/Divine.Engine.Desktop/Rendering/OceanShader.cs) evaluates
 
 Advance the rigid world first. Each fluid step can accept one live sphere. Contact projects penetrating particles outward and exchanges normal impulses with a dynamic body. A kinematic sphere keeps its prescribed velocity. Contact is discrete and omits friction, torque and continuous collision detection. Keep speeds moderate and give the rigid world its own floor. This model approximates displacement and rebound in a small box.
 
-[F8](samples/Divine.Window/WaterDemo.cs) advances time in fixed 5 ms increments and limits catch-up to 50 ms. Drawing never steps the simulation. The [local renderer](samples/Divine.Window/SplashView.cs) reconstructs height and foam from upper particles into a 32 × 32 texture, blends into the surrounding waves and draws spray with instanced spheres. The visual ocean does not drive the solver. The box is independent of the planet, and its boundaries can reflect waves. The sample switches views directly.
+### Position-based water
+
+The [F8 close-up](samples/Divine.Window/WaterDemo.cs) uses [PositionBasedFluid](src/Divine.Engine.Physics/PositionBasedFluid.cs). The sample advances time in fixed 5 ms increments and limits catch-up to 50 ms. Drawing never steps the simulation. The independent SPH API above remains available.
+
+The solver predicts positions under gravity, caches neighbors within two particle spacings and performs three density projections. The poly6 support radius is 1.6 spacings. Corrections account for particle volume and only resist compression, allowing separation at the surface. Each iteration projects particles out of the sphere and against tank walls. Corrected positions give velocities, followed by neighbor smoothing and a guard limiting travel to 0.45 spacings per step. Wall support and incompressibility are approximate.
+
+An approaching sphere can split nearby surface cells into eight children at half spacing. Each inherits its parent's velocity and one eighth of its volume. The sample budgets 48 splits. The children persist until reset and share the same kernel radius. The live particle count can change after any step. Read `Positions`, `Velocities` and `VolumeFractions` together on the simulation thread.
+
+Advance the rigid world first. The solver estimates buoyancy from the spherical volume between the floor and the resting water plane, using 1000 kg/m³ and gravity of 9.81 m/s². Drag uses the sphere velocity relative to nearby water. Entry resistance and wave damping use the waterline area. A fraction of the incoming displacement drives an outward surface jet. This coupling approximates pressure and does not conserve combined momentum exactly. Keep one sphere within the horizontal tank footprint. The force model omits side clipping, torque and continuous collision detection.
+
+[FluidSpray](src/Divine.Engine.Physics/FluidSpray.cs) tracks decaying foam and emits bounded, massless droplets from rising water. [RippleField](samples/Divine.Window/RippleField.cs) propagates local vertical flow beyond the box with a damped 2D wave equation. The [renderer](samples/Divine.Window/SplashView.cs) blends weighted upper particle heights, foam and ripples into the surrounding ocean through a 96 × 96 texture. The distant waves do not drive the local solver. The box is independent of the planet and its boundaries can reflect waves. The sample switches views directly.
 
 ## Simulation and presentation
 

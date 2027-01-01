@@ -103,7 +103,7 @@ internal sealed class WaterDemo(WindowApplication window, bool local) : IDisposa
             _splash ??= new Splash();
             _view.Draw(width, height, seconds, _splash, _particles);
             _canvas.Text(66, 22, _particles ? "PARTICLE VIEW" : "LOCAL SPLASH", white, 3);
-            _canvas.Text(355, 25, $"{_splash.Fluid.Positions.Length} SPH PARTICLES", mint);
+            _canvas.Text(355, 25, $"{_splash.Fluid.Positions.Length} PBF PARTICLES", mint);
             _canvas.Text(630, 25, _splash.Released ? "IN MOTION" : "READY", gold);
             _canvas.Text(40, 683, "L PLANET", mint);
             _canvas.Text(196, 683, "SPACE DROP", gold);
@@ -142,20 +142,23 @@ internal sealed class Splash : IDisposable
 {
     private static readonly Vector3 Start = new(0, 2, 0);
     private readonly PhysicsWorld _world = new(WaterDemo.Interval) { Gravity = -9.81f * Vector3.UnitY };
-    public SphFluid Fluid { get; } = new(14, 5, 14, 0.22f, WaterDemo.Interval);
+    public PositionBasedFluid Fluid { get; } = new(14, 5, 14, 0.22f, WaterDemo.Interval, refinementBudget: 48);
+    public FluidSpray Spray { get; }
+    public RippleField Ripples { get; } = new();
     public RigidBody Ball { get; }
     public bool Released { get; private set; }
 
     public Splash()
     {
         _world.CreateKinematicBody(new Vector3(0, Fluid.Min.Y - 0.2f, 0), new BoxShape(5, 0.4f, 5));
-        Ball = _world.CreateDynamicBody(620, new SphereShape(0.65f), Start);
+        Ball = _world.CreateDynamicBody(320, new SphereShape(0.65f), Start);
+        Spray = new FluidSpray(Fluid, 384);
     }
 
     public void Drop()
     {
         Ball.Position = Start;
-        Ball.LinearVelocity = new(0, -9, 0);
+        Ball.LinearVelocity = default;
         Ball.AngularVelocity = default;
         Released = true;
     }
@@ -165,6 +168,8 @@ internal sealed class Splash : IDisposable
         if (Released)
             _world.Step();
         Fluid.Step(Released ? Ball : null);
+        Spray.Step();
+        Ripples.Step(Fluid);
     }
 
     public void Dispose() => _world.Dispose();
