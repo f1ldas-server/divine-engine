@@ -4,6 +4,8 @@
 
 ### Added
 
+- Build indexed 3D terrain meshes with matching heights and normals across chunk boundaries. Press **F6** to orbit the landscape and inspect triangles and chunk edges.
+
 - Generate terrain chunks with matching edges and reuse overlapping chunks as the active region moves. Press **F5** to inspect chunk coordinates, movement and shared boundaries.
 
 - Generate seeded 2D and 3D terrain noise in the core library. Press **F4** in the sample to compare seeds, octave counts, shaded relief and grayscale.

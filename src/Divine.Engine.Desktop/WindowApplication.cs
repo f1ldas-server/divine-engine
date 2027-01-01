@@ -1,5 +1,6 @@
 using Divine.Engine.Desktop.Rendering;
 using Divine.Engine.Input;
+using Divine.Engine.Terrain;
 using OpenTK.Graphics.OpenGL4;
 using OpenTK.Mathematics;
 using OpenTK.Windowing.Common;
@@ -44,6 +45,21 @@ public sealed class WindowApplication : EngineApplication
 
     /// <summary>Upload static triangles on the window thread. Input arrays may be reused after upload.</summary>
     public Mesh CreateMesh(MeshVertex[] vertices, uint[] indices) => new(this, vertices, indices);
+
+    /// <summary>Upload a terrain surface in chunk-local coordinates. The caller owns the returned mesh.</summary>
+    public Mesh CreateTerrainMesh(TerrainMesh terrain)
+    {
+        ArgumentNullException.ThrowIfNull(terrain);
+        RequireGraphicsContext();
+        var source = terrain.Vertices;
+        var vertices = new MeshVertex[source.Length];
+        for (int i = 0; i < source.Length; i++)
+        {
+            ref readonly var v = ref source[i];
+            vertices[i] = new MeshVertex(v.Position, System.Numerics.Vector3.One, v.TexCoord, v.Normal);
+        }
+        return CreateMesh(vertices, terrain.Indices.ToArray());
+    }
 
     /// <summary>Allocate one directional depth layer and six more for each requested point light.</summary>
     public ShadowMap CreateShadowMap(int resolution = 512, int pointLightCapacity = 0) =>

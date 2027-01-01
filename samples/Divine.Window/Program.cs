@@ -17,9 +17,12 @@ void Start(EngineLogger logger)
     using var physics = new PhysicsDemo(app);
     var noise = new NoiseDemo(app);
     var chunks = new ChunkDemo(app);
-    var view = args.Contains("--chunks") ? SampleView.Chunks
+    var terrain = new TerrainDemo(app);
+    var view = args.Contains("--terrain") ? SampleView.Terrain
+        : args.Contains("--chunks") ? SampleView.Chunks
         : args.Contains("--noise") ? SampleView.Noise
         : args.Contains("--physics") ? SampleView.Physics : SampleView.Standard;
+    app.DepthTestingEnabled = view == SampleView.Terrain;
     var cursors = WindowApplication.AvailableCursors;
     int selected = 0;
     float scroll = 0;
@@ -38,17 +41,24 @@ void Start(EngineLogger logger)
         }
 
         var keys = input.Keyboard;
-        var requested = keys.WasPressed(Key.F5) ? SampleView.Chunks
+        var requested = keys.WasPressed(Key.F6) ? SampleView.Terrain
+            : keys.WasPressed(Key.F5) ? SampleView.Chunks
             : keys.WasPressed(Key.F4) ? SampleView.Noise
             : keys.WasPressed(Key.F3) ? SampleView.Physics : SampleView.Standard;
         if (input.IsFocused && requested != SampleView.Standard)
         {
             view = view == requested ? SampleView.Standard : requested;
-            app.DepthTestingEnabled = view == SampleView.Standard && renderer.Camera.Active;
+            app.DepthTestingEnabled = view == SampleView.Terrain ||
+                (view == SampleView.Standard && renderer.Camera.Active);
             app.DrawCounts = app.InstanceCounts = app.TriangleCounts = null;
             app.SetCursorCaptured(false);
             app.Cursor = WindowCursor.Pointer;
             physics.ResetClock();
+        }
+        if (view == SampleView.Terrain)
+        {
+            terrain.Update(input);
+            return;
         }
         if (view == SampleView.Chunks)
         {
@@ -104,7 +114,9 @@ void Start(EngineLogger logger)
     app.GraphicsInitialized += renderer.Initialize;
     app.Rendering += (width, height) =>
     {
-        if (view == SampleView.Chunks)
+        if (view == SampleView.Terrain)
+            terrain.Draw(width, height);
+        else if (view == SampleView.Chunks)
             chunks.Draw(width, height);
         else if (view == SampleView.Noise)
             noise.Draw(width, height);
@@ -113,6 +125,7 @@ void Start(EngineLogger logger)
         else
             renderer.Draw(width, height);
     };
+    app.GraphicsShutdown += terrain.Dispose;
     app.GraphicsShutdown += chunks.Dispose;
     app.GraphicsShutdown += noise.Dispose;
     app.GraphicsShutdown += physics.Shutdown;
@@ -122,4 +135,4 @@ void Start(EngineLogger logger)
         settings.Save(store, app.FrameRateLimit, logger);
 }
 
-internal enum SampleView { Standard, Physics, Noise, Chunks }
+internal enum SampleView { Standard, Physics, Noise, Chunks, Terrain }

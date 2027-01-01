@@ -344,6 +344,16 @@ The [F4 preview](samples/Divine.Window/NoiseDemo.cs) samples a rotated 1200 × 5
 
 One window allows up to 128 MiB of height samples. This excludes collection overhead, previous snapshots and temporary data during movement. The [F5 preview](samples/Divine.Window/ChunkDemo.cs) combines 21 chunks into one texture for the [height map renderer](samples/Divine.Window/HeightMapView.cs). Each shared edge occupies one row or column so the shader can use samples from both sides for lighting. No terrain mesh, collision geometry or background loading is created.
 
+## Terrain meshes
+
+The core [TerrainMesh](src/Divine.Engine/Terrain/TerrainMesh.cs) builds immutable, chunk-local geometry without a window. An N × N grid has (N + 1)² vertices in sample order and 6N² unsigned 32-bit indices. Two counterclockwise triangles face +Y per cell and share the diagonal from (x + 1, z) to (x, z + 1). UVs span the unit square per chunk with U increasing along X and V along Z.
+
+Y is the signed noise height times a finite, nonnegative scale. The local bounds enclose the scaled vertices. Normals use central differences with the grid spacing. At each edge the builder samples one step beyond the chunk using the same global sample indices as its neighbor. This requires an extra sample within the [noise domain](#terrain-noise) but allows independently generated neighbors with equal scales to agree on their edge normals.
+
+Positions use single precision. Cell size must fit a positive normal float and chunk extent must fit a finite float. Keep the double precision origin separate and subtract a nearby reference point before converting translations to floats. The [desktop upload](src/Divine.Engine.Desktop/WindowApplication.cs) copies positions, normals, texture coordinates and indices into a standard mesh with white vertex colors.
+
+The [F6 viewer](samples/Divine.Window/TerrainDemo.cs) uses a moving window of 49 chunks, each 64 cells across. When the center changes it releases evicted meshes, uploads new ones, updates translations and redraws the sun shadow map. Orbiting reuses the meshes and shadow map. The camera frustum culls whole chunks. Generation is synchronous at one resolution and produces no collision shapes.
+
 ## Simulation and presentation
 
 - The simulation owns time and authoritative state. Pause, time acceleration and fixed steps belong to the simulation clock. Camera movement and frame rate must not advance the world.
