@@ -352,7 +352,17 @@ Y is the signed noise height times a finite, nonnegative scale. The local bounds
 
 Positions use single precision. Cell size must fit a positive normal float and chunk extent must fit a finite float. Keep the double precision origin separate and subtract a nearby reference point before converting translations to floats. The [desktop upload](src/Divine.Engine.Desktop/WindowApplication.cs) copies positions, normals, texture coordinates and indices into a standard mesh with white vertex colors.
 
-The [F6 viewer](samples/Divine.Window/TerrainDemo.cs) uses a moving window of 49 chunks, each 64 cells across. When the center changes it releases evicted meshes, uploads new ones, updates translations and redraws the sun shadow map. Orbiting reuses the meshes and shadow map. The camera frustum culls whole chunks. Generation is synchronous at one resolution and produces no collision shapes.
+The [F6 viewer](samples/Divine.Window/TerrainDemo.cs) uses a moving window of 49 chunks, each 64 cells across. When the center changes it releases evicted meshes, uploads new ones and updates translations. Generation is synchronous and produces no collision shapes.
+
+## Terrain level of detail
+
+Call `CreateLod(sampleStride)` on a full [terrain mesh](src/Divine.Engine/Terrain/TerrainMesh.cs). Stride 1 returns the original. Larger strides must divide the chunk's cell count and leave at least two cells across. Each reduced mesh copies the original positions, normals and UVs for the retained samples and recomputes its local bounds.
+
+For N cells across and stride S, the regular interior has N/S − 1 vertices per row. The builder walks the perimeter in four runs of N unit edges. Each edge connects to an interior vertex, with an extra triangle at every change of interior vertex. This preserves identical edge segments even when the adjacent chunk jumps straight from fine to low detail. No neighbor lookup or mesh rebuild is needed during selection. The perimeter sets a lower limit on triangle count.
+
+F6 caches three variants per chunk at strides 1, 2 and 4. The [mesh selector](#mesh-level-of-detail) uses the combined bounds and thresholds of 580 and 300 framebuffer pixels with a 10% margin. Each chunk tracks its own previous selection, including during the full-detail override. Reset clears that history. Visible chunks cast shadows at their displayed resolution. Culled chunks can still cast shadows and use full detail. The sun shadow map refreshes when the active region or caster meshes change.
+
+The wireframe program uses the optional geometry stage of `CreateShaderProgram(vertexSource, fragmentSource, geometrySource)` to label the three corners of every triangle. Interpolated barycentric coordinates locate actual edges, including the irregular perimeter triangles. The shaded view skips this stage. Triangle counts exclude shadow and overlay draws. Detail changes can cause visible jumps because levels switch without blending.
 
 ## Simulation and presentation
 

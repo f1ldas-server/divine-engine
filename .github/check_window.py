@@ -226,7 +226,7 @@ def check_input(server, window, process):
     wait_for(process, lambda: globe_counts()[2] == automatic, "globe reset")
     tap("b")
     wait_for(process, lambda: center_color() == original, "restored globe shading")
-    def scroll_globe(steps):
+    def scroll_wheel(steps):
         button = 4 if steps > 0 else 5
         for _ in range(abs(steps)):
             send(X.ButtonPress, button)
@@ -241,16 +241,16 @@ def check_input(server, window, process):
         blue, green, red = center_color()
         return red > 230 and green > 155 and blue < 180
 
-    scroll_globe(13)
+    scroll_wheel(13)
     wait_for(process, lambda: globe_counts()[0] == 0 and min(center_color()) > 135, "cloud layer")
-    scroll_globe(11)
+    scroll_wheel(11)
     wait_for(process, horizon, "terrain and sky below the clouds")
-    scroll_globe(7)
+    scroll_wheel(7)
     wait_for(process, inside, "core through the cutaway")
     tap("p")
     wait_for(process, lambda: inside() and window.get_image(134, 384, 1, 1, X.ZPixmap, 0xFFFFFF).data[2] > 230,
              "automatic descent toward the core")
-    scroll_globe(-40)
+    scroll_wheel(-40)
     wait_for(process, lambda: globe_counts()[0] > 0, "back to orbit")
     tap("r")
     wait_for(process, lambda: globe_counts()[2] == automatic and center_color() == original, "restored orbit")
@@ -389,11 +389,33 @@ def check_input(server, window, process):
     def terrain_region():
         return window.get_image(352, 224, 640, 320, X.ZPixmap, 0xFFFFFF).data
 
+    def terrain_counts():
+        match = re.search(r"Triangles (\d+)/(\d+)$", window.get_wm_name() or "")
+        return tuple(map(int, match.groups())) if match else None
+
     tap("F6")
     wait_for(process, lambda: pixel_matches(window, 46, 40, (204, 230, 83)), "terrain mesh view")
+    automatic, full = wait_for(process, terrain_counts, "terrain triangle counts")
+    if not 0 < automatic < full or full % 8192 != 0:
+        raise AssertionError(f"Unexpected terrain counts: {automatic}/{full}")
     surface = terrain_region()
     if len(set(surface[0::4])) < 32 or surface[0::4] == surface[2::4]:
         raise AssertionError("Expected shaded terrain")
+    tap("b")
+    wait_for(process, lambda: terrain_region() != surface, "terrain level colors")
+    levels = terrain_region()
+    tap("d")
+    wait_for(process, lambda: terrain_counts() == (full, full) and terrain_region() != levels,
+             "all visible terrain at full detail")
+    tap("d")
+    wait_for(process, lambda: terrain_counts() == (automatic, full) and terrain_region() == levels,
+             "automatic terrain selection restored")
+    scroll_wheel(6)
+    wait_for(process, lambda: terrain_counts() != (automatic, full), "terrain selection after zoom")
+    tap("r")
+    wait_for(process, lambda: terrain_counts() == (automatic, full) and terrain_region() == surface,
+             "terrain history and colors reset")
+    print(f"Verified automatic terrain detail at {automatic}/{full} triangles, full detail and zoom.")
     tap("space")
     wait_for(process, lambda: terrain_region() != surface, "terrain triangle lines")
     tap("space")

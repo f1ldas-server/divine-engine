@@ -16,6 +16,8 @@ public sealed class TerrainMesh
     public double OriginX { get; }
     public double OriginZ { get; }
     public float HeightScale { get; }
+    public int CellsPerSide { get; }
+    public int SampleStride { get; }
     public BoundingBox Bounds { get; }
     public ReadOnlySpan<TerrainVertex> Vertices => _vertices;
     public ReadOnlySpan<uint> Indices => _indices;
@@ -39,6 +41,8 @@ public sealed class TerrainMesh
         OriginZ = chunk.OriginZ;
         HeightScale = heightScale;
         int n = grid.CellsPerSide, side = chunk.SamplesPerSide;
+        CellsPerSide = n;
+        SampleStride = 1;
         _vertices = new TerrainVertex[side * side];
         _indices = new uint[6 * n * n];
 
@@ -86,5 +90,89 @@ public sealed class TerrainMesh
 
         float width = (float)grid.ChunkSize;
         Bounds = new BoundingBox(new Vector3(0, min, 0), new Vector3(width, max, width));
+    }
+
+    /// <summary>
+    /// Reduce the interior of a full-resolution mesh while keeping every perimeter sample.
+    /// The stride must divide CellsPerSide and leave at least two cells across. One returns this mesh.
+    /// </summary>
+    public TerrainMesh CreateLod(int sampleStride)
+    {
+        if (SampleStride != 1)
+            throw new InvalidOperationException("Create each level from the full-resolution mesh.");
+        if (sampleStride == 1)
+            return this;
+        if (sampleStride < 2 || sampleStride > CellsPerSide / 2 || CellsPerSide % sampleStride != 0)
+            throw new ArgumentOutOfRangeException(nameof(sampleStride));
+        return new TerrainMesh(this, sampleStride);
+    }
+
+    private TerrainMesh(TerrainMesh source, int stride)
+    {
+        Coordinate = source.Coordinate;
+        OriginX = source.OriginX;
+        OriginZ = source.OriginZ;
+        HeightScale = source.HeightScale;
+        CellsPerSide = source.CellsPerSide;
+        SampleStride = stride;
+
+        int n = CellsPerSide, side = n + 1;
+        int inner = n / stride - 1; // Interior vertices per row, excluding both boundaries.
+        int perimeter = inner * inner;
+        _vertices = new TerrainVertex[perimeter + 4 * n];
+        _indices = new uint[6 * (inner - 1) * (inner - 1) + 12 * (n + inner - 1)];
+        int vertex = 0, index = 0;
+        void Triangle(int a, int b, int c)
+        {
+            _indices[index++] = (uint)a;
+            _indices[index++] = (uint)b;
+            _indices[index++] = (uint)c;
+        }
+
+        for (int z = 0; z < inner; z++)
+        for (int x = 0; x < inner; x++)
+        {
+            int a = vertex;
+            _vertices[vertex++] = source._vertices[((z + 1) * side + x + 1) * stride];
+            if (x + 1 < inner && z + 1 < inner)
+            {
+                Triangle(a, a + inner, a + 1);
+                Triangle(a + 1, a + inner, a + inner + 1);
+            }
+        }
+
+        // Walk the four sides in order. Connect each unit edge to the nearest interior
+        // sample, filling the gap with a triangle whenever the inner index advances.
+        void Stitch(int start, int step, int innerStart, int innerStep)
+        {
+            int anchor = innerStart;
+            for (int i = 0; i < n; i++)
+            {
+                int outer = vertex;
+                _vertices[vertex++] = source._vertices[start + i * step];
+                int next = vertex == _vertices.Length ? perimeter : vertex;
+                int nearest = Math.Clamp((i + stride / 2) / stride - 1, 0, inner - 1);
+                int target = innerStart + nearest * innerStep;
+                if (target != anchor)
+                {
+                    Triangle(outer, anchor, target);
+                    anchor = target;
+                }
+                Triangle(outer, anchor, next);
+            }
+        }
+
+        Stitch(0, 1, 0, 1);
+        Stitch(n, side, inner - 1, inner);
+        Stitch(n * side + n, -1, perimeter - 1, -1);
+        Stitch(n * side, -side, perimeter - inner, -inner);
+
+        Vector3 min = _vertices[0].Position, max = min;
+        foreach (ref readonly var v in _vertices.AsSpan())
+        {
+            min = Vector3.Min(min, v.Position);
+            max = Vector3.Max(max, v.Position);
+        }
+        Bounds = new BoundingBox(min, max);
     }
 }

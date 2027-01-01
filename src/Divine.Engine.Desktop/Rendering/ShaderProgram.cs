@@ -3,7 +3,7 @@ using OpenTK.Graphics.OpenGL4;
 
 namespace Divine.Engine.Desktop.Rendering;
 
-/// <summary>A linked vertex and fragment program owned by one window's OpenGL context.</summary>
+/// <summary>A linked shader program owned by one window's OpenGL context.</summary>
 public sealed class ShaderProgram : IDisposable
 {
     private readonly WindowApplication _window;
@@ -16,10 +16,12 @@ public sealed class ShaderProgram : IDisposable
     private LightUniforms? _lights;
     private int _handle;
 
-    internal ShaderProgram(WindowApplication window, string vertexSource, string fragmentSource)
+    internal ShaderProgram(WindowApplication window, string vertexSource, string fragmentSource, string? geometrySource = null)
     {
         ValidateSource(vertexSource, nameof(vertexSource));
         ValidateSource(fragmentSource, nameof(fragmentSource));
+        if (geometrySource != null)
+            ValidateSource(geometrySource, nameof(geometrySource));
         _window = window;
         window.RequireGraphicsContext();
 
@@ -31,6 +33,7 @@ public sealed class ShaderProgram : IDisposable
         try
         {
             int vertex = CompileAndAttach(ShaderType.VertexShader, vertexSource);
+            int geometry = geometrySource == null ? 0 : CompileAndAttach(ShaderType.GeometryShader, geometrySource);
             int fragment = CompileAndAttach(ShaderType.FragmentShader, fragmentSource);
             GL.LinkProgram(_handle);
             GL.GetProgram(_handle, GetProgramParameterName.LinkStatus, out int linked);
@@ -38,6 +41,8 @@ public sealed class ShaderProgram : IDisposable
                 throw new InvalidOperationException($"Shader program link failed: {GL.GetProgramInfoLog(_handle)}");
 
             GL.DetachShader(_handle, vertex);
+            if (geometry != 0)
+                GL.DetachShader(_handle, geometry);
             GL.DetachShader(_handle, fragment);
             GL.GetProgram(_handle, GetProgramParameterName.ActiveUniforms, out int count);
             for (int i = 0; i < count; i++)

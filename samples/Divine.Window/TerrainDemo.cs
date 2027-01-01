@@ -11,16 +11,32 @@ internal sealed class TerrainDemo(WindowApplication window) : IDisposable
     private const float HeightScale = 72, InitialYaw = 0.35f, InitialPitch = 0.32f, InitialDistance = 117;
     private readonly TerrainChunkWindow _chunks = new(
         new TerrainChunkGrid(new TerrainNoise(42, 1.0 / 82, 6, persistence: 0.54), Cells), Radius, Radius);
-    private readonly Dictionary<ChunkCoordinate, Mesh> _meshes = [];
+    private static readonly LodSelector Selector = new([580, 300]);
+    private readonly Dictionary<ChunkCoordinate, Tile> _meshes = [];
     private readonly PerspectiveCamera _camera = new(50, 0.5f, 600);
     private ChunkCoordinate _center;
     private float _yaw = InitialYaw, _pitch = InitialPitch, _distance = InitialDistance;
-    private bool _wire, _grid;
+    private bool _wire, _grid, _full, _levels;
     private SampleCanvas? _canvas;
     private ShaderProgram? _program;
+    private ShaderProgram? _wireProgram;
     private ShadowMap? _shadows;
     private Mesh? _background;
-    private ShadowCaster[] _tiles = [];
+    private ShadowCaster[] _casters = [];
+
+    private sealed class Tile(MeshLodGroup group) : IDisposable
+    {
+        public MeshLodGroup Group { get; } = group;
+        public Matrix4x4 Model;
+        public int Previous = -1;
+        public int VisibleLevel = -1;
+
+        public void Dispose()
+        {
+            for (int i = 0; i < Group.Count; i++)
+                Group[i].Dispose();
+        }
+    }
 
     public void Update(InputState input)
     {
@@ -29,6 +45,8 @@ internal sealed class TerrainDemo(WindowApplication window) : IDisposable
         var keys = input.Keyboard;
         if (keys.WasPressed(Key.Space)) _wire = !_wire;
         if (keys.WasPressed(Key.G)) _grid = !_grid;
+        if (keys.WasPressed(Key.D)) _full = !_full;
+        if (keys.WasPressed(Key.B)) _levels = !_levels;
         if (keys.WasPressed(Key.Right)) _center = _center with { X = _center.X + 1 };
         if (keys.WasPressed(Key.Left)) _center = _center with { X = _center.X - 1 };
         if (keys.WasPressed(Key.Down)) _center = _center with { Z = _center.Z + 1 };
@@ -43,7 +61,9 @@ internal sealed class TerrainDemo(WindowApplication window) : IDisposable
             _yaw = InitialYaw;
             _pitch = InitialPitch;
             _distance = InitialDistance;
-            _wire = _grid = false;
+            _wire = _grid = _full = _levels = false;
+            foreach (var tile in _meshes.Values)
+                tile.Previous = -1;
         }
     }
 
@@ -58,26 +78,60 @@ internal sealed class TerrainDemo(WindowApplication window) : IDisposable
         foreach (var key in changes.Added)
         {
             var surface = new TerrainMesh(_chunks.Chunks[key], HeightScale);
-            _meshes.Add(key, window.CreateTerrainMesh(surface));
+            var variants = new Mesh[Selector.LevelCount];
+            try
+            {
+                for (int level = 0; level < variants.Length; level++)
+                    variants[level] = window.CreateTerrainMesh(surface.CreateLod(1 << level));
+                _meshes.Add(key, new Tile(new MeshLodGroup(Selector, variants)));
+            }
+            catch
+            {
+                foreach (var variant in variants)
+                    variant?.Dispose();
+                throw;
+            }
         }
 
         // Translate only by small whole cell offsets, keeping the center chunk around the origin.
-        _tiles = new ShadowCaster[_meshes.Count];
-        int i = 0;
-        foreach (var (key, mesh) in _meshes)
+        _casters = new ShadowCaster[_meshes.Count];
+        foreach (var (key, tile) in _meshes)
         {
-            var model = Matrix4x4.CreateTranslation(
+            tile.Model = Matrix4x4.CreateTranslation(
                 (key.X - _center.X) * Cells - Cells / 2, 0, (key.Z - _center.Z) * Cells - Cells / 2);
-            _tiles[i++] = new ShadowCaster(mesh, model);
         }
+    }
+
+    private void SelectLevels(Matrix4x4 vp, int width, int height)
+    {
+        int i = 0;
+        bool dirty = false;
+        foreach (var tile in _meshes.Values)
+        {
+            int level = tile.Group.Select(tile.Model * vp, width, height, tile.Previous);
+            tile.Previous = level;
+            tile.VisibleLevel = _full && level >= 0 ? 0 : level;
+            // Off-screen terrain still casts shadows. Keep it at full detail.
+            Mesh caster = tile.Group[Math.Max(0, tile.VisibleLevel)];
+            if (_casters[i].Mesh != caster)
+            {
+                _casters[i] = new ShadowCaster(caster, tile.Model);
+                dirty = true;
+            }
+            i++;
+        }
+        if (!dirty)
+            return;
         var sun = new DirectionalLight(new Vector3(0.9f, -0.5f, 0.4f), new Vector3(1, 0.82f, 0.59f), 1.8f);
-        _shadows!.Render(_tiles, Vector3.Zero, 330, sun);
+        _shadows!.Render(_casters, Vector3.Zero, 330, sun);
     }
 
     public void Draw(int width, int height)
     {
         _canvas ??= new SampleCanvas(window);
-        _program ??= window.CreateShaderProgram(Vertex, Fragment);
+        var program = _wire
+            ? _wireProgram ??= window.CreateShaderProgram(Vertex, Fragment, WireGeometry)
+            : _program ??= window.CreateShaderProgram(Vertex, Fragment);
         _shadows ??= window.CreateShadowMap(2048);
         _background ??= window.CreateMesh(
         [
@@ -96,41 +150,53 @@ internal sealed class TerrainDemo(WindowApplication window) : IDisposable
         _camera.LookAt(eye, target, Vector3.UnitY);
         float aspect = (float)width / height;
         var vp = _camera.GetViewProjection(aspect);
+        SelectLevels(vp, width, height);
         Matrix4x4.Invert(_camera.View, out var cameraToWorld);
-        _program.SetMatrix4("cameraToWorld", cameraToWorld);
-        _program.SetMatrix4("viewProjection", vp);
-        _program.SetShadowedLights(new Vector3(0.20f, 0.30f, 0.48f), _shadows);
-        _program.SetFloat("screenHeight", height);
-        _program.SetFloat("aspect", aspect);
-        _program.SetFloat("cells", Cells);
-        _program.SetFloat("wire", _wire ? 1 : 0);
-        _program.SetFloat("grid", _grid ? 1 : 0);
-        _program.SetFloat("sky", 1);
+        program.SetMatrix4("cameraToWorld", cameraToWorld);
+        program.SetMatrix4("viewProjection", vp);
+        program.SetShadowedLights(new Vector3(0.20f, 0.30f, 0.48f), _shadows);
+        program.SetFloat("screenHeight", height);
+        program.SetFloat("aspect", aspect);
+        program.SetFloat("grid", _grid ? 1 : 0);
+        program.SetFloat("sky", 1);
         _background.Draw();
-        _program.SetFloat("sky", 0);
-        int triangles = 0;
-        foreach (var tile in _tiles)
+        program.SetFloat("sky", 0);
+        int triangles = 0, full = 0;
+        Span<int> counts = stackalloc int[3];
+        counts.Clear();
+        foreach (var tile in _meshes.Values)
         {
-            if (!tile.Mesh.Bounds.IntersectsFrustum(tile.Model * vp))
+            int level = tile.VisibleLevel;
+            if (level < 0)
                 continue;
-            _program.SetMatrix4("model", tile.Model);
-            tile.Mesh.Draw();
-            triangles += tile.Mesh.TriangleCount;
+            var mesh = tile.Group[level];
+            program.SetMatrix4("model", tile.Model);
+            program.SetFloat("detail", _levels ? level : -1);
+            mesh.Draw();
+            counts[level]++;
+            triangles += mesh.TriangleCount;
+            full += tile.Group[0].TriangleCount;
         }
+        window.TriangleCounts = (triangles, full);
 
         const int white = 0xEBF4FF, muted = 0xA6BBD2, mint = 0x53E6CC;
         _canvas.Stroke(new(40, 32), new(48, 32), mint, 22);
-        _canvas.Text(66, 22, "TERRAIN MESH", white, 3);
-        _canvas.Text(390, 25, $"X {_center.X}   Z {_center.Z}", mint);
-        _canvas.Text(670, 25, $"{_tiles.Length} CHUNKS", muted);
-        _canvas.Text(905, 25, $"{triangles} TRIANGLES DRAWN", white);
-        _canvas.Text(40, 683, "DRAG  ORBIT", muted);
-        _canvas.Text(245, 683, "WHEEL  ZOOM", muted);
-        _canvas.Text(448, 683, "ARROWS  MOVE", muted);
-        _canvas.Text(665, 683, "SPACE  WIRE", _wire ? mint : white);
-        _canvas.Text(852, 683, "G  GRID", _grid ? mint : white);
-        _canvas.Text(992, 683, "R  RESET", muted);
-        _canvas.Text(1144, 683, "F6  EXIT", muted);
+        _canvas.Text(66, 22, "TERRAIN LOD", white, 3);
+        _canvas.Text(304, 25, $"X {_center.X}  Z {_center.Z}", muted);
+        _canvas.Text(492, 25, _full ? "FULL" : "AUTO", white);
+        _canvas.Text(590, 25, $"FINE {counts[0]}", mint);
+        _canvas.Text(710, 25, $"MID {counts[1]}", 0xFFB756);
+        _canvas.Text(815, 25, $"LOW {counts[2]}", 0xBC97FF);
+        _canvas.Text(945, 25, $"{triangles} OF {full} TRIS", white);
+        _canvas.Text(40, 683, "DRAG ORBIT", muted);
+        _canvas.Text(192, 683, "WHEEL ZOOM", muted);
+        _canvas.Text(338, 683, "ARROWS MOVE", muted);
+        _canvas.Text(498, 683, "D FULL", _full ? mint : white);
+        _canvas.Text(602, 683, "B LEVELS", _levels ? mint : white);
+        _canvas.Text(725, 683, "SPACE WIRE", _wire ? mint : white);
+        _canvas.Text(880, 683, "G GRID", _grid ? mint : white);
+        _canvas.Text(1000, 683, "R RESET", muted);
+        _canvas.Text(1134, 683, "F6 EXIT", muted);
         _canvas.Flush(width, height);
     }
 
@@ -141,6 +207,7 @@ internal sealed class TerrainDemo(WindowApplication window) : IDisposable
         _background?.Dispose();
         _shadows?.Dispose();
         _program?.Dispose();
+        _wireProgram?.Dispose();
         _canvas?.Dispose();
     }
 
@@ -151,27 +218,47 @@ internal sealed class TerrainDemo(WindowApplication window) : IDisposable
         layout(location = 3) in vec3 normal;
         uniform mat4 model, viewProjection, cameraToWorld;
         uniform float sky;
-        out vec3 world, n, ray;
-        out vec2 uv;
+        out Surface { vec3 world, n, ray; vec2 uv; noperspective vec3 bary; } v;
         void main() {
-            world = (model * vec4(position, 1)).xyz;
-            n = normal;
-            uv = texCoord;
+            v.world = (model * vec4(position, 1)).xyz;
+            v.n = normal;
+            v.uv = texCoord;
+            v.bary = vec3(1);
             if (sky > 0.5) {
                 gl_Position = vec4(position.xy, 0.99999, 1);
                 vec4 farPoint = inverse(viewProjection) * vec4(position.xy, 1, 1);
-                ray = farPoint.xyz / farPoint.w - cameraToWorld[3].xyz;
+                v.ray = farPoint.xyz / farPoint.w - cameraToWorld[3].xyz;
             } else {
-                gl_Position = viewProjection * vec4(world, 1);
-                ray = world - cameraToWorld[3].xyz;
+                gl_Position = viewProjection * vec4(v.world, 1);
+                v.ray = v.world - cameraToWorld[3].xyz;
             }
         }
         """;
 
+    // The stitched border is irregular. Mark the actual three edges of each submitted triangle.
+    private const string WireGeometry = """
+        #version 330 core
+        layout(triangles) in;
+        layout(triangle_strip, max_vertices = 3) out;
+        in Surface { vec3 world, n, ray; vec2 uv; noperspective vec3 bary; } source[];
+        out Surface { vec3 world, n, ray; vec2 uv; noperspective vec3 bary; } v;
+        void main() {
+            for (int i = 0; i < 3; i++) {
+                gl_Position = gl_in[i].gl_Position;
+                v.world = source[i].world;
+                v.n = source[i].n;
+                v.ray = source[i].ray;
+                v.uv = source[i].uv;
+                v.bary = mat3(1)[i];
+                EmitVertex();
+            }
+            EndPrimitive();
+        }
+        """;
+
     private static readonly string Fragment = "#version 330 core\n" + ShadowMap.FragmentSource + "\n" + Lighting.FragmentSource + "\n" + """
-        in vec3 world, n, ray;
-        in vec2 uv;
-        uniform float sky, aspect, screenHeight, cells, wire, grid;
+        in Surface { vec3 world, n, ray; vec2 uv; noperspective vec3 bary; } v;
+        uniform float sky, aspect, screenHeight, grid, detail;
         out vec4 color;
 
         vec3 backdrop(vec3 dir) {
@@ -184,13 +271,14 @@ internal sealed class TerrainDemo(WindowApplication window) : IDisposable
         void main() {
             if (abs(gl_FragCoord.y / screenHeight - 0.5) > 0.412 * min(1.0, aspect * 0.5625))
                 discard;
+            vec3 world = v.world, ray = v.ray;
             vec3 mist = backdrop(normalize(ray));
             if (sky > 0.5) {
                 color = vec4(mist, 1);
                 return;
             }
 
-            vec3 normal = normalize(n);
+            vec3 normal = normalize(v.n);
             float slope = 1.0 - normal.y;
             float altitude = world.y - slope * 18.0;
             vec3 base = mix(vec3(0.055, 0.21, 0.20), vec3(0.43, 0.58, 0.29), smoothstep(-24.0, 12.0, altitude));
@@ -202,14 +290,17 @@ internal sealed class TerrainDemo(WindowApplication window) : IDisposable
             float border = smoothstep(165.0, 223.0, max(abs(world.x), abs(world.z)));
             rgb = mix(rgb, mist, max(0.72 * distanceFade, border));
 
-            vec2 p = uv * cells;
-            vec3 edges = vec3(p, p.x + p.y);
-            vec3 footprint = max(fwidth(edges), vec3(0.0001));
-            vec3 lines = abs(fract(edges + 0.5) - 0.5) / footprint;
-            float triangle = 1.0 - smoothstep(0.15, 1.0, min(min(lines.x, lines.y), lines.z));
-            float fade = 1.0 - smoothstep(0.22, 0.75, max(footprint.x, footprint.y));
-            rgb = mix(rgb, vec3(0.02, 0.07, 0.12), wire * triangle * fade * 0.85);
-            vec2 seam = min(p, cells - p) / footprint.xy;
+            if (detail >= 0.0) {
+                vec3 tint = detail < 0.5 ? vec3(0.28, 0.97, 0.82)
+                    : detail < 1.5 ? vec3(1, 0.66, 0.21) : vec3(0.69, 0.49, 1);
+                rgb = tint * (0.45 + 0.55 * dot(rgb, vec3(0.3, 0.6, 0.1)));
+            }
+            vec3 footprint = max(fwidth(v.bary), vec3(0.0001));
+            vec3 lines = v.bary / footprint;
+            float triangle = 1.0 - smoothstep(0.1, 0.95, min(min(lines.x, lines.y), lines.z));
+            float fade = 1.0 - smoothstep(0.32, 1.0, max(max(footprint.x, footprint.y), footprint.z));
+            rgb = mix(rgb, vec3(0.02, 0.07, 0.12), triangle * fade * 0.85);
+            vec2 seam = min(v.uv, 1.0 - v.uv) / max(fwidth(v.uv), vec2(0.00001));
             rgb = mix(rgb, vec3(1, 0.72, 0.25), grid * (1.0 - smoothstep(0.0, 1.8, min(seam.x, seam.y))));
             color = vec4(rgb, 1);
         }
