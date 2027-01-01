@@ -8,6 +8,7 @@ public sealed class ShaderProgram : IDisposable
 {
     private readonly WindowApplication _window;
     private readonly Dictionary<string, int> _floats = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _vectors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _samplers = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _matrices = new(StringComparer.Ordinal);
     private readonly int _baseColor = -1;
@@ -61,6 +62,7 @@ public sealed class ShaderProgram : IDisposable
                 var locations = type switch
                 {
                     ActiveUniformType.Float => _floats,
+                    ActiveUniformType.FloatVec3 => _vectors,
                     ActiveUniformType.Sampler2D => _samplers,
                     ActiveUniformType.FloatMat4 => _matrices,
                     _ => null
@@ -128,6 +130,17 @@ public sealed class ShaderProgram : IDisposable
             throw new ArgumentException($"No active scalar float uniform named '{name}'.", nameof(name));
         Use();
         GL.Uniform1(location, value);
+    }
+
+    /// <summary>Bind the program and set one active vec3 uniform by its exact GLSL name.</summary>
+    public void SetVector3(string name, Vector3 value)
+    {
+        ObjectDisposedException.ThrowIf(_handle == 0, this);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (!_vectors.TryGetValue(name, out int location))
+            throw new ArgumentException($"No active vec3 uniform named '{name}'.", nameof(name));
+        Use();
+        GL.Uniform3(location, value.X, value.Y, value.Z);
     }
 
     /// <summary>

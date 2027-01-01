@@ -153,11 +153,14 @@ Drag with the left mouse button to orbit and scroll to zoom. Turn on **B** and *
 | Key | Action |
 | --- | --- |
 | Left and right arrows | Generate the previous or next seed |
+| A | Toggle the atmosphere |
+| H | Switch between orbit and a view across the horizon |
+| T | Cycle the sun through daylight, sunset and night |
 | Space | Compare the terrain with a smooth sphere |
 | B | Color the six cube faces |
 | G | Highlight patch boundaries |
 | D | Toggle full detail and automatic level selection |
-| R | Restore the starting planet, camera and display settings |
+| R | Restore the starting planet, daylight, camera and display settings |
 | F7 | Return to the standard sample |
 
 This headless example generates one patch, reduces its interior detail and samples the north pole. It prints 4608 and 1248 triangles followed by the pole position.
@@ -176,6 +179,26 @@ Console.WriteLine(planet.GetPosition(Vector3.UnitY));
 ```
 
 Pass each patch to `window.CreateTerrainMesh` and use the same planet transform for every face. The vertices already include the curvature and terrain height. See [spherical coordinates and limits](ARCHITECTURE.md#spherical-surfaces).
+
+### Planetary atmospheres
+
+Start the [F7 viewer](#explore-spherical-terrain) and press **R**, **H**, then **T** for sunset over the mountains. Press **A** to compare the same view without scattering. Press **T** again to see the planet block the sunlight. The sun presets use fixed directions, so dragging around the planet changes the local time of day. In horizon mode the wheel adjusts altitude from 7 to 13 units above the reference sphere.
+
+The [atmosphere profile](src/Divine.Engine/Rendering/PlanetAtmosphere.cs) also works without a window. This example compares the fraction of red, green and blue sunlight that reaches the base of the atmosphere at noon and at the horizon.
+
+```csharp
+using System;
+using System.Numerics;
+using Divine.Engine.Rendering;
+
+var air = new PlanetAtmosphere(radius: 100, thickness: 14,
+    rayleigh: new Vector3(0.028f, 0.067f, 0.16f), mie: 0.032f,
+    rayleighScaleHeight: 2.45f, mieScaleHeight: 1.05f);
+Console.WriteLine(air.SunTransmittance(altitude: 0, sunCosine: 1));
+Console.WriteLine(air.SunTransmittance(altitude: 0, sunCosine: 0));
+```
+
+For rendering, call `window.CreateAtmosphereMap(air)` once on the graphics thread. Include `AtmosphereMap.FragmentSource` in your GLSL fragment shader, call `divineAtmosphere` and bind the map with `map.Bind(program)` before drawing. Dispose the map before the graphics context closes. See [shader inputs and limitations](ARCHITECTURE.md#planetary-atmospheres).
 
 ## Run headless physics
 

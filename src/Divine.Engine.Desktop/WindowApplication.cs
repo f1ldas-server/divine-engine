@@ -1,5 +1,6 @@
 using Divine.Engine.Desktop.Rendering;
 using Divine.Engine.Input;
+using Divine.Engine.Rendering;
 using Divine.Engine.Terrain;
 using OpenTK.Graphics.OpenGL4;
 using OpenTK.Mathematics;
@@ -71,6 +72,9 @@ public sealed class WindowApplication : EngineApplication
     /// <summary>Allocate one directional depth layer and six more for each requested point light.</summary>
     public ShadowMap CreateShadowMap(int resolution = 512, int pointLightCapacity = 0) =>
         new(this, resolution, pointLightCapacity);
+
+    /// <summary>Cache direct sunlight through a spherical atmosphere for use in fragment shaders.</summary>
+    public AtmosphereMap CreateAtmosphereMap(PlanetAtmosphere atmosphere) => new(this, atmosphere);
 
     /// <summary>Upload tightly packed RGBA8 rows, top first. The array can be reused after upload.</summary>
     public Texture2D CreateTexture2D(int width, int height, byte[] rgba, TextureFilter filter = TextureFilter.Linear) =>

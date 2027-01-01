@@ -4,6 +4,8 @@
 
 ### Added
 
+- Render planetary atmospheres with Rayleigh and Mie scattering, sunlight attenuation and a planet shadow. In F7, press **H** for the horizon, **T** for sunset and **A** to compare the scene without air.
+
 - Generate spherical terrain from seeded 3D noise with matching positions and normals across all six faces. Press **F7** to orbit a planet, inspect patch boundaries and compare the terrain with a smooth sphere.
 
 - Generate reduced terrain meshes with full-resolution edges. F6 selects three detail levels automatically. Use **B** to color them and **D** to compare triangle counts at full detail. The wireframe uses an optional geometry shader to show the stitched edges.

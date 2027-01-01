@@ -385,6 +385,18 @@ The radius and minimum displaced radius must be positive normal floats. Height s
 
 The [F7 viewer](samples/Divine.Window/SphereDemo.cs) caches 96 patches with three detail levels each. It shares [mesh selection and shadow updates](samples/Divine.Window/TerrainTile.cs) with F6 and uses 145 and 80 pixel thresholds. Counts include submitted patches on the far side of the planet. Depth testing hides the far side. Seed and relief changes rebuild the surface synchronously. The [globe descent](#globe-descent) remains a separate sample.
 
+## Planetary atmospheres
+
+[PlanetAtmosphere](src/Divine.Engine/Rendering/PlanetAtmosphere.cs) describes two exponential density profiles around a sphere. Radius, thickness and scale heights share the scene's length unit. RGB Rayleigh coefficients and the neutral Mie coefficient use inverse length. Anisotropy is strictly between −1 and 1 and controls the forward scattering of aerosols. The F7 settings exaggerate the shell thickness to make the limb visible from orbit.
+
+`SunTransmittance` accepts altitude in the shell and the cosine between the outward radial direction and the sun. It returns zero when the base sphere blocks the ray. Otherwise it integrates both densities over 64 intervals to the top of the shell and applies exponential extinction per channel. Intervals are shorter near the observer.
+
+[AtmosphereMap](src/Divine.Engine.Desktop/Rendering/AtmosphereMap.cs) stores this result in a 256 × 96 linear-filtered RGBA8 texture. Columns span sun cosine −1 to 1. Rows use the square root of normalized altitude to give the dense lower layers more resolution. A profile change requires a new map. Camera movement and sun direction changes reuse it. The default binding is texture unit 2, leaving units 0 and 1 for material and shadow maps. `ShaderProgram.SetVector3` binds active, non-array GLSL vec3 uniforms.
+
+Call `divineAtmosphere(eye, ray, limit, toSun, sunlight, background)` with a planet-centered eye, unit directions, a distance limit, linear sun intensity and linear background color. The shader clips the camera ray to the outer sphere and the first opaque surface supplied by the caller. It integrates 16 midpoint samples with Rayleigh and Henyey–Greenstein phase functions, attenuating the background and adding scattered light. A miss returns the background unchanged. Use `divineSunTransmittance` separately on the direct surface light.
+
+The [F7 viewer](samples/Divine.Window/SphereDemo.cs) shades terrain first and draws the sky at far depth. It uses the actual terrain distance for the view path and a spherical occluder for the atmospheric sunlight lookup. Below the reference radius density stays at its base value. The renderer approximates single scattering. It omits multiple scattering, weather and clouds. The horizon camera stays above the maximum terrain radius and switches views directly.
+
 ## Simulation and presentation
 
 - The simulation owns time and authoritative state. Pause, time acceleration and fixed steps belong to the simulation clock. Camera movement and frame rate must not advance the world.

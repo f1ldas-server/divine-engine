@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 5, Milestone 5 (spherical surfaces) is complete.** [Explore spherical terrain](README.md#explore-spherical-terrain) or generate individual planet patches in the core library. Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 5, Milestone 6 (atmospheres) is complete.** [View the atmosphere](README.md#planetary-atmospheres) from orbit or the horizon. Read [AGENTS.md](AGENTS.md) before making changes.
 
-Press **F7** or run `dotnet run --project samples/Divine.Window -c Release -- --sphere`. No new packages, game changes or migration steps. **Phase 5, Milestone 6 (atmospheres) awaits approval.**
+Press **F7** or run `dotnet run --project samples/Divine.Window -c Release -- --sphere`. Press **H** then **T** for sunset. No new packages, game changes or migration steps. **Phase 5, Milestone 7 (water) awaits approval.** The agreed scope covers both planet-scale ocean waves and local SPH particle physics for splashes and object interactions.
 
 ## Repository contents
 
@@ -24,7 +24,10 @@ Press **F7** or run `dotnet run --project samples/Divine.Window -c Release -- --
 | [Terrain viewer](samples/Divine.Window/TerrainDemo.cs) | F6 orbit controls, shadows, automatic detail selection, mesh reuse and overlays |
 | [Spherical terrain](src/Divine.Engine/Terrain/SphericalTerrain.cs) | Cube-face projection, radial displacement, continuous sampling and normals |
 | [Spherical terrain tests](tests/Divine.Engine.Tests/SphericalTerrainTests.cs) | Closed topology, mixed levels, seed consistency, sampling and validation |
-| [Sphere viewer](samples/Divine.Window/SphereDemo.cs) | F7 orbit, face colors, patch boundaries and smooth reference sphere |
+| [Sphere viewer](samples/Divine.Window/SphereDemo.cs) | F7 orbit and horizon views, daylight presets, atmosphere, face colors and patch boundaries |
+| [Atmosphere profile](src/Divine.Engine/Rendering/PlanetAtmosphere.cs) | Molecular and aerosol density, sunlight transmission and planet shadow |
+| [Atmosphere map](src/Divine.Engine.Desktop/Rendering/AtmosphereMap.cs) | Cached sunlight texture, shader binding and view-ray scattering |
+| [Atmosphere tests](tests/Divine.Engine.Tests/AtmosphereTests.cs) | Analytical transmission, sun angles, input validation and framebuffer comparisons |
 | [Terrain tile](samples/Divine.Window/TerrainTile.cs) | Mesh ownership, detail selection and shadow casters shared by F6 and F7 |
 | [Height map renderer](samples/Divine.Window/HeightMapView.cs) | Texture encoding, grayscale and shaded relief for F4 and F5 |
 | [Sample canvas](samples/Divine.Window/SampleCanvas.cs) | Instanced lines and labels shared by the physics and terrain views |
@@ -97,7 +100,7 @@ Press **F7** or run `dotnet run --project samples/Divine.Window -c Release -- --
 | [Lighting tests](tests/Divine.Engine.Tests/LightingTests.cs) | Light and normal validation, GPU readback, range and replacement |
 | [Material](src/Divine.Engine.Desktop/Rendering/Material.cs) | Shared surface color and optional 2D texture |
 | [Material tests](tests/Divine.Engine.Tests/MaterialTests.cs) | Channel validation, shader compatibility, binding and resource lifetime |
-| [Shader program](src/Divine.Engine.Desktop/Rendering/ShaderProgram.cs) | Vertex, optional geometry and fragment stages, linking, binding, matrices, float uniforms, 2D samplers and materials |
+| [Shader program](src/Divine.Engine.Desktop/Rendering/ShaderProgram.cs) | Vertex, optional geometry and fragment stages, linking, binding, matrices, float and vec3 uniforms, 2D samplers and materials |
 | [Mesh](src/Divine.Engine.Desktop/Rendering/Mesh.cs) | Static vertex and index buffers, drawing and disposal |
 | [Texture](src/Divine.Engine.Desktop/Rendering/Texture2D.cs) | RGBA8 upload, sampling and disposal |
 | [Texture tests](tests/Divine.Engine.Tests/TextureTests.cs) | Input validation, PNG decoding, texture units and pixel readback |
@@ -158,8 +161,11 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 ## Verification and limitations
 
+- Phase 5, Milestone 6 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 231 headless tests, 13 OpenGL tests and ECS workload checks. The eight new cases include a framebuffer comparison against the headless sunlight calculation.
+- The [F7 atmosphere](README.md#planetary-atmospheres) restored the original 1280 × 720 frame after reset. The [window check](.github/check_window.py) exercises the air toggle, blue daylight, sunset and night from the horizon. The [atmosphere model](ARCHITECTURE.md#planetary-atmospheres) uses single scattering, a spherical planet shadow and three fixed sun directions in the sample. Clouds and weather remain outside this milestone.
+
 - Phase 5, Milestone 5 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 224 headless tests, 12 OpenGL tests and ECS workload checks. Run the seven new cases with `dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~SphericalTerrainTests`.
-- The [F7 viewer](README.md#explore-spherical-terrain) submitted 190,368 of 442,368 triangles at 1280 × 720. Reset restored the opening frame exactly. Nine F6 frames matched the prior implementation. The [window check](.github/check_window.py) covers face colors, detail, grid, seed, relief, zoom and reset. The viewer builds all [spherical patches](ARCHITECTURE.md#spherical-surfaces) synchronously and retains three levels per patch. It has no atmosphere, water or collision geometry.
+- The [F7 viewer](README.md#explore-spherical-terrain) submitted 190,368 of 442,368 triangles at 1280 × 720. Reset restored the opening frame exactly. Nine F6 frames matched the prior implementation. The [window check](.github/check_window.py) covers face colors, detail, grid, seed, relief, zoom and reset. The viewer builds all [spherical patches](ARCHITECTURE.md#spherical-surfaces) synchronously and retains three levels per patch.
 
 - Phase 5, Milestone 4 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 217 headless tests, 12 OpenGL tests and ECS workload checks. Run the nine new cases with `dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~TerrainLodTests`.
 - At 1280 × 720 the initial F6 view submitted 124,224 triangles for 30 visible chunks, compared with 245,760 at full detail. Reset and switching back from full detail reproduced the initial frame exactly. The [window check](.github/check_window.py) exercises colors, triangle counts, zoom and reset. The [three cached levels](ARCHITECTURE.md#terrain-level-of-detail) cost additional GPU memory and switch without blending. Generation remains synchronous.
@@ -254,7 +260,7 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 If using a downloaded ZIP, extract the updated archive into a fresh folder and run the [sample](README.md#open-the-sample-window) from the directory containing Divine.Engine.slnx.
 
-The spherical surfaces branch starts at `4af32ed` on `main`, the merge of [terrain level of detail](https://github.com/f1ldas-server/divine-engine/pull/37). The Windows checkout matched GitHub before spherical terrain work began.
+The atmospheres branch starts at `a533b7f` on `main`, the merge of [spherical surfaces](https://github.com/f1ldas-server/divine-engine/pull/38). The Windows checkout matched GitHub before atmosphere work began.
 
 Before resuming, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
 
