@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 5, Milestone 2 (chunks) is complete.** [Explore terrain chunks](README.md#explore-terrain-chunks) or generate height fields from the core library. Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 5, Milestone 3 (terrain meshes) is complete.** [View terrain meshes](README.md#view-terrain-meshes) or build indexed triangles in the core library. Read [AGENTS.md](AGENTS.md) before making changes.
 
-Press **F5** or run `dotnet run --project samples/Divine.Window -c Release -- --chunks`. No new packages, game changes or migration steps. **Phase 5, Milestone 3 (terrain meshes) awaits approval.**
+Press **F6** or run `dotnet run --project samples/Divine.Window -c Release -- --terrain`. No new packages, game changes or migration steps. **Phase 5, Milestone 4 (terrain level of detail) awaits approval.**
 
 ## Repository contents
 
@@ -18,6 +18,9 @@ Press **F5** or run `dotnet run --project samples/Divine.Window -c Release -- --
 | [Chunk window](src/Divine.Engine/Terrain/TerrainChunkWindow.cs) | Bounded region, overlap reuse, generation and eviction |
 | [Chunk tests](tests/Divine.Engine.Tests/TerrainChunkTests.cs) | Shared samples, boundaries, movement, snapshots, failure recovery and limits |
 | [Chunk preview](samples/Divine.Window/ChunkDemo.cs) | F5 navigation, coordinates and reuse indicators |
+| [Terrain mesh](src/Divine.Engine/Terrain/TerrainMesh.cs) | Local vertices, normals, texture coordinates, triangle indices and bounds |
+| [Terrain mesh tests](tests/Divine.Engine.Tests/TerrainMeshTests.cs) | Geometry, seams, validation and OpenGL upload |
+| [Terrain viewer](samples/Divine.Window/TerrainDemo.cs) | F6 orbit controls, shadows, mesh reuse and overlays |
 | [Height map renderer](samples/Divine.Window/HeightMapView.cs) | Texture encoding, grayscale and shaded relief for F4 and F5 |
 | [Sample canvas](samples/Divine.Window/SampleCanvas.cs) | Instanced lines and labels shared by the physics and terrain views |
 | [Physics project](src/Divine.Engine.Physics/Divine.Engine.Physics.csproj) | Headless .NET 10 library containing the BepuPhysics dependency |
@@ -150,6 +153,9 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 ## Verification and limitations
 
+- Phase 5, Milestone 3 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 208 headless tests, 12 OpenGL tests and ECS workload checks. The new cases cover geometry, edge normals at large signed coordinates, 32-bit indices, validation and a framebuffer readback.
+- The [terrain viewer](README.md#view-terrain-meshes) launched on Windows. Reset reproduced the initial 1280 × 720 frame after toggling both overlays and moving right. The [window check](.github/check_window.py) exercises F6, shading, overlays, movement and reset. [Mesh generation](ARCHITECTURE.md#terrain-meshes) is synchronous at fixed resolution. Terrain collision is outside this milestone.
+
 - Phase 5, Milestone 2 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 199 headless tests, 11 OpenGL tests and ECS workload checks. Run the ten new cases with `dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~TerrainChunkTests`.
 - The [chunk preview](README.md#explore-terrain-chunks) launched on Windows. Moving right kept 18 of 21 chunks. Reset restored the original frame exactly. Five F4 frames matched the prior implementation. The [window check](.github/check_window.py) covers movement, markers, grid visibility, grayscale and reset. [Chunk generation](ARCHITECTURE.md#terrain-chunks) is synchronous and the preview is a 2D height map.
 
@@ -237,7 +243,7 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 If using a downloaded ZIP, extract the updated archive into a fresh folder and run the [sample](README.md#open-the-sample-window) from the directory containing Divine.Engine.slnx.
 
-The terrain chunks branch starts at `21b02c6` on `main`, the merge of [terrain noise](https://github.com/f1ldas-server/divine-engine/pull/34). The Windows checkout matched GitHub before chunk work began.
+The terrain meshes branch starts at `68f5c55` on `main`, the merge of [terrain chunks](https://github.com/f1ldas-server/divine-engine/pull/35). The Windows checkout matched GitHub before mesh work began.
 
 Before resuming, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
 

@@ -386,6 +386,29 @@ def check_input(server, window, process):
     wait_for(process, lambda: has_frame(window, 1344, 768), "return from chunks to the triangle")
     print("Verified terrain chunk movement, reuse markers, grid toggle, grayscale and reset.")
 
+    def terrain_region():
+        return window.get_image(352, 224, 640, 320, X.ZPixmap, 0xFFFFFF).data
+
+    tap("F6")
+    wait_for(process, lambda: pixel_matches(window, 46, 40, (204, 230, 83)), "terrain mesh view")
+    surface = terrain_region()
+    if len(set(surface[0::4])) < 32 or surface[0::4] == surface[2::4]:
+        raise AssertionError("Expected shaded terrain")
+    tap("space")
+    wait_for(process, lambda: terrain_region() != surface, "terrain triangle lines")
+    tap("space")
+    wait_for(process, lambda: terrain_region() == surface, "shaded terrain restored")
+    tap("g")
+    wait_for(process, lambda: terrain_region() != surface, "terrain chunk boundaries")
+    borders = terrain_region()
+    tap("Right")
+    wait_for(process, lambda: terrain_region() != borders, "move across terrain")
+    tap("r")
+    wait_for(process, lambda: terrain_region() == surface, "terrain mesh reset")
+    tap("F6")
+    wait_for(process, lambda: has_frame(window, 1344, 768), "return from terrain to the triangle")
+    print("Verified terrain shading, triangle lines, boundaries, movement and reset.")
+
     expect_rate("VSync")
     for mode, limit in [("Cap 60", 60), ("Cap 144", 144), ("Uncapped", None), ("VSync", None)]:
         tap("F2")

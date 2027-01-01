@@ -14,7 +14,7 @@ dotnet build Divine.Engine.slnx --configuration Release --no-restore
 dotnet test Divine.Engine.slnx --configuration Release --no-build --filter "Category!=GPU&TestCategory!=GPU"
 ```
 
-On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests** on a desktop with OpenGL 3.3 support. To run just the graphics tests from the command line, use `dotnet test Divine.Engine.slnx -c Release --no-build --filter "TestCategory=GPU"`. Eight small test windows open and close automatically.
+On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests** on a desktop with OpenGL 3.3 support. To run just the graphics tests from the command line, use `dotnet test Divine.Engine.slnx -c Release --no-build --filter "TestCategory=GPU"`. The small test windows open and close automatically.
 
 ## Preview terrain noise
 
@@ -83,6 +83,40 @@ Console.WriteLine(left[128, 64] == right[0, 64]);
 ```
 
 Generation is synchronous. The preview displays a flat height map. See [chunk coordinates and limits](ARCHITECTURE.md#terrain-chunks) or run the [headless tests](tests/Divine.Engine.Tests/TerrainChunkTests.cs) with `dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~TerrainChunkTests`.
+
+## View terrain meshes
+
+Press **F6** in the [sample window](#open-the-sample-window) or start the 3D view directly.
+
+```sh
+dotnet run --project samples/Divine.Window -c Release -- --terrain
+```
+
+The viewer keeps a 7 × 7 region around the center chunk. Move right once to reuse 42 meshes and generate seven. The triangle counter shows the terrain submitted after camera frustum culling.
+
+| Control | Action |
+| --- | --- |
+| Left drag and mouse wheel | Orbit and zoom |
+| Arrow keys | Move one chunk along X or Z |
+| Space | Show triangle edges |
+| G | Highlight chunk boundaries in amber |
+| R | Reset the camera, origin and overlays |
+| F6 | Return to the standard sample |
+
+Build a [terrain mesh](src/Divine.Engine/Terrain/TerrainMesh.cs) without a window. This example prints 4225 vertices and 8192 triangles.
+
+```csharp
+using System;
+using Divine.Engine.Terrain;
+
+var noise = new TerrainNoise(42, frequency: 1.0 / 82, octaves: 6, persistence: 0.54);
+var grid = new TerrainChunkGrid(noise, cellsPerSide: 64);
+var surface = new TerrainMesh(grid.Generate(new ChunkCoordinate(0, 0)), heightScale: 72);
+Console.WriteLine(surface.Vertices.Length);
+Console.WriteLine(surface.TriangleCount);
+```
+
+Use `window.CreateTerrainMesh(surface)` on the graphics thread to upload the mesh. Position it relative to a nearby origin using `surface.OriginX` and `surface.OriginZ`. Dispose the returned mesh before the graphics context closes. See [terrain mesh conventions and limits](ARCHITECTURE.md#terrain-meshes).
 
 ## Run headless physics
 
@@ -487,7 +521,7 @@ dotnet run --project samples/Divine.Window --configuration Release
 
 In Visual Studio, right-click **Divine.Window** in Solution Explorer, choose **Set as Startup Project**, then press **Ctrl+F5**.
 
-Press **F3** to [inspect physics](#inspect-physics), **F4** to [preview terrain noise](#preview-terrain-noise) or **F5** to [explore terrain chunks](#explore-terrain-chunks). Press the same key again to return.
+Press **F3** to [inspect physics](#inspect-physics), **F4** to [preview terrain noise](#preview-terrain-noise), **F5** to [explore terrain chunks](#explore-terrain-chunks) or **F6** to [view terrain meshes](#view-terrain-meshes). Press the same key again to return.
 
 The [sample](samples/Divine.Window/Program.cs) opens by default in a resizable **Divine Engine** window with a 1280 × 720 client area. Look for a triangle with a cyan tip and blue and pink corners on a dark navy background. Resize the window from landscape to portrait. The triangle should keep its shape. Press **M** to see a faceted blue and purple gem. Press **T** to toggle the sunset texture. Press **M** again to restore the triangle with the same texture setting. Minimize and restore the window, then use the title bar's close button. The process should exit cleanly.
 
