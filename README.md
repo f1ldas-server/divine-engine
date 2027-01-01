@@ -140,6 +140,43 @@ Console.WriteLine($"{mid.TriangleCount} / {low.TriangleCount}");
 
 The [viewer](samples/Divine.Window/TerrainDemo.cs) uploads all three meshes once per incoming chunk and groups them with [MeshLodGroup](src/Divine.Engine.Desktop/Rendering/MeshLodGroup.cs). Switching is discrete. See [terrain level selection and stitching](ARCHITECTURE.md#terrain-level-of-detail).
 
+## Explore spherical terrain
+
+Press **F7** in the [sample window](#open-the-sample-window) or start the planet viewer directly.
+
+```sh
+dotnet run --project samples/Divine.Window -c Release -- --sphere
+```
+
+Drag with the left mouse button to orbit and scroll to zoom. Turn on **B** and **G** to see how 96 patches wrap around six faces. Look across a face boundary, then turn off the overlays to inspect the continuous terrain.
+
+| Key | Action |
+| --- | --- |
+| Left and right arrows | Generate the previous or next seed |
+| Space | Compare the terrain with a smooth sphere |
+| B | Color the six cube faces |
+| G | Highlight patch boundaries |
+| D | Toggle full detail and automatic level selection |
+| R | Restore the starting planet, camera and display settings |
+| F7 | Return to the standard sample |
+
+This headless example generates one patch, reduces its interior detail and samples the north pole. It prints 4608 and 1248 triangles followed by the pole position.
+
+```csharp
+using System;
+using System.Numerics;
+using Divine.Engine.Terrain;
+
+var noise = new TerrainNoise(42, frequency: 0.042, octaves: 7, persistence: 0.56);
+var planet = new SphericalTerrain(noise, radius: 100, heightScale: 6, cellsPerPatch: 48, patchesPerSide: 4);
+var patch = planet.Generate(CubeFace.PositiveZ, patchX: 1, patchY: 2);
+Console.WriteLine(patch.TriangleCount);
+Console.WriteLine(patch.CreateLod(2).TriangleCount);
+Console.WriteLine(planet.GetPosition(Vector3.UnitY));
+```
+
+Pass each patch to `window.CreateTerrainMesh` and use the same planet transform for every face. The vertices already include the curvature and terrain height. See [spherical coordinates and limits](ARCHITECTURE.md#spherical-surfaces).
+
 ## Run headless physics
 
 Run the [physics integration tests](tests/Divine.Engine.Tests/PhysicsWorldTests.cs) from the engine root. They check motion, a two-sphere impact and world lifetime without opening a window.
@@ -543,7 +580,7 @@ dotnet run --project samples/Divine.Window --configuration Release
 
 In Visual Studio, right-click **Divine.Window** in Solution Explorer, choose **Set as Startup Project**, then press **Ctrl+F5**.
 
-Press **F3** to [inspect physics](#inspect-physics), **F4** to [preview terrain noise](#preview-terrain-noise), **F5** to [explore terrain chunks](#explore-terrain-chunks) or **F6** to [view terrain meshes](#view-terrain-meshes). Press the same key again to return.
+Press **F3** to [inspect physics](#inspect-physics), **F4** to [preview terrain noise](#preview-terrain-noise), **F5** to [explore terrain chunks](#explore-terrain-chunks), **F6** to [view terrain meshes](#view-terrain-meshes) or **F7** to [explore spherical terrain](#explore-spherical-terrain). Press the same key again to return.
 
 The [sample](samples/Divine.Window/Program.cs) opens by default in a resizable **Divine Engine** window with a 1280 × 720 client area. Look for a triangle with a cyan tip and blue and pink corners on a dark navy background. Resize the window from landscape to portrait. The triangle should keep its shape. Press **M** to see a faceted blue and purple gem. Press **T** to toggle the sunset texture. Press **M** again to restore the triangle with the same texture setting. Minimize and restore the window, then use the title bar's close button. The process should exit cleanly.
 
