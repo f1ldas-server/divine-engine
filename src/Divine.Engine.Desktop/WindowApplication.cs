@@ -43,6 +43,13 @@ public sealed class WindowApplication : EngineApplication
     public ShaderProgram CreateShaderProgram(string vertexSource, string fragmentSource) =>
         new(this, vertexSource, fragmentSource);
 
+    /// <summary>Compile a program with a geometry stage between vertex and fragment processing.</summary>
+    public ShaderProgram CreateShaderProgram(string vertexSource, string fragmentSource, string geometrySource)
+    {
+        ArgumentNullException.ThrowIfNull(geometrySource);
+        return new(this, vertexSource, fragmentSource, geometrySource);
+    }
+
     /// <summary>Upload static triangles on the window thread. Input arrays may be reused after upload.</summary>
     public Mesh CreateMesh(MeshVertex[] vertices, uint[] indices) => new(this, vertices, indices);
 

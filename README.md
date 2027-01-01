@@ -92,12 +92,14 @@ Press **F6** in the [sample window](#open-the-sample-window) or start the 3D vie
 dotnet run --project samples/Divine.Window -c Release -- --terrain
 ```
 
-The viewer keeps a 7 × 7 region around the center chunk. Move right once to reuse 42 meshes and generate seven. The triangle counter shows the terrain submitted after camera frustum culling.
+The viewer keeps a 7 × 7 region around the center chunk. Move right once to reuse 42 groups of meshes and generate seven. The triangle counter compares the selected meshes with full detail for the same visible chunks.
 
 | Control | Action |
 | --- | --- |
 | Left drag and mouse wheel | Orbit and zoom |
 | Arrow keys | Move one chunk along X or Z |
+| D | Switch between automatic and full detail |
+| B | Color chunks by detail level |
 | Space | Show triangle edges |
 | G | Highlight chunk boundaries in amber |
 | R | Reset the camera, origin and overlays |
@@ -117,6 +119,26 @@ Console.WriteLine(surface.TriangleCount);
 ```
 
 Use `window.CreateTerrainMesh(surface)` on the graphics thread to upload the mesh. Position it relative to a nearby origin using `surface.OriginX` and `surface.OriginZ`. Dispose the returned mesh before the graphics context closes. See [terrain mesh conventions and limits](ARCHITECTURE.md#terrain-meshes).
+
+### Terrain level of detail
+
+Press **B** in F6 and zoom out. Chunks switch detail as their projected size changes. The counters above the landscape show how many visible chunks use each level. Press **D** to compare the same view at full resolution, or **Space** to inspect the triangles along a boundary.
+
+| Level | Color | Interior sample stride | Triangles per 64 × 64 chunk |
+| --- | --- | --- | --- |
+| Fine | Mint | 1 | 8192 |
+| Mid | Amber | 2 | 2176 |
+| Low | Violet | 4 | 704 |
+
+Use the full mesh from the example above to build both variants. Each keeps every original edge sample so you can select neighboring levels independently.
+
+```csharp
+var mid = surface.CreateLod(2);
+var low = surface.CreateLod(4);
+Console.WriteLine($"{mid.TriangleCount} / {low.TriangleCount}");
+```
+
+The [viewer](samples/Divine.Window/TerrainDemo.cs) uploads all three meshes once per incoming chunk and groups them with [MeshLodGroup](src/Divine.Engine.Desktop/Rendering/MeshLodGroup.cs). Switching is discrete. See [terrain level selection and stitching](ARCHITECTURE.md#terrain-level-of-detail).
 
 ## Run headless physics
 

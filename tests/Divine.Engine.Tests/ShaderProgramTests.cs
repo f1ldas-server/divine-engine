@@ -28,6 +28,8 @@ public sealed class ShaderProgramTests
         Assert.ThrowsExactly<ArgumentNullException>(() => window.CreateShaderProgram(null!, Fragment));
         Assert.ThrowsExactly<ArgumentException>(() => window.CreateShaderProgram(Vertex, " "));
         Assert.ThrowsExactly<ArgumentException>(() => window.CreateShaderProgram(Vertex + '\0', Fragment));
+        Assert.ThrowsExactly<ArgumentNullException>(() => window.CreateShaderProgram(Vertex, Fragment, null!));
+        Assert.ThrowsExactly<ArgumentException>(() => window.CreateShaderProgram(Vertex, Fragment, " "));
     }
 
     [TestMethod]
@@ -53,6 +55,9 @@ public sealed class ShaderProgramTests
             }
 
             ExpectFailure("invalid", Fragment, "VertexShader compilation failed");
+            var geometryError = Assert.ThrowsExactly<InvalidOperationException>(
+                () => window.CreateShaderProgram(Vertex, Fragment, "invalid"));
+            StringAssert.Contains(geometryError.Message, "GeometryShader compilation failed");
             ExpectFailure(Vertex, "invalid", "FragmentShader compilation failed");
             // Both stages compile, but shared uniforms must agree on their type.
             ExpectFailure("""

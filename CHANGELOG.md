@@ -4,6 +4,8 @@
 
 ### Added
 
+- Generate reduced terrain meshes with full-resolution edges. F6 selects three detail levels automatically. Use **B** to color them and **D** to compare triangle counts at full detail. The wireframe uses an optional geometry shader to show the stitched edges.
+
 - Build indexed 3D terrain meshes with matching heights and normals across chunk boundaries. Press **F6** to orbit the landscape and inspect triangles and chunk edges.
 
 - Generate terrain chunks with matching edges and reuse overlapping chunks as the active region moves. Press **F5** to inspect chunk coordinates, movement and shared boundaries.
