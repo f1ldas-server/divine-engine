@@ -442,6 +442,33 @@ def check_input(server, window, process):
     sphere = terrain_region()
     if len(set(sphere[2::4])) < 64:
         raise AssertionError("Expected varied spherical terrain")
+    tap("a")
+    wait_for(process, lambda: terrain_region() != sphere, "planet without atmospheric scattering")
+    tap("a")
+    wait_for(process, lambda: terrain_region() == sphere, "atmospheric scattering restored")
+
+    def sky_color(y):
+        pixels = window.get_image(656, y, 32, 12, X.ZPixmap, 0xFFFFFF).data
+        return tuple(sum(pixels[i::4]) // (32 * 12) for i in (2, 1, 0))
+
+    def blue_sky():
+        r, g, b = sky_color(250)
+        return b > g > r and b > r + 40 and b > 110
+
+    def sunset():
+        r, g, b = sky_color(408)
+        return r > 195 and g > 110 and r > b + 65
+
+    tap("h")
+    wait_for(process, blue_sky, "blue daylight above the horizon")
+    tap("t")
+    wait_for(process, sunset, "warm sunset over the terrain")
+    tap("t")
+    wait_for(process, lambda: max(sky_color(408)) < 60, "planet shadow at night")
+    tap("r")
+    wait_for(process, lambda: terrain_counts() == (automatic, full) and terrain_region() == sphere,
+             "daylight orbit restored")
+    print("Verified atmosphere toggle, blue daylight, sunset and night at the horizon.")
     tap("d")
     wait_for(process, lambda: terrain_counts() == (full, full), "full sphere detail")
     tap("r")
