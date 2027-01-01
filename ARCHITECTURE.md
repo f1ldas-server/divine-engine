@@ -364,6 +364,27 @@ F6 caches three variants per chunk at strides 1, 2 and 4. The [mesh selector](#m
 
 The wireframe program uses the optional geometry stage of `CreateShaderProgram(vertexSource, fragmentSource, geometrySource)` to label the three corners of every triangle. Interpolated barycentric coordinates locate actual edges, including the irregular perimeter triangles. The shaded view skips this stage. Triangle counts exclude shadow and overlay draws. Detail changes can cause visible jumps because levels switch without blending.
 
+## Spherical surfaces
+
+[SphericalTerrain](src/Divine.Engine/Terrain/SphericalTerrain.cs) maps six cube faces to a sphere centered at the origin. Each face has `PatchesPerSide` patches along each axis and `CellsPerFace` cells across. The generator accepts zero-based patch X and Y. The resulting [TerrainMesh](src/Divine.Engine/Terrain/TerrainMesh.cs) stores these as `Coordinate.X` and `Coordinate.Z`, sets `Face` and `Radius` and leaves both planar origins at zero. Planar meshes have a null face and zero radius. All spherical patches share one planet-local transform. UVs run from zero to one within each patch.
+
+For sample indices x and y from zero through N = `CellsPerFace`, form u = 2x − N and v = 2y − N. Rotate the integer components before normalizing so adjacent faces agree bit for bit along reversed edges and at all eight corners.
+
+| Face | Cube position |
+| --- | --- |
+| +X | (N, −v, −u) |
+| −X | (−N, −v, u) |
+| +Y | (u, N, v) |
+| −Y | (u, −N, −v) |
+| +Z | (u, −v, N) |
+| −Z | (−u, −v, −N) |
+
+For unit direction d and base radius R, the surface radius is R + HeightScale × Noise.Sample3D(Rd). `GetPosition` evaluates this field in any finite nonzero direction. Between vertices the sampled radius can differ from a flat triangle. Normals use central differences along the three planet axes, spaced R/N from the sample, then project the gradient onto the tangent plane. This keeps normals independent of face orientation. Zero height scale skips noise and gives radial normals. [Reduced meshes](#terrain-level-of-detail) preserve the full perimeter.
+
+The radius and minimum displaced radius must be positive normal floats. Height scale must be nonnegative and smaller than the radius. The maximum radius must remain finite. Each patch has 1–1024 cells across with at most 65,536 cells across a face. The [noise domain](#terrain-noise) must cover the normal samples as well as the reference sphere.
+
+The [F7 viewer](samples/Divine.Window/SphereDemo.cs) caches 96 patches with three detail levels each. It shares [mesh selection and shadow updates](samples/Divine.Window/TerrainTile.cs) with F6 and uses 145 and 80 pixel thresholds. Counts include submitted patches on the far side of the planet. Depth testing hides the far side. Seed and relief changes rebuild the surface synchronously. The [globe descent](#globe-descent) remains a separate sample.
+
 ## Simulation and presentation
 
 - The simulation owns time and authoritative state. Pause, time acceleration and fixed steps belong to the simulation clock. Camera movement and frame rate must not advance the world.

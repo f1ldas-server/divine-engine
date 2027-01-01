@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 5, Milestone 4 (terrain level of detail) is complete.** [Compare terrain levels](README.md#terrain-level-of-detail) or generate reduced meshes in the core library. Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 5, Milestone 5 (spherical surfaces) is complete.** [Explore spherical terrain](README.md#explore-spherical-terrain) or generate individual planet patches in the core library. Read [AGENTS.md](AGENTS.md) before making changes.
 
-Press **F6** or run `dotnet run --project samples/Divine.Window -c Release -- --terrain`. No new packages, game changes or migration steps. **Phase 5, Milestone 5 (spherical surfaces) awaits approval.**
+Press **F7** or run `dotnet run --project samples/Divine.Window -c Release -- --sphere`. No new packages, game changes or migration steps. **Phase 5, Milestone 6 (atmospheres) awaits approval.**
 
 ## Repository contents
 
@@ -22,6 +22,10 @@ Press **F6** or run `dotnet run --project samples/Divine.Window -c Release -- --
 | [Terrain mesh tests](tests/Divine.Engine.Tests/TerrainMeshTests.cs) | Geometry, seams, validation and OpenGL upload |
 | [Terrain LOD tests](tests/Divine.Engine.Tests/TerrainLodTests.cs) | Interior reduction, boundary topology, mixed levels, selection and stride limits |
 | [Terrain viewer](samples/Divine.Window/TerrainDemo.cs) | F6 orbit controls, shadows, automatic detail selection, mesh reuse and overlays |
+| [Spherical terrain](src/Divine.Engine/Terrain/SphericalTerrain.cs) | Cube-face projection, radial displacement, continuous sampling and normals |
+| [Spherical terrain tests](tests/Divine.Engine.Tests/SphericalTerrainTests.cs) | Closed topology, mixed levels, seed consistency, sampling and validation |
+| [Sphere viewer](samples/Divine.Window/SphereDemo.cs) | F7 orbit, face colors, patch boundaries and smooth reference sphere |
+| [Terrain tile](samples/Divine.Window/TerrainTile.cs) | Mesh ownership, detail selection and shadow casters shared by F6 and F7 |
 | [Height map renderer](samples/Divine.Window/HeightMapView.cs) | Texture encoding, grayscale and shaded relief for F4 and F5 |
 | [Sample canvas](samples/Divine.Window/SampleCanvas.cs) | Instanced lines and labels shared by the physics and terrain views |
 | [Physics project](src/Divine.Engine.Physics/Divine.Engine.Physics.csproj) | Headless .NET 10 library containing the BepuPhysics dependency |
@@ -154,6 +158,9 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 ## Verification and limitations
 
+- Phase 5, Milestone 5 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 224 headless tests, 12 OpenGL tests and ECS workload checks. Run the seven new cases with `dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~SphericalTerrainTests`.
+- The [F7 viewer](README.md#explore-spherical-terrain) submitted 190,368 of 442,368 triangles at 1280 × 720. Reset restored the opening frame exactly. Nine F6 frames matched the prior implementation. The [window check](.github/check_window.py) covers face colors, detail, grid, seed, relief, zoom and reset. The viewer builds all [spherical patches](ARCHITECTURE.md#spherical-surfaces) synchronously and retains three levels per patch. It has no atmosphere, water or collision geometry.
+
 - Phase 5, Milestone 4 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 217 headless tests, 12 OpenGL tests and ECS workload checks. Run the nine new cases with `dotnet test tests/Divine.Engine.Tests -c Release --filter FullyQualifiedName~TerrainLodTests`.
 - At 1280 × 720 the initial F6 view submitted 124,224 triangles for 30 visible chunks, compared with 245,760 at full detail. Reset and switching back from full detail reproduced the initial frame exactly. The [window check](.github/check_window.py) exercises colors, triangle counts, zoom and reset. The [three cached levels](ARCHITECTURE.md#terrain-level-of-detail) cost additional GPU memory and switch without blending. Generation remains synchronous.
 
@@ -247,7 +254,7 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 If using a downloaded ZIP, extract the updated archive into a fresh folder and run the [sample](README.md#open-the-sample-window) from the directory containing Divine.Engine.slnx.
 
-The terrain LOD branch starts at `ad840e3` on `main`, the merge of [terrain meshes](https://github.com/f1ldas-server/divine-engine/pull/36). The Windows checkout matched GitHub before terrain LOD work began.
+The spherical surfaces branch starts at `4af32ed` on `main`, the merge of [terrain level of detail](https://github.com/f1ldas-server/divine-engine/pull/37). The Windows checkout matched GitHub before spherical terrain work began.
 
 Before resuming, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
 

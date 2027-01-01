@@ -53,7 +53,7 @@ public sealed class WindowApplication : EngineApplication
     /// <summary>Upload static triangles on the window thread. Input arrays may be reused after upload.</summary>
     public Mesh CreateMesh(MeshVertex[] vertices, uint[] indices) => new(this, vertices, indices);
 
-    /// <summary>Upload a terrain surface in chunk-local coordinates. The caller owns the returned mesh.</summary>
+    /// <summary>Upload a chunk-local or planet-centered surface. The caller owns the returned mesh.</summary>
     public Mesh CreateTerrainMesh(TerrainMesh terrain)
     {
         ArgumentNullException.ThrowIfNull(terrain);

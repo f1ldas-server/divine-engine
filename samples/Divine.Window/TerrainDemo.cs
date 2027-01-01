@@ -12,7 +12,7 @@ internal sealed class TerrainDemo(WindowApplication window) : IDisposable
     private readonly TerrainChunkWindow _chunks = new(
         new TerrainChunkGrid(new TerrainNoise(42, 1.0 / 82, 6, persistence: 0.54), Cells), Radius, Radius);
     private static readonly LodSelector Selector = new([580, 300]);
-    private readonly Dictionary<ChunkCoordinate, Tile> _meshes = [];
+    private readonly Dictionary<ChunkCoordinate, TerrainTile> _meshes = [];
     private readonly PerspectiveCamera _camera = new(50, 0.5f, 600);
     private ChunkCoordinate _center;
     private float _yaw = InitialYaw, _pitch = InitialPitch, _distance = InitialDistance;
@@ -23,20 +23,6 @@ internal sealed class TerrainDemo(WindowApplication window) : IDisposable
     private ShadowMap? _shadows;
     private Mesh? _background;
     private ShadowCaster[] _casters = [];
-
-    private sealed class Tile(MeshLodGroup group) : IDisposable
-    {
-        public MeshLodGroup Group { get; } = group;
-        public Matrix4x4 Model;
-        public int Previous = -1;
-        public int VisibleLevel = -1;
-
-        public void Dispose()
-        {
-            for (int i = 0; i < Group.Count; i++)
-                Group[i].Dispose();
-        }
-    }
 
     public void Update(InputState input)
     {
@@ -78,19 +64,7 @@ internal sealed class TerrainDemo(WindowApplication window) : IDisposable
         foreach (var key in changes.Added)
         {
             var surface = new TerrainMesh(_chunks.Chunks[key], HeightScale);
-            var variants = new Mesh[Selector.LevelCount];
-            try
-            {
-                for (int level = 0; level < variants.Length; level++)
-                    variants[level] = window.CreateTerrainMesh(surface.CreateLod(1 << level));
-                _meshes.Add(key, new Tile(new MeshLodGroup(Selector, variants)));
-            }
-            catch
-            {
-                foreach (var variant in variants)
-                    variant?.Dispose();
-                throw;
-            }
+            _meshes.Add(key, new TerrainTile(window, surface, Selector));
         }
 
         // Translate only by small whole cell offsets, keeping the center chunk around the origin.
@@ -107,19 +81,7 @@ internal sealed class TerrainDemo(WindowApplication window) : IDisposable
         int i = 0;
         bool dirty = false;
         foreach (var tile in _meshes.Values)
-        {
-            int level = tile.Group.Select(tile.Model * vp, width, height, tile.Previous);
-            tile.Previous = level;
-            tile.VisibleLevel = _full && level >= 0 ? 0 : level;
-            // Off-screen terrain still casts shadows. Keep it at full detail.
-            Mesh caster = tile.Group[Math.Max(0, tile.VisibleLevel)];
-            if (_casters[i].Mesh != caster)
-            {
-                _casters[i] = new ShadowCaster(caster, tile.Model);
-                dirty = true;
-            }
-            i++;
-        }
+            dirty |= tile.Select(vp, width, height, _full, ref _casters[i++]);
         if (!dirty)
             return;
         var sun = new DirectionalLight(new Vector3(0.9f, -0.5f, 0.4f), new Vector3(1, 0.82f, 0.59f), 1.8f);

@@ -3,7 +3,7 @@ using Divine.Engine.Rendering;
 
 namespace Divine.Engine.Terrain;
 
-/// <summary>Chunk-local position, upward unit normal and texture coordinates spanning one chunk.</summary>
+/// <summary>Local position, outward unit normal and texture coordinates spanning one patch.</summary>
 public readonly record struct TerrainVertex(Vector3 Position, Vector3 Normal, Vector2 TexCoord);
 
 /// <summary>Immutable indexed triangles for a single height field. Construction requires no graphics context.</summary>
@@ -12,7 +12,11 @@ public sealed class TerrainMesh
     private readonly TerrainVertex[] _vertices;
     private readonly uint[] _indices;
 
+    /// <summary>Planar chunk coordinate or the horizontal and vertical patch indices on Face.</summary>
     public ChunkCoordinate Coordinate { get; }
+    /// <summary>Null for a planar chunk. Spherical vertices are relative to the planet center.</summary>
+    public CubeFace? Face { get; }
+    public float Radius { get; }
     public double OriginX { get; }
     public double OriginZ { get; }
     public float HeightScale { get; }
@@ -44,7 +48,7 @@ public sealed class TerrainMesh
         CellsPerSide = n;
         SampleStride = 1;
         _vertices = new TerrainVertex[side * side];
-        _indices = new uint[6 * n * n];
+        _indices = GridIndices(n);
 
         double Height(int x, int z)
         {
@@ -57,7 +61,6 @@ public sealed class TerrainMesh
         }
 
         float min = float.PositiveInfinity, max = float.NegativeInfinity;
-        int index = 0;
         for (int z = 0; z <= n; z++)
         {
             for (int x = 0; x <= n; x++)
@@ -75,21 +78,49 @@ public sealed class TerrainMesh
                 var normal = new Vector3((float)(nx / length), (float)(ny / length), (float)(nz / length));
                 int vertex = z * side + x;
                 _vertices[vertex] = new(position, normal, uv);
-
-                if (x == n || z == n)
-                    continue;
-                uint a = (uint)vertex, b = a + (uint)side;
-                _indices[index++] = a;
-                _indices[index++] = b;
-                _indices[index++] = a + 1;
-                _indices[index++] = a + 1;
-                _indices[index++] = b;
-                _indices[index++] = b + 1;
             }
         }
 
         float width = (float)grid.ChunkSize;
         Bounds = new BoundingBox(new Vector3(0, min, 0), new Vector3(width, max, width));
+    }
+
+    internal TerrainMesh(SphericalTerrain terrain, CubeFace face, ChunkCoordinate coordinate)
+    {
+        Face = face;
+        Coordinate = coordinate;
+        Radius = terrain.Radius;
+        HeightScale = terrain.HeightScale;
+        CellsPerSide = terrain.CellsPerPatch;
+        SampleStride = 1;
+        int n = CellsPerSide, side = n + 1;
+        _vertices = new TerrainVertex[side * side];
+        _indices = GridIndices(n);
+        for (int y = 0; y <= n; y++)
+        for (int x = 0; x <= n; x++)
+        {
+            var uv = new Vector2((float)x / n, (float)y / n);
+            _vertices[y * side + x] = terrain.Vertex(face, coordinate.X * n + x, coordinate.Z * n + y, uv);
+        }
+        Bounds = VertexBounds();
+    }
+
+    private static uint[] GridIndices(int n)
+    {
+        var indices = new uint[6 * n * n];
+        int index = 0;
+        for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++)
+        {
+            uint a = (uint)(y * (n + 1) + x), b = a + (uint)n + 1;
+            indices[index++] = a;
+            indices[index++] = b;
+            indices[index++] = a + 1;
+            indices[index++] = a + 1;
+            indices[index++] = b;
+            indices[index++] = b + 1;
+        }
+        return indices;
     }
 
     /// <summary>
@@ -110,6 +141,8 @@ public sealed class TerrainMesh
     private TerrainMesh(TerrainMesh source, int stride)
     {
         Coordinate = source.Coordinate;
+        Face = source.Face;
+        Radius = source.Radius;
         OriginX = source.OriginX;
         OriginZ = source.OriginZ;
         HeightScale = source.HeightScale;
@@ -166,13 +199,17 @@ public sealed class TerrainMesh
         Stitch(n, side, inner - 1, inner);
         Stitch(n * side + n, -1, perimeter - 1, -1);
         Stitch(n * side, -side, perimeter - inner, -inner);
+        Bounds = VertexBounds();
+    }
 
+    private BoundingBox VertexBounds()
+    {
         Vector3 min = _vertices[0].Position, max = min;
         foreach (ref readonly var v in _vertices.AsSpan())
         {
             min = Vector3.Min(min, v.Position);
             max = Vector3.Max(max, v.Position);
         }
-        Bounds = new BoundingBox(min, max);
+        return new BoundingBox(min, max);
     }
 }

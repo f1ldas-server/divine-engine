@@ -431,6 +431,42 @@ def check_input(server, window, process):
     wait_for(process, lambda: has_frame(window, 1344, 768), "return from terrain to the triangle")
     print("Verified terrain shading, triangle lines, boundaries, movement and reset.")
 
+    tap("F7")
+    wait_for(process, lambda: pixel_matches(window, 46, 40, (86, 183, 255)), "spherical terrain view")
+    # The window title can still show F6 counts until the next statistics update.
+    full = 6 * 4 * 4 * 48 * 48 * 2
+    wait_for(process, lambda: (terrain_counts() or (0, 0))[1] == full, "sphere triangle counts")
+    automatic, _ = terrain_counts()
+    if not 0 < automatic < full:
+        raise AssertionError(f"Unexpected sphere counts: {automatic}/{full}")
+    sphere = terrain_region()
+    if len(set(sphere[2::4])) < 64:
+        raise AssertionError("Expected varied spherical terrain")
+    tap("d")
+    wait_for(process, lambda: terrain_counts() == (full, full), "full sphere detail")
+    tap("r")
+    wait_for(process, lambda: terrain_counts() == (automatic, full) and terrain_region() == sphere,
+             "automatic sphere detail")
+    tap("b")
+    wait_for(process, lambda: terrain_region() != sphere, "cube face colors")
+    faces = terrain_region()
+    tap("g")
+    wait_for(process, lambda: terrain_region() != faces, "spherical patch grid")
+    tap("r")
+    wait_for(process, lambda: terrain_region() == sphere, "sphere overlays reset")
+    tap("Right")
+    wait_for(process, lambda: terrain_region() != sphere, "new planet seed")
+    changed = terrain_region()
+    tap("space")
+    wait_for(process, lambda: terrain_region() != changed, "smooth reference sphere")
+    tap("r")
+    wait_for(process, lambda: terrain_region() == sphere, "repeatable spherical terrain")
+    scroll_wheel(6)
+    wait_for(process, lambda: terrain_region() != sphere, "zoom into spherical terrain")
+    tap("F7")
+    wait_for(process, lambda: has_frame(window, 1344, 768), "return from sphere to the triangle")
+    print("Verified spherical terrain, detail, faces, boundaries, seed, relief, reset and zoom.")
+
     expect_rate("VSync")
     for mode, limit in [("Cap 60", 60), ("Cap 144", 144), ("Uncapped", None), ("VSync", None)]:
         tap("F2")
