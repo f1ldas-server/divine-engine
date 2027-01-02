@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 6, Milestone 3 (astronomical rendering) is complete.** [Explore the system](README.md#astronomical-rendering) in F10. Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 6, Milestone 4 (orbits) is complete.** [Sample an orbit](README.md#orbits) or explore the system in F10. Read [AGENTS.md](AGENTS.md) before making changes.
 
-Run `dotnet run --project samples/Divine.Window -c Release -- --astronomy`. Use **1–3** to switch views and **T** to translate the system. No new packages, game changes or migration steps. **Phase 6, Milestone 4 (orbits) awaits approval.**
+Run `dotnet run --project samples/Divine.Window -c Release -- --astronomy`. Use **Space** to play or pause, **1–3** to switch views, **T** to translate and **R** to reset. No new packages, game changes or migration steps. **Phase 6, Milestone 5 (coordinate frames) awaits approval.**
 
 ## Repository contents
 
@@ -11,6 +11,7 @@ Run `dotnet run --project samples/Divine.Window -c Release -- --astronomy`. Use 
 | [Divine.Engine.slnx](Divine.Engine.slnx) | Visual Studio and CLI solution |
 | [global.json](global.json) | Stable .NET 10 SDK selection |
 | [Engine project](src/Divine.Engine/Divine.Engine.csproj) | Class library with no package or game dependencies |
+| [Kepler orbits](src/Divine.Engine/Astronomy/KeplerOrbit.cs) and [tests](tests/Divine.Engine.Tests/KeplerOrbitTests.cs) | Relative position and velocity, signed time, conservation and validation |
 | [Astronomical camera](src/Divine.Engine/Rendering/AstronomicalCamera.cs) and [renderer](src/Divine.Engine.Desktop/Rendering/AstronomicalRenderer.cs) | Double-precision projection, bounded quads and logarithmic surface depth |
 | [Astronomy viewer](samples/Divine.Window/AstronomyDemo.cs) and [shading](samples/Divine.Window/AstronomyDemo.Surface.cs) | F10 system, horizon, partial eclipse and common translation |
 | [Projection tests](tests/Divine.Engine.Tests/AstronomicalCameraTests.cs) and [depth tests](tests/Divine.Engine.Tests/AstronomicalRendererTests.cs) | Apparent size, culling, translation, surface ordering and local depth reset |
@@ -180,8 +181,11 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 ## Verification and limitations
 
+- Phase 6, Milestone 4 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 279 headless tests, 14 OpenGL tests and ECS workload checks. The Linux [window check](.github/check_window.py) now checks playback and reset.
+- [Orbits](ARCHITECTURE.md#orbits) use caller-supplied periods for fixed ellipses with no perturbations. F10 starts paused and samples the planet and moon at the same time. The existing views and controls remain available.
+
 - Phase 6, Milestone 3 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 273 headless tests, 14 OpenGL tests and ECS workload checks. The RTX 2050 rendered all three F10 views at 1344 × 768. Translating every position by 10¹⁵ m per axis preserved the scene pixels outside the overlay. The [window check](.github/check_window.py) exercises translation, horizon, eclipse, zoom and reset.
-- [Astronomical rendering](ARCHITECTURE.md#astronomical-rendering) draws opaque spheres in a separate background pass. Local geometry draws in front. F10 uses static positions and procedural surface shading. F9 remains the separate terrain flight.
+- [Astronomical rendering](ARCHITECTURE.md#astronomical-rendering) draws opaque spheres in a separate background pass. Local geometry draws in front. F10 uses procedural surface shading. F9 remains the separate terrain flight.
 
 - Phase 6, Milestone 2 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 268 headless tests, 13 OpenGL tests and ECS workload checks. A stationary F6 recenter at the distant site changed each sampled colour channel by at most 1 out of 255 in the central 640 × 320 region on the RTX 2050. The [window check](.github/check_window.py) exercises manual and automatic shifts.
 - The [floating origin](ARCHITECTURE.md#floating-origin) tracks a caller-supplied focus. F6 uses a 128 m threshold. Rigid-body shifts are explicit between simulation steps and wake bodies. Keep authoritative positions in doubles and rebuild local data across distant teleports.

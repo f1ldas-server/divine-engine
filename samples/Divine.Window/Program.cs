@@ -74,6 +74,7 @@ void Start(EngineLogger logger)
             physics.ResetClock();
             water.ResetClock();
             flight.ResetClock();
+            astronomy.ResetClock();
         }
         if (view == SampleView.Astronomy)
         {

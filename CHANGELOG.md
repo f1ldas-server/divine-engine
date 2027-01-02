@@ -4,6 +4,8 @@
 
 ### Added
 
+- Sample [circular and elliptical orbits](README.md#orbits) in double precision and play the planet and moon system with Space in F10.
+
 - Render distant spheres with [camera-relative projection and logarithmic depth](README.md#astronomical-rendering). F10 shows a planet and moon, a low horizon and a partial eclipse.
 
 - Add [floating origins](README.md#floating-origin) with automatic and manual recentering, a shift counter in F6 and optional rigid-body translation between steps.
