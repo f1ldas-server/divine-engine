@@ -433,7 +433,19 @@ Flight uses presentation time and limits movement after a stall to 100 ms per up
 
 Use `point.ToLocal(reference)` at a single-precision boundary. It subtracts first and rounds once per component. Choose a nearby reference shared by all inputs to the local operation. Conversion throws `OverflowException` if rounding produces infinity. Nonfinite components, including vector arithmetic overflow, are rejected with `ArgumentOutOfRangeException`. Scalar results follow double arithmetic. Normalization rescales before measuring length and rejects zero.
 
-At 150 billion metres, adjacent doubles along X are about 0.031 mm apart. A 10 mm step is approximately 10.010 mm after adding it to that coordinate. Subtraction cannot recover detail already lost in storage. The [terrain viewer](samples/Divine.Window/TerrainDemo.cs) places the same chunk grid at either site and uses the center chunk midpoint on the base plane as its reference. Noise sampling stays in grid coordinates. There is no automatic world shift or change to physics, shaders or the F9 planet.
+At 150 billion metres, adjacent doubles along X are about 0.031 mm apart. A 10 mm step is approximately 10.010 mm after adding it to that coordinate. Subtraction cannot recover detail already lost in storage.
+
+## Floating origin
+
+[FloatingOrigin](src/Divine.Engine/Astronomy/FloatingOrigin.cs) owns the double-precision reference for one local scene. Use it on one thread. Call `Follow` with an absolute focus before preparing local state. Reaching the configured three-dimensional radius moves the reference directly to the focus in one shift. `Recenter` bypasses the radius. Both return null when no shift occurs. If the displacement overflows double precision the operation fails before changing the reference or counter.
+
+The shift displacement is the new origin minus the previous one. Rebuild local positions from authoritative `WorldPosition` values against the new origin. For a cached local point, `OriginShift.Rebase` subtracts the displacement in double precision before rounding to float. Use one method per point per shift. Directions and velocities stay fixed. `ToWorld` maps local metres back to the current world reference, subject to double rounding. Repeated edits to float caches can accumulate error.
+
+The [F6 viewer](samples/Divine.Window/TerrainDemo.cs) follows the center chunk midpoint on the base plane with a radius of 128 m. Mesh translations, camera, shadow coverage and edge fading share the same reference. Noise sampling stays in grid coordinates. Switching sites creates a new local scene. The F9 flight is independent.
+
+If a rigid-body scene shares this reference, the host calls [PhysicsWorld.ShiftOrigin](src/Divine.Engine.Physics/PhysicsWorld.cs) once between steps with the same displacement in local physics units. The method validates positions before mutation, wakes bodies, updates query bounds and translates published contacts, events and pair history. Joints store relative anchors. No step runs and no event is generated. Existing copies of contacts, ray hits and debug lines retain their old coordinates.
+
+Keep local shifts small and representable in single precision, for example whole-metre chunk offsets. A long jump may exceed float range or erase separation between local bodies. For a distant teleport, rebuild the local scene from world data. The host manages any independent particle systems and external caches.
 
 ## Simulation and presentation
 

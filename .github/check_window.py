@@ -405,8 +405,27 @@ def check_input(server, window, process):
     wait_for(process, lambda: pixel_matches(window, 46, 84, (204, 230, 83))
              and pixel_matches(window, 505, 84, (86, 183, 255)), "precision marker and readout")
     wait_for(process, lambda: terrain_region() == surface, "unchanged terrain at 150 billion metres")
+
+    def centered():
+        return pixel_matches(window, 414, 693, (204, 230, 83))
+
+    def offset():
+        return pixel_matches(window, 414, 693, (86, 183, 255))
+
     tap("Right")
-    wait_for(process, lambda: terrain_region() != surface, "move at astronomical distance")
+    wait_for(process, lambda: offset() and terrain_region() != surface, "64 m from the origin")
+    before_shift = terrain_region()
+    tap("o")
+    wait_for(process, centered, "manual recenter")
+    # Allow subpixel rounding in the translated camera and shadow matrices.
+    error = sum(abs(a - b) for a, b in zip(before_shift, terrain_region()))
+    if error > 640 * 320 * 3:
+        raise AssertionError("Terrain changed during a stationary origin shift")
+    tap("Right")
+    wait_for(process, offset, "first chunk after recenter")
+    tap("Right")
+    wait_for(process, centered, "automatic shift at 128 m")
+    print("Verified floating origin, stationary view and automatic recentering at 150 billion metres.")
     tap("r")
     wait_for(process, lambda: not pixel_matches(window, 46, 84, (204, 230, 83)) and terrain_region() == surface,
              "precision reset")

@@ -23,10 +23,10 @@ public sealed partial class PhysicsWorld : IDisposable
     /// <summary>Number of live rigid bodies created through this world.</summary>
     public int BodyCount => _bodies.Count;
 
-    /// <summary>All touching points from the last successful step. Copy to retain across steps.</summary>
+    /// <summary>Touching points in current local coordinates. Copy to retain across steps or origin shifts.</summary>
     public IReadOnlyList<PhysicsContact> Contacts => _tracker.Contacts;
 
-    /// <summary>Changes per body pair from the last successful step. Copy to retain across steps.</summary>
+    /// <summary>Changes per pair in current local coordinates. Copy to retain across steps or origin shifts.</summary>
     public IReadOnlyList<ContactEvent> ContactEvents => _tracker.Events;
 
     /// <summary>The positive interval the host chose for each step.</summary>
@@ -88,6 +88,26 @@ public sealed partial class PhysicsWorld : IDisposable
             active.Activity[i].SleepCandidate = false;
             active.Activity[i].TimestepsUnderThresholdCount = 0;
         }
+    }
+
+    /// <summary>
+    /// Subtract the new origin's displacement from all bodies and published contact positions between steps.
+    /// Use a small local displacement in physics units. This wakes bodies and refreshes query bounds,
+    /// without advancing the simulation or changing velocities, orientations or joint offsets.
+    /// </summary>
+    public void ShiftOrigin(Vector3 displacement)
+    {
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        RigidBody.ValidateVector(displacement, nameof(displacement));
+        if (displacement == Vector3.Zero)
+            return;
+
+        // Validate the entire translation before editing the first pose or published point.
+        foreach (var body in _bodies.Values)
+            RigidBody.ValidateVector(body.Position - displacement, nameof(displacement));
+        _tracker.ShiftOrigin(displacement);
+        foreach (var body in _bodies.Values)
+            body.Position -= displacement;
     }
 
     /// <summary>Create a shapeless body at rest with the same moment of inertia around each axis.</summary>

@@ -1,3 +1,4 @@
+using System.Numerics;
 using BepuPhysics;
 using BepuPhysics.CollisionDetection;
 
@@ -77,6 +78,27 @@ internal sealed class ContactTracker
 
         _previous.Clear();
         (_previous, _current) = (_current, _previous);
+    }
+
+    public void ShiftOrigin(Vector3 displacement)
+    {
+        foreach (var point in _contacts)
+            RigidBody.ValidateVector(point.Position - displacement, nameof(displacement));
+        foreach (var change in _events)
+            RigidBody.ValidateVector(change.Contact.Position - displacement, nameof(displacement));
+
+        PhysicsContact Shift(PhysicsContact point) => point with { Position = point.Position - displacement };
+        for (int i = 0; i < _contacts.Count; i++)
+            _contacts[i] = Shift(_contacts[i]);
+        for (int i = 0; i < _events.Count; i++)
+        {
+            var change = _events[i];
+            var point = Shift(change.Contact);
+            _events[i] = change with { Contact = point };
+            // Each active pair published its deepest point. Carry it into a possible Ended event.
+            if (change.Phase != ContactPhase.Ended)
+                _previous[(point.BodyA, point.BodyB)] = point;
+        }
     }
 
     public void Clear()

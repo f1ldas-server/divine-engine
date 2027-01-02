@@ -86,7 +86,8 @@ Complete one approved milestone at a time. Stop for approval before moving on.
 | Milestone | Work | Status |
 | --- | --- | --- |
 | 1 | [Double precision](README.md#double-precision) | Complete |
-| 2 | Floating origin | Awaiting approval |
+| 2 | [Floating origin](README.md#floating-origin) | Complete |
+| 3 | Astronomical rendering | Awaiting approval |
 
 ## Engine phases
 

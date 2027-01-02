@@ -9,8 +9,9 @@ using Divine.Engine.Terrain;
 internal sealed class TerrainDemo(WindowApplication window, bool precision = false) : IDisposable
 {
     private static readonly WorldPosition DistantSite = new(150_000_000_000, 0, 0);
-    private bool _distant = precision, _placedDistant;
-    private WorldPosition _reference;
+    private bool _distant = precision, _recenter;
+    private WorldPosition _focus;
+    private FloatingOrigin? _origin;
     private const int Cells = 64, Radius = 3;
     private const float HeightScale = 72, InitialYaw = 0.35f, InitialPitch = 0.32f, InitialDistance = 117;
     private readonly TerrainChunkWindow _chunks = new(
@@ -37,7 +38,12 @@ internal sealed class TerrainDemo(WindowApplication window, bool precision = fal
         if (keys.WasPressed(Key.G)) _grid = !_grid;
         if (keys.WasPressed(Key.D)) _full = !_full;
         if (keys.WasPressed(Key.B)) _levels = !_levels;
-        if (keys.WasPressed(Key.P)) _distant = !_distant;
+        if (keys.WasPressed(Key.P))
+        {
+            _distant = !_distant;
+            _origin = null;
+        }
+        if (keys.WasPressed(Key.O)) _recenter = true;
         if (keys.WasPressed(Key.Right)) _center = _center with { X = _center.X + 1 };
         if (keys.WasPressed(Key.Left)) _center = _center with { X = _center.X - 1 };
         if (keys.WasPressed(Key.Down)) _center = _center with { Z = _center.Z + 1 };
@@ -53,6 +59,7 @@ internal sealed class TerrainDemo(WindowApplication window, bool precision = fal
             _pitch = InitialPitch;
             _distance = InitialDistance;
             _wire = _grid = _full = _levels = _distant = false;
+            _origin = null;
             foreach (var tile in _meshes.Values)
                 tile.Previous = -1;
         }
@@ -75,8 +82,13 @@ internal sealed class TerrainDemo(WindowApplication window, bool precision = fal
         _casters = new ShadowCaster[_meshes.Count];
     }
 
-    private void PlaceTerrain()
+    private FloatingOrigin PlaceTerrain()
     {
+        if (_chunks.Center != _center)
+            RefreshTerrain();
+        else if (_origin is not null && !_recenter)
+            return _origin;
+
         var site = _distant ? DistantSite : default;
         WorldPosition Corner(ChunkCoordinate key)
         {
@@ -85,12 +97,20 @@ internal sealed class TerrainDemo(WindowApplication window, bool precision = fal
         }
 
         double half = _chunks.Chunks[_center].Grid.ChunkSize / 2;
-        _reference = Corner(_center) + new Vector3d(half, 0, half);
+        _focus = Corner(_center) + new Vector3d(half, 0, half);
+        _origin ??= new FloatingOrigin(128, _focus);
+        if (_recenter)
+            _origin.Recenter(_focus);
+        else
+            _origin.Follow(_focus);
+        _recenter = false;
+
         foreach (var (key, tile) in _meshes)
-            tile.Model = Matrix4x4.CreateTranslation(Corner(key).ToLocal(_reference));
+            tile.Model = Matrix4x4.CreateTranslation(_origin.ToLocal(Corner(key)));
+        return _origin;
     }
 
-    private void SelectLevels(Matrix4x4 vp, int width, int height)
+    private void SelectLevels(Matrix4x4 vp, int width, int height, Vector3 localFocus)
     {
         int i = 0;
         bool dirty = false;
@@ -99,7 +119,7 @@ internal sealed class TerrainDemo(WindowApplication window, bool precision = fal
         if (!dirty)
             return;
         var sun = new DirectionalLight(new Vector3(0.9f, -0.5f, 0.4f), new Vector3(1, 0.82f, 0.59f), 1.8f);
-        _shadows!.Render(_casters, Vector3.Zero, 330, sun);
+        _shadows!.Render(_casters, localFocus, 330, sun);
     }
 
     public void Draw(int width, int height)
@@ -114,27 +134,22 @@ internal sealed class TerrainDemo(WindowApplication window, bool precision = fal
             new(new Vector3(-1, -1, 0), default), new(new Vector3(3, -1, 0), default),
             new(new Vector3(-1, 3, 0), default)
         ], [0, 1, 2]);
-        if (_chunks.Center != _center || _placedDistant != _distant)
-        {
-            if (_chunks.Center != _center)
-                RefreshTerrain();
-            PlaceTerrain();
-            _placedDistant = _distant;
-        }
-
+        var origin = PlaceTerrain();
+        var localFocus = origin.ToLocal(_focus);
         var chunk = _chunks.Chunks[_center];
         var target = new Vector3(0, (float)chunk[Cells / 2, Cells / 2] * HeightScale + 4, 0);
         float radius = MathF.Cos(_pitch) * _distance;
         var eye = target + new Vector3(radius * MathF.Sin(_yaw), MathF.Sin(_pitch) * _distance, radius * MathF.Cos(_yaw));
         double ground = chunk.Grid.Noise.Sample2D(chunk.OriginX + Cells / 2 + eye.X, chunk.OriginZ + Cells / 2 + eye.Z);
         eye.Y = Math.Max(eye.Y, (float)ground * HeightScale + 10);
-        _camera.LookAt(eye, target, Vector3.UnitY);
+        _camera.LookAt(localFocus + eye, localFocus + target, Vector3.UnitY);
         float aspect = (float)width / height;
         var vp = _camera.GetViewProjection(aspect);
-        SelectLevels(vp, width, height);
+        SelectLevels(vp, width, height, localFocus);
         Matrix4x4.Invert(_camera.View, out var cameraToWorld);
         program.SetMatrix4("cameraToWorld", cameraToWorld);
         program.SetMatrix4("viewProjection", vp);
+        program.SetVector3("localFocus", localFocus);
         program.SetShadowedLights(new Vector3(0.20f, 0.30f, 0.48f), _shadows);
         program.SetFloat("screenHeight", height);
         program.SetFloat("aspect", aspect);
@@ -171,17 +186,22 @@ internal sealed class TerrainDemo(WindowApplication window, bool precision = fal
         _canvas.Text(945, 25, $"{triangles} OF {full} TRIS", white);
         if (_distant)
         {
-            var step = _reference + new Vector3d(0.01, 0, 0);
-            float early = (float)step.X - (float)_reference.X;
-            float local = step.ToLocal(_reference).X;
+            var step = _focus + new Vector3d(0.01, 0, 0);
+            float early = (float)step.X - (float)_focus.X;
+            float local = step.ToLocal(_focus).X;
             _canvas.Stroke(new(40, 74), new(48, 74), mint, 40);
-            _canvas.Text(66, 67, $"X {_reference.X:F0} M   STEP 10 MM", white);
+            _canvas.Text(66, 67, $"X {_focus.X:F0} M   STEP 10 MM", white);
             _canvas.Text(480, 67, $"FLOAT {early * 1000:F0} MM", 0xFFB756);
             _canvas.Text(680, 67, $"DOUBLE {local * 1000:F0} MM", mint);
             // F6 keeps the depth test enabled. At equal depth the first stroke wins.
             _canvas.Stroke(new(40, 74), new(920, 74), 0x101D2C, 40);
         }
         _canvas.Text(40, 647, "P PRECISION", _distant ? mint : muted);
+        _canvas.Text(210, 647, "O RECENTER", white);
+        _canvas.Stroke(new(390, 654), new(398, 654), localFocus == Vector3.Zero ? mint : 0xFFB756, 18);
+        _canvas.Text(416, 647, $"LOCAL X {localFocus.X:F0}  Z {localFocus.Z:F0} M", white);
+        _canvas.Text(730, 647, $"SHIFT AT {origin.ShiftDistance:F0} M", muted);
+        _canvas.Text(966, 647, $"SHIFTS {origin.ShiftCount}", mint);
         _canvas.Text(40, 683, "DRAG ORBIT", muted);
         _canvas.Text(192, 683, "WHEEL ZOOM", muted);
         _canvas.Text(338, 683, "ARROWS MOVE", muted);
@@ -253,6 +273,7 @@ internal sealed class TerrainDemo(WindowApplication window, bool precision = fal
     private static readonly string Fragment = "#version 330 core\n" + ShadowMap.FragmentSource + "\n" + Lighting.FragmentSource + "\n" + """
         in Surface { vec3 world, n, ray; vec2 uv; noperspective vec3 bary; } v;
         uniform float sky, aspect, screenHeight, grid, detail;
+        uniform vec3 localFocus;
         out vec4 color;
 
         vec3 backdrop(vec3 dir) {
@@ -281,7 +302,8 @@ internal sealed class TerrainDemo(WindowApplication window, bool precision = fal
             base = mix(base, vec3(0.97, 0.98, 1), smoothstep(20.0, 30.0, altitude));
             vec3 rgb = base * sqrt(divineLight(world, normal));
             float distanceFade = smoothstep(25.0, 360.0, length(ray));
-            float border = smoothstep(165.0, 223.0, max(abs(world.x), abs(world.z)));
+            vec2 offset = abs(world.xz - localFocus.xz);
+            float border = smoothstep(165.0, 223.0, max(offset.x, offset.y));
             rgb = mix(rgb, mist, max(0.72 * distanceFade, border));
 
             if (detail >= 0.0) {
