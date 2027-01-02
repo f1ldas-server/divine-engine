@@ -174,11 +174,12 @@ internal sealed class TerrainDemo(WindowApplication window, bool precision = fal
             var step = _reference + new Vector3d(0.01, 0, 0);
             float early = (float)step.X - (float)_reference.X;
             float local = step.ToLocal(_reference).X;
-            _canvas.Stroke(new(40, 74), new(920, 74), 0x101D2C, 40);
             _canvas.Stroke(new(40, 74), new(48, 74), mint, 40);
             _canvas.Text(66, 67, $"X {_reference.X:F0} M   STEP 10 MM", white);
             _canvas.Text(480, 67, $"FLOAT {early * 1000:F0} MM", 0xFFB756);
             _canvas.Text(680, 67, $"DOUBLE {local * 1000:F0} MM", mint);
+            // F6 keeps the depth test enabled. At equal depth the first stroke wins.
+            _canvas.Stroke(new(40, 74), new(920, 74), 0x101D2C, 40);
         }
         _canvas.Text(40, 647, "P PRECISION", _distant ? mint : muted);
         _canvas.Text(40, 683, "DRAG ORBIT", muted);
