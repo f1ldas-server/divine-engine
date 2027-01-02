@@ -16,6 +16,28 @@ dotnet test Divine.Engine.slnx --configuration Release --no-build --filter "Cate
 
 On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests** on a desktop with OpenGL 3.3 support. To run just the graphics tests from the command line, use `dotnet test Divine.Engine.slnx -c Release --no-build --filter "TestCategory=GPU"`. The small test windows open and close automatically.
 
+## Double precision
+
+Press **P** in the **F6** terrain viewer or start directly at a distance of 150 billion metres along X.
+
+```sh
+dotnet run --project samples/Divine.Window -c Release -- --precision
+```
+
+The overlay measures a 10 mm step along X, rounded to the nearest millimetre. Converting both endpoints to floats first gives **0 mm**. Subtracting them in double precision gives **10 mm** after rounding. Press **P** to switch between the two sites. The landscape should stay aligned. Use the arrows to cross chunk boundaries and **R** to return home.
+
+Keep positions in metres and convert only the final offset for a local camera or model matrix.
+
+```csharp
+using Divine.Engine.Astronomy;
+
+var camera = new WorldPosition(150_000_000_000, 0, 0);
+var marker = camera + new Vector3d(0.01, 0, -5);
+var local = marker.ToLocal(camera); // System.Numerics.Vector3
+```
+
+The [coordinate types](ARCHITECTURE.md#double-precision) work without a window. The caller chooses the reference point. Rendering and physics still use local floats.
+
 ## Preview terrain noise
 
 Press **F4** in the [sample window](#open-the-sample-window) or start the preview directly from the repository root.
@@ -102,6 +124,7 @@ The viewer keeps a 7 × 7 region around the center chunk. Move right once to reu
 | B | Color chunks by detail level |
 | Space | Show triangle edges |
 | G | Highlight chunk boundaries in amber |
+| P | Toggle the [double precision](#double-precision) comparison |
 | R | Reset the camera, origin and overlays |
 | F6 | Return to the standard sample |
 

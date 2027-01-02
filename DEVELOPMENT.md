@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 5, Milestone 8 (space-to-surface transitions) is complete.** [Fly from orbit to the coast](README.md#fly-from-space-to-the-surface). Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 6, Milestone 1 (double precision) is complete.** [Compare position precision](README.md#double-precision) in F6. Read [AGENTS.md](AGENTS.md) before making changes.
 
-Press **F9** or run `dotnet run --project samples/Divine.Window -c Release -- --flight`. Use the arrows to steer and **V** to reverse. Phase 5 is complete. No new packages, game changes or migration steps. **Phase 6, Milestone 1 (double precision) awaits approval.**
+Press **P** in F6 or run `dotnet run --project samples/Divine.Window -c Release -- --precision`. No new packages, game changes or migration steps. **Phase 6, Milestone 2 (floating origin) awaits approval.**
 
 ## Repository contents
 
@@ -11,6 +11,8 @@ Press **F9** or run `dotnet run --project samples/Divine.Window -c Release -- --
 | [Divine.Engine.slnx](Divine.Engine.slnx) | Visual Studio and CLI solution |
 | [global.json](global.json) | Stable .NET 10 SDK selection |
 | [Engine project](src/Divine.Engine/Divine.Engine.csproj) | Class library with no package or game dependencies |
+| [World positions](src/Divine.Engine/Astronomy/WorldPosition.cs) and [vectors](src/Divine.Engine/Astronomy/Vector3d.cs) | Double-precision points, displacements and local conversion |
+| [Precision tests](tests/Divine.Engine.Tests/DoublePrecisionTests.cs) | Centimetre offsets, chunk seams, vector arithmetic, range handling and ECS snapshots |
 | [Terrain noise](src/Divine.Engine/Terrain/TerrainNoise.cs) | Immutable seeded value noise with configurable frequency and octave weights |
 | [Noise tests](tests/Divine.Engine.Tests/TerrainNoiseTests.cs) | Reference samples, continuity, bounds, thread safety and validation |
 | [Noise preview](samples/Divine.Window/NoiseDemo.cs) | Parallel field generation, controls and both display modes |
@@ -172,6 +174,9 @@ The benchmark step runs `dotnet run --project benchmarks/Divine.Engine.Benchmark
 The separate desktop step runs the GPU tests and then the built sample under Xvfb with Mesa software OpenGL. The sample check uses the Ubuntu system Python with python3-xlib and a 24-bit X11 display. It samples the triangle and background before and after a resize, then verifies three gem facets, the sunset on both shapes and the return to the original triangle. The 3D check samples visible cube faces, resizes the window, zooms, orbits, resets and switches back to 2D. It also checks light colors, shadow toggling, colored light inside a shadow, movement, reset, material changes and restoration of the sunset on the triangle. The tower check compares full frames for all four instancing and culling combinations. It repeats the instancing comparison in portrait mode with fewer visible towers. The globe check switches to full detail, verifies all three detail colors while zooming and checks the triangle counts before and after a camera reset. See the [CI workflow](.github/workflows/ci.yml) for the exact commands.
 
 ## Verification and limitations
+
+- Phase 6, Milestone 1 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 258 headless tests, 13 OpenGL tests and ECS workload checks. The precision demo rendered terrain and exited cleanly. The [window check](.github/check_window.py) compares terrain at both sites and checks movement and reset.
+- [Double precision](ARCHITECTURE.md#double-precision) preserves small offsets when the caller supplies a nearby reference. The F6 comparison translates the same grid along X. Physics and graphics remain single precision, and floating origin management is future work.
 
 - Phase 5, Milestone 8 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 250 headless tests, 13 OpenGL tests and ECS workload checks. The Windows flight rendered and exited cleanly. At 1344 × 768 the default route submitted 884,736 terrain and water triangles in orbit and 179,712 at the coast. The [window check](.github/check_window.py) exercises travel, daylight, sunset, reversal and reset.
 - [Flight](ARCHITECTURE.md#space-to-surface-transitions) keeps 96 full-resolution patches resident and steers a camera on a small planet. Clearance follows the finest terrain triangles and a conservative wave envelope. It does not provide collision response or planet-scale streaming.

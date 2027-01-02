@@ -401,6 +401,15 @@ def check_input(server, window, process):
     surface = terrain_region()
     if len(set(surface[0::4])) < 32 or surface[0::4] == surface[2::4]:
         raise AssertionError("Expected shaded terrain")
+    tap("p")
+    wait_for(process, lambda: pixel_matches(window, 46, 84, (204, 230, 83))
+             and pixel_matches(window, 505, 84, (86, 183, 255)), "precision marker and readout")
+    wait_for(process, lambda: terrain_region() == surface, "unchanged terrain at 150 billion metres")
+    tap("Right")
+    wait_for(process, lambda: terrain_region() != surface, "move at astronomical distance")
+    tap("r")
+    wait_for(process, lambda: not pixel_matches(window, 46, 84, (204, 230, 83)) and terrain_region() == surface,
+             "precision reset")
     tap("b")
     wait_for(process, lambda: terrain_region() != surface, "terrain level colors")
     levels = terrain_region()
