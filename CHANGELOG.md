@@ -4,6 +4,8 @@
 
 ### Added
 
+- Add [floating origins](README.md#floating-origin) with automatic and manual recentering, a shift counter in F6 and optional rigid-body translation between steps.
+
 - Add [double precision](README.md#double-precision) world positions and vectors, local conversion and a comparison at 150 billion metres in F6. Press **P** or launch with `--precision`.
 
 - Fly from orbit through the atmosphere to the coast and back in [F9](README.md#fly-from-space-to-the-surface). Add a reversible planet camera path and radial queries against the finest spherical terrain triangles.

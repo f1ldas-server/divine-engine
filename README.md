@@ -16,6 +16,31 @@ dotnet test Divine.Engine.slnx --configuration Release --no-build --filter "Cate
 
 On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests** on a desktop with OpenGL 3.3 support. To run just the graphics tests from the command line, use `dotnet test Divine.Engine.slnx -c Release --no-build --filter "TestCategory=GPU"`. The small test windows open and close automatically.
 
+## Floating origin
+
+Open the **F6** terrain viewer or start at the distant site from the engine directory.
+
+```sh
+dotnet run --project samples/Divine.Window -c Release -- --precision
+```
+
+Press **Right** once. The amber marker shows a 64 m local offset. Press **Right** again. At 128 m the marker turns mint, the local focus returns to zero and **SHIFTS** increments. The world position keeps advancing. To check for a jump, move one more chunk and press **O** to recenter without moving the camera. **P** switches sites and **R** resets the view. Each starts a new shift count.
+
+Use one [floating origin](src/Divine.Engine/Astronomy/FloatingOrigin.cs) per local scene. Follow a world-space focus before building the camera and local transforms.
+
+```csharp
+using Divine.Engine.Astronomy;
+
+var site = new WorldPosition(150_000_000_000, 0, 0);
+var origin = new FloatingOrigin(128, site);
+var marker = site + new Vector3d(130, 1, 0);
+var cached = origin.ToLocal(marker);
+if (origin.Follow(site + new Vector3d(128, 0, 0)) is { } shift)
+    cached = shift.Rebase(cached); // (2, 1, 0)
+```
+
+Prefer rebuilding from `origin.ToLocal(marker)` when the world position is available. For a shared local rigid-body scene, apply `world.ShiftOrigin(shift.Displacement.ToVector3())` once between physics steps. See [shift limits and ownership](ARCHITECTURE.md#floating-origin).
+
 ## Double precision
 
 Press **P** in the **F6** terrain viewer or start directly at a distance of 150 billion metres along X.
@@ -125,6 +150,7 @@ The viewer keeps a 7 × 7 region around the center chunk. Move right once to reu
 | Space | Show triangle edges |
 | G | Highlight chunk boundaries in amber |
 | P | Toggle the [double precision](#double-precision) comparison |
+| O | Recenter the [floating origin](#floating-origin) on the current terrain focus |
 | R | Reset the camera, origin and overlays |
 | F6 | Return to the standard sample |
 
