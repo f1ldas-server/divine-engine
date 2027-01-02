@@ -531,12 +531,14 @@ def check_input(server, window, process):
 
     tap("F9")
     wait_for(process, lambda: pixel_matches(window, 46, 40, (255, 213, 104)), "planet flight")
+    # The first frame and reset both show the marker in orbit. Observe movement
+    # first so the next Space press cannot land in the same input update as R.
+    wait_for(process, lambda: not flight_marker(751), "initial flight motion")
     tap("r")
     wait_for(process, lambda: flight_marker(751), "flight at orbit")
     orbit = terrain_region()
     tap("space")
     wait_for(process, lambda: not flight_marker(751), "automatic descent")
-    tap("space")
     for _ in range(26):
         send(X.ButtonPress, 4)
         send(X.ButtonRelease, 4)
