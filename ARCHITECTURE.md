@@ -447,6 +447,18 @@ If a rigid-body scene shares this reference, the host calls [PhysicsWorld.ShiftO
 
 Keep local shifts small and representable in single precision, for example whole-metre chunk offsets. A long jump may exceed float range or erase separation between local bodies. For a distant teleport, rebuild the local scene from world data. The host manages any independent particle systems and external caches.
 
+## Astronomical rendering
+
+[AstronomicalCamera](src/Divine.Engine/Rendering/AstronomicalCamera.cs) uses a world-space eye, forward and up directions, vertical field of view in degrees and framebuffer aspect ratio. It subtracts the eye before projecting a sphere and expresses the result in units of center distance. The angular radius is the arcsine of radius divided by distance. Conservative bounds come from a view-aligned box clipped to the screen. A positive result can include empty corners. The exterior pass skips enclosing bodies and projections too small to represent in the float bounds.
+
+Create [AstronomicalRenderer](src/Divine.Engine.Desktop/Rendering/AstronomicalRenderer.cs) on the graphics thread with depth testing enabled. Supply GLSL 330 functions `vec3 shadeSky(vec3 ray)` and `vec3 shadeSphere(vec3 ray, vec3 normal)` without a version directive. They return RGB using world-space unit vectors. Use the owned `Program` to set material uniforms. Names starting with `astro` are reserved. Dispose the renderer before graphics shutdown.
+
+1. Draw the sky and opaque bodies using the same camera. Each potentially visible body submits a bounded quad. The shader measures the ray's perpendicular distance to the center in body radii and discards misses.
+2. The near intersection distance determines depth. Computing the logarithm of the surface distance on the CPU avoids subtracting nearly equal floats near the surface. The shader adjusts it for the actual ray. Depth uses base-two exponents from −20 to 100 in metres, with space reserved for the sky. Distances beyond the range clamp and surfaces within a depth quantization interval can tie.
+3. Call `FinishBackground()` to clear the depth buffer and retain colour before drawing the local scene. This separate pass assumes local geometry is in front of the astronomical background. It does not blend transparent shells or intersect local meshes with distant bodies.
+
+Use absolute positions for the observer and bodies, including when a local scene uses a floating origin. The [F10 demo](samples/Divine.Window/AstronomyDemo.cs) changes the common translation without changing relative coordinates. The [procedural shader](samples/Divine.Window/AstronomyDemo.Surface.cs) illustrates material and lighting choices for static spheres. The viewer has no orbit integration or automatic handoff to surface meshes.
+
 ## Simulation and presentation
 
 - The simulation owns time and authoritative state. Pause, time acceleration and fixed steps belong to the simulation clock. Camera movement and frame rate must not advance the world.
