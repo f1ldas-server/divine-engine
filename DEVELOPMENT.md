@@ -1,8 +1,8 @@
 # Divine Engine development
 
-**Phase 5, Milestone 7.1 (local water physics) is complete.** [Try the updated ball drop](README.md#local-water-physics). Read [AGENTS.md](AGENTS.md) before making changes.
+**Phase 5, Milestone 8 (space-to-surface transitions) is complete.** [Fly from orbit to the coast](README.md#fly-from-space-to-the-surface). Read [AGENTS.md](AGENTS.md) before making changes.
 
-Press **F8** or run `dotnet run --project samples/Divine.Window -c Release -- --water`. Press **L** then **Space** for the ball drop. No new packages, game changes or migration steps. **Phase 5, Milestone 8 (space-to-surface transitions) awaits approval.**
+Press **F9** or run `dotnet run --project samples/Divine.Window -c Release -- --flight`. Use the arrows to steer and **V** to reverse. Phase 5 is complete. No new packages, game changes or migration steps. **Phase 6, Milestone 1 (double precision) awaits approval.**
 
 ## Repository contents
 
@@ -37,6 +37,9 @@ Press **F8** or run `dotnet run --project samples/Divine.Window -c Release -- --
 | [Water tests](tests/Divine.Engine.Tests/WaterTests.cs) | Validation, repeatability, confinement, impulse exchange and impact |
 | [Water viewer](samples/Divine.Window/WaterDemo.cs) | F8 clock, planet and [local surface](samples/Divine.Window/SplashView.cs) |
 | [Water benchmark](samples/Divine.Window/WaterBenchmark.cs) | Local ocean, impact and GPU timing |
+| [Planet approach](src/Divine.Engine/Rendering/PlanetApproach.cs) | Reversible camera poses with terrain and wave clearance |
+| [Flight viewer](samples/Divine.Window/FlightDemo.cs) | F9 automatic travel, steering, manual control and lighting |
+| [Approach tests](tests/Divine.Engine.Tests/PlanetApproachTests.cs) | Triangle intersections, poles, seams, continuity, clearance and reversal |
 | [Terrain tile](samples/Divine.Window/TerrainTile.cs) | Mesh ownership, detail selection and shadow casters shared by F6 and F7 |
 | [Height map renderer](samples/Divine.Window/HeightMapView.cs) | Texture encoding, grayscale and shaded relief for F4 and F5 |
 | [Sample canvas](samples/Divine.Window/SampleCanvas.cs) | Instanced lines and labels shared by the physics and terrain views |
@@ -170,6 +173,8 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 ## Verification and limitations
 
+- Phase 5, Milestone 8 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 250 headless tests, 13 OpenGL tests and ECS workload checks. The Windows flight rendered and exited cleanly. At 1344 × 768 the default route submitted 884,736 terrain and water triangles in orbit and 179,712 at the coast. The [window check](.github/check_window.py) exercises travel, daylight, sunset, reversal and reset.
+- [Flight](ARCHITECTURE.md#space-to-surface-transitions) keeps 96 full-resolution patches resident and steers a camera on a small planet. Clearance follows the finest terrain triangles and a conservative wave envelope. It does not provide collision response or planet-scale streaming.
 - Phase 5, Milestone 7.1 passed a Windows .NET 10.0.405 Release build with warnings treated as errors, 244 headless tests, 13 OpenGL tests and ECS workload checks. The new [position-based water](ARCHITECTURE.md#position-based-water) replaces the F8 close-up solver. The existing SPH API and planet view remain available. No migration or package changes are required.
 - The [combined benchmark](README.md#local-water-physics) on the i5-13420H and RTX 2050 measured 8.04 ms mean, 7.22 ms median and 12.35 ms p95 at 1280 × 720. It used the same 60 warm-up frames, 300 measured frames, three drops and 1,000 fixed steps as Milestone 7, with up to 1,316 fluid particles and 384 spray tracers. It includes a GPU finish and excludes swaps. Timing varies with machine load.
 - In a matched test with 100 settling steps and a 320 kg, 0.65 m radius sphere released from rest at Y = 2 m, the new ball cleared the floor by 0.45 m. During seconds four to five its peak vertical speed was 0.094 m/s. The solver uses one sphere and a bounded volume. Refinement persists until reset. Spray carries no fluid mass.
@@ -274,7 +279,7 @@ The separate desktop step runs the GPU tests and then the built sample under Xvf
 
 If using a downloaded ZIP, extract the updated archive into a fresh folder and run the [sample](README.md#open-the-sample-window) from the directory containing Divine.Engine.slnx.
 
-The water physics branch starts at `d66efc7` on `main`, the merge of [water](https://github.com/f1ldas-server/divine-engine/pull/40). The Windows checkout matched GitHub before Milestone 7.1 began.
+The flight branch starts at `8171377` on `main`, the merge of [local water physics](https://github.com/f1ldas-server/divine-engine/pull/41). The Windows checkout matched GitHub before Milestone 8 began.
 
 Before resuming, check `git status --short --branch` and `git remote -v`. Confirm that `origin` points to `https://github.com/f1ldas-server/divine-engine.git`. Fetch with `git fetch origin` and inspect `git log --oneline --left-right HEAD...origin/main`.
 

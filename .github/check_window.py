@@ -526,6 +526,34 @@ def check_input(server, window, process):
     wait_for(process, lambda: has_frame(window, 1344, 768), "return from water to the triangle")
     print("Verified sea level, wave motion, local water, particle inspection and stepping.")
 
+    def flight_marker(x):
+        return pixel_matches(window, x, 34, (255, 244, 235))
+
+    tap("F9")
+    wait_for(process, lambda: pixel_matches(window, 46, 40, (255, 213, 104)), "planet flight")
+    tap("r")
+    wait_for(process, lambda: flight_marker(751), "flight at orbit")
+    orbit = terrain_region()
+    tap("space")
+    wait_for(process, lambda: not flight_marker(751), "automatic descent")
+    tap("space")
+    for _ in range(26):
+        send(X.ButtonPress, 4)
+        send(X.ButtonRelease, 4)
+    wait_for(process, lambda: flight_marker(1045) and terrain_region() != orbit, "surface approach")
+    r, g, b = sky_color(155)
+    if not b > g > r:
+        raise AssertionError(f"Expected daylight above the coast, got {r}, {g}, {b}")
+    tap("t")
+    wait_for(process, lambda: sky_color(155)[0] > r + 40, "sunset at the surface")
+    tap("v")
+    wait_for(process, lambda: not flight_marker(1045), "reverse from the surface")
+    tap("r")
+    wait_for(process, lambda: flight_marker(751), "return to orbit")
+    tap("F9")
+    wait_for(process, lambda: has_frame(window, 1344, 768), "return from flight to the triangle")
+    print("Verified orbit, descent, surface daylight and sunset, reversal and flight reset.")
+
     expect_rate("VSync")
     for mode, limit in [("Cap 60", 60), ("Cap 144", 144), ("Uncapped", None), ("VSync", None)]:
         tap("F2")

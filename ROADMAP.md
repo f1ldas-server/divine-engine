@@ -79,7 +79,13 @@ Complete one approved milestone at a time. Stop for approval before moving on.
 | 6 | [Atmospheres](README.md#planetary-atmospheres) | Complete |
 | 7 | [Water](README.md#water) | Complete |
 | 7.1 | [Local water physics](README.md#local-water-physics) | Complete |
-| 8 | Space-to-surface transitions | Awaiting approval |
+| 8 | [Space-to-surface transitions](README.md#fly-from-space-to-the-surface) | Complete |
+
+## Phase 6 - Astronomical systems
+
+| Milestone | Work | Status |
+| --- | --- | --- |
+| 1 | Double precision | Awaiting approval |
 
 ## Engine phases
 
