@@ -427,6 +427,14 @@ The [F9 viewer](samples/Divine.Window/FlightDemo.cs) reuses the [planet renderer
 
 Flight uses presentation time and limits movement after a stall to 100 ms per update. Changing views or losing focus resets elapsed time. The radial guard is for camera placement only. The sample keeps all 96 patches resident on a 100 m reference sphere. It has no ground contact dynamics, terrain streaming or astronomical coordinate system. F7 and F8 retain their own camera controls and detail selection.
 
+## Double precision
+
+[WorldPosition](src/Divine.Engine/Astronomy/WorldPosition.cs) represents a point in metres. Subtract two points to get a [Vector3d](src/Divine.Engine/Astronomy/Vector3d.cs) displacement. Adding a displacement to a point yields another point. Both are immutable value types with finite components, exact equality and a zero default. Register them like other components to preserve the doubles in ECS snapshots.
+
+Use `point.ToLocal(reference)` at a single-precision boundary. It subtracts first and rounds once per component. Choose a nearby reference shared by all inputs to the local operation. Conversion throws `OverflowException` if rounding produces infinity. Nonfinite components, including vector arithmetic overflow, are rejected with `ArgumentOutOfRangeException`. Scalar results follow double arithmetic. Normalization rescales before measuring length and rejects zero.
+
+At 150 billion metres, adjacent doubles along X are about 0.031 mm apart. A 10 mm step is approximately 10.010 mm after adding it to that coordinate. Subtraction cannot recover detail already lost in storage. The [terrain viewer](samples/Divine.Window/TerrainDemo.cs) places the same chunk grid at either site and uses the center chunk midpoint on the base plane as its reference. Noise sampling stays in grid coordinates. There is no automatic world shift or change to physics, shaders or the F9 planet.
+
 ## Simulation and presentation
 
 - The simulation owns time and authoritative state. Pause, time acceleration and fixed steps belong to the simulation clock. Camera movement and frame rate must not advance the world.

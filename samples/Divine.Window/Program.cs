@@ -23,14 +23,14 @@ void Start(EngineLogger logger)
     using var physics = new PhysicsDemo(app);
     var noise = new NoiseDemo(app);
     var chunks = new ChunkDemo(app);
-    var terrain = new TerrainDemo(app);
+    var terrain = new TerrainDemo(app, args.Contains("--precision"));
     var sphere = new SphereDemo(app);
     var water = new WaterDemo(app, args.Contains("--splash"));
     var flight = new FlightDemo(app);
     var view = args.Contains("--flight") ? SampleView.Flight
         : args.Contains("--water") || args.Contains("--splash") ? SampleView.Water
         : args.Contains("--sphere") ? SampleView.Sphere
-        : args.Contains("--terrain") ? SampleView.Terrain
+        : args.Contains("--terrain") || args.Contains("--precision") ? SampleView.Terrain
         : args.Contains("--chunks") ? SampleView.Chunks
         : args.Contains("--noise") ? SampleView.Noise
         : args.Contains("--physics") ? SampleView.Physics : SampleView.Standard;

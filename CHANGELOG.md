@@ -4,6 +4,8 @@
 
 ### Added
 
+- Add [double precision](README.md#double-precision) world positions and vectors, local conversion and a comparison at 150 billion metres in F6. Press **P** or launch with `--precision`.
+
 - Fly from orbit through the atmosphere to the coast and back in [F9](README.md#fly-from-space-to-the-surface). Add a reversible planet camera path and radial queries against the finest spherical terrain triangles.
 
 - Improve [local water physics](README.md#local-water-physics) with position-based density constraints, impact refinement, displacement buoyancy, drag, spray, foam and ripples. The F8 ball now drops from rest. Existing SPH callers remain compatible.

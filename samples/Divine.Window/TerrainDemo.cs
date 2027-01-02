@@ -1,12 +1,16 @@
 using System.Numerics;
+using Divine.Engine.Astronomy;
 using Divine.Engine.Desktop;
 using Divine.Engine.Desktop.Rendering;
 using Divine.Engine.Input;
 using Divine.Engine.Rendering;
 using Divine.Engine.Terrain;
 
-internal sealed class TerrainDemo(WindowApplication window) : IDisposable
+internal sealed class TerrainDemo(WindowApplication window, bool precision = false) : IDisposable
 {
+    private static readonly WorldPosition DistantSite = new(150_000_000_000, 0, 0);
+    private bool _distant = precision, _placedDistant;
+    private WorldPosition _reference;
     private const int Cells = 64, Radius = 3;
     private const float HeightScale = 72, InitialYaw = 0.35f, InitialPitch = 0.32f, InitialDistance = 117;
     private readonly TerrainChunkWindow _chunks = new(
@@ -33,6 +37,7 @@ internal sealed class TerrainDemo(WindowApplication window) : IDisposable
         if (keys.WasPressed(Key.G)) _grid = !_grid;
         if (keys.WasPressed(Key.D)) _full = !_full;
         if (keys.WasPressed(Key.B)) _levels = !_levels;
+        if (keys.WasPressed(Key.P)) _distant = !_distant;
         if (keys.WasPressed(Key.Right)) _center = _center with { X = _center.X + 1 };
         if (keys.WasPressed(Key.Left)) _center = _center with { X = _center.X - 1 };
         if (keys.WasPressed(Key.Down)) _center = _center with { Z = _center.Z + 1 };
@@ -47,7 +52,7 @@ internal sealed class TerrainDemo(WindowApplication window) : IDisposable
             _yaw = InitialYaw;
             _pitch = InitialPitch;
             _distance = InitialDistance;
-            _wire = _grid = _full = _levels = false;
+            _wire = _grid = _full = _levels = _distant = false;
             foreach (var tile in _meshes.Values)
                 tile.Previous = -1;
         }
@@ -67,13 +72,22 @@ internal sealed class TerrainDemo(WindowApplication window) : IDisposable
             _meshes.Add(key, new TerrainTile(window, surface, Selector));
         }
 
-        // Translate only by small whole cell offsets, keeping the center chunk around the origin.
         _casters = new ShadowCaster[_meshes.Count];
-        foreach (var (key, tile) in _meshes)
+    }
+
+    private void PlaceTerrain()
+    {
+        var site = _distant ? DistantSite : default;
+        WorldPosition Corner(ChunkCoordinate key)
         {
-            tile.Model = Matrix4x4.CreateTranslation(
-                (key.X - _center.X) * Cells - Cells / 2, 0, (key.Z - _center.Z) * Cells - Cells / 2);
+            var chunk = _chunks.Chunks[key];
+            return site + new Vector3d(chunk.OriginX, 0, chunk.OriginZ);
         }
+
+        double half = _chunks.Chunks[_center].Grid.ChunkSize / 2;
+        _reference = Corner(_center) + new Vector3d(half, 0, half);
+        foreach (var (key, tile) in _meshes)
+            tile.Model = Matrix4x4.CreateTranslation(Corner(key).ToLocal(_reference));
     }
 
     private void SelectLevels(Matrix4x4 vp, int width, int height)
@@ -100,8 +114,13 @@ internal sealed class TerrainDemo(WindowApplication window) : IDisposable
             new(new Vector3(-1, -1, 0), default), new(new Vector3(3, -1, 0), default),
             new(new Vector3(-1, 3, 0), default)
         ], [0, 1, 2]);
-        if (_chunks.Center != _center)
-            RefreshTerrain();
+        if (_chunks.Center != _center || _placedDistant != _distant)
+        {
+            if (_chunks.Center != _center)
+                RefreshTerrain();
+            PlaceTerrain();
+            _placedDistant = _distant;
+        }
 
         var chunk = _chunks.Chunks[_center];
         var target = new Vector3(0, (float)chunk[Cells / 2, Cells / 2] * HeightScale + 4, 0);
@@ -150,6 +169,18 @@ internal sealed class TerrainDemo(WindowApplication window) : IDisposable
         _canvas.Text(710, 25, $"MID {counts[1]}", 0xFFB756);
         _canvas.Text(815, 25, $"LOW {counts[2]}", 0xBC97FF);
         _canvas.Text(945, 25, $"{triangles} OF {full} TRIS", white);
+        if (_distant)
+        {
+            var step = _reference + new Vector3d(0.01, 0, 0);
+            float early = (float)step.X - (float)_reference.X;
+            float local = step.ToLocal(_reference).X;
+            _canvas.Stroke(new(40, 74), new(920, 74), 0x101D2C, 40);
+            _canvas.Stroke(new(40, 74), new(48, 74), mint, 40);
+            _canvas.Text(66, 67, $"X {_reference.X:F0} M   STEP 10 MM", white);
+            _canvas.Text(480, 67, $"FLOAT {early * 1000:F0} MM", 0xFFB756);
+            _canvas.Text(680, 67, $"DOUBLE {local * 1000:F0} MM", mint);
+        }
+        _canvas.Text(40, 647, "P PRECISION", _distant ? mint : muted);
         _canvas.Text(40, 683, "DRAG ORBIT", muted);
         _canvas.Text(192, 683, "WHEEL ZOOM", muted);
         _canvas.Text(338, 683, "ARROWS MOVE", muted);
