@@ -26,13 +26,15 @@ void Start(EngineLogger logger)
     var terrain = new TerrainDemo(app);
     var sphere = new SphereDemo(app);
     var water = new WaterDemo(app, args.Contains("--splash"));
-    var view = args.Contains("--water") || args.Contains("--splash") ? SampleView.Water
+    var flight = new FlightDemo(app);
+    var view = args.Contains("--flight") ? SampleView.Flight
+        : args.Contains("--water") || args.Contains("--splash") ? SampleView.Water
         : args.Contains("--sphere") ? SampleView.Sphere
         : args.Contains("--terrain") ? SampleView.Terrain
         : args.Contains("--chunks") ? SampleView.Chunks
         : args.Contains("--noise") ? SampleView.Noise
         : args.Contains("--physics") ? SampleView.Physics : SampleView.Standard;
-    app.DepthTestingEnabled = view is SampleView.Terrain or SampleView.Sphere or SampleView.Water;
+    app.DepthTestingEnabled = view is SampleView.Terrain or SampleView.Sphere or SampleView.Water or SampleView.Flight;
     var cursors = WindowApplication.AvailableCursors;
     int selected = 0;
     float scroll = 0;
@@ -51,7 +53,8 @@ void Start(EngineLogger logger)
         }
 
         var keys = input.Keyboard;
-        var requested = keys.WasPressed(Key.F8) ? SampleView.Water
+        var requested = keys.WasPressed(Key.F9) ? SampleView.Flight
+            : keys.WasPressed(Key.F8) ? SampleView.Water
             : keys.WasPressed(Key.F7) ? SampleView.Sphere
             : keys.WasPressed(Key.F6) ? SampleView.Terrain
             : keys.WasPressed(Key.F5) ? SampleView.Chunks
@@ -60,13 +63,19 @@ void Start(EngineLogger logger)
         if (input.IsFocused && requested != SampleView.Standard)
         {
             view = view == requested ? SampleView.Standard : requested;
-            app.DepthTestingEnabled = view is SampleView.Terrain or SampleView.Sphere or SampleView.Water ||
+            app.DepthTestingEnabled = view is SampleView.Terrain or SampleView.Sphere or SampleView.Water or SampleView.Flight ||
                 (view == SampleView.Standard && renderer.Camera.Active);
             app.DrawCounts = app.InstanceCounts = app.TriangleCounts = null;
             app.SetCursorCaptured(false);
             app.Cursor = WindowCursor.Pointer;
             physics.ResetClock();
             water.ResetClock();
+            flight.ResetClock();
+        }
+        if (view == SampleView.Flight)
+        {
+            flight.Update(input);
+            return;
         }
         if (view == SampleView.Water)
         {
@@ -137,7 +146,9 @@ void Start(EngineLogger logger)
     app.GraphicsInitialized += renderer.Initialize;
     app.Rendering += (width, height) =>
     {
-        if (view == SampleView.Water)
+        if (view == SampleView.Flight)
+            flight.Draw(width, height);
+        else if (view == SampleView.Water)
             water.Draw(width, height);
         else if (view == SampleView.Sphere)
             sphere.Draw(width, height);
@@ -152,6 +163,7 @@ void Start(EngineLogger logger)
         else
             renderer.Draw(width, height);
     };
+    app.GraphicsShutdown += flight.Dispose;
     app.GraphicsShutdown += water.Dispose;
     app.GraphicsShutdown += sphere.Dispose;
     app.GraphicsShutdown += terrain.Dispose;
@@ -164,4 +176,4 @@ void Start(EngineLogger logger)
         settings.Save(store, app.FrameRateLimit, logger);
 }
 
-internal enum SampleView { Standard, Physics, Noise, Chunks, Terrain, Sphere, Water }
+internal enum SampleView { Standard, Physics, Noise, Chunks, Terrain, Sphere, Water, Flight }

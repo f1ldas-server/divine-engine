@@ -10,6 +10,7 @@ internal sealed class SphereDemo(WindowApplication window) : IDisposable
     private const int InitialSeed = 42, Patches = 4;
     private const float Radius = 100, Relief = 6, InitialYaw = 0.53f, InitialPitch = 0.22f, InitialDistance = 366;
     private static readonly LodSelector Selector = new([145, 80]);
+    private static readonly LodSelector Finest = new([]);
     private static readonly Vector3 Day = Vector3.Normalize(new Vector3(-0.52f, 0.75f, 0.58f));
     private static readonly Vector3 Home = Radial(InitialYaw, InitialPitch);
     private static readonly Vector3 East = Vector3.Normalize(Day - Home * Vector3.Dot(Home, Day));
@@ -26,7 +27,10 @@ internal sealed class SphereDemo(WindowApplication window) : IDisposable
     private float _altitude = 7;
     private int _time;
     private int _shadowTime = -1;
-    private SphericalTerrain? _terrain;
+    public SphericalTerrain Terrain { get; private set; } = CreateTerrain(InitialSeed, Relief);
+    public string SunName => Times[_time];
+    public void CycleSun() => _time = (_time + 1) % Suns.Length;
+    public void ResetSun() => _time = 0;
     private SampleCanvas? _canvas;
     private ShaderProgram? _program;
     private ShadowMap? _shadows;
@@ -43,7 +47,7 @@ internal sealed class SphereDemo(WindowApplication window) : IDisposable
         var keys = input.Keyboard;
         if (keys.WasPressed(Key.A)) _air = !_air;
         if (keys.WasPressed(Key.H)) _horizon = !_horizon;
-        if (keys.WasPressed(Key.T)) _time = (_time + 1) % Suns.Length;
+        if (keys.WasPressed(Key.T)) CycleSun();
         if (keys.WasPressed(Key.G)) _grid = !_grid;
         if (keys.WasPressed(Key.B)) _faces = !_faces;
         if (keys.WasPressed(Key.D)) _full = !_full;
@@ -73,22 +77,24 @@ internal sealed class SphereDemo(WindowApplication window) : IDisposable
         }
     }
 
-    private void Build(float heightScale)
+    private static SphericalTerrain CreateTerrain(int seed, float heightScale) =>
+        new(new TerrainNoise(seed, frequency: 0.042, octaves: 7, persistence: 0.56),
+            Radius, heightScale, cellsPerPatch: 48, patchesPerSide: Patches);
+
+    private void Build(LodSelector selector)
     {
         foreach (var tile in _tiles)
             tile.Dispose();
         _tiles.Clear();
-        var noise = new TerrainNoise(_seed, frequency: 0.042, octaves: 7, persistence: 0.56);
-        _terrain = new SphericalTerrain(noise, Radius, heightScale, cellsPerPatch: 48, patchesPerSide: Patches);
         foreach (var face in Enum.GetValues<CubeFace>())
         for (int y = 0; y < Patches; y++)
         for (int x = 0; x < Patches; x++)
-            _tiles.Add(new TerrainTile(window, _terrain.Generate(face, x, y), Selector));
+            _tiles.Add(new TerrainTile(window, Terrain.Generate(face, x, y), selector));
     }
 
     public void Draw(int width, int height) => DrawScene(width, height, 0, 0);
 
-    public void DrawScene(int width, int height, float seaRadius, float seconds)
+    public void DrawScene(int width, int height, float seaRadius, float seconds, PlanetView? flight = null)
     {
         _canvas ??= new SampleCanvas(window);
         _program ??= window.CreateShaderProgram(Vertex, Fragment);
@@ -101,22 +107,36 @@ internal sealed class SphereDemo(WindowApplication window) : IDisposable
             new(new Vector3(-1, 3, 0), default)
         ], [0, 1, 2]);
         float heightScale = _smooth ? 0 : Relief;
-        if (_terrain?.Noise.Seed != _seed || _terrain.HeightScale != heightScale)
-            Build(heightScale);
+        var selector = flight.HasValue ? Finest : Selector;
+        if (Terrain.Noise.Seed != _seed || Terrain.HeightScale != heightScale)
+        {
+            Terrain = CreateTerrain(_seed, heightScale);
+            Build(selector);
+        }
+        else if (_tiles.Count == 0 || _tiles[0].Group.Count != selector.LevelCount)
+            Build(selector);
 
+        var camera = _camera;
         var radial = Radial(_yaw, _pitch);
         var eye = (_horizon ? Radius + _altitude : _distance) * radial;
-        if (_horizon)
+        if (flight is PlanetView view)
+        {
+            eye = view.Position;
+            float field = 44 + 12 / (1 + view.Clearance / 5);
+            camera = new PerspectiveCamera(field, Math.Clamp(view.Clearance * 0.08f, 0.025f, 1), 850);
+            camera.LookAt(eye, eye + view.Forward, view.Up);
+        }
+        else if (_horizon)
         {
             var north = Radial(_yaw, _pitch + MathF.PI / 2);
             var west = new Vector3(-MathF.Cos(_yaw), 0, MathF.Sin(_yaw));
             var forward = Vector3.Normalize(north + 1.6f * west) - 0.29f * radial;
-            _camera.LookAt(eye, eye + forward, radial);
+            camera.LookAt(eye, eye + forward, radial);
         }
         else
-            _camera.LookAt(eye, Vector3.Zero, Vector3.UnitY);
+            camera.LookAt(eye, Vector3.Zero, Vector3.UnitY);
         float aspect = (float)width / height;
-        var vp = _camera.GetViewProjection(aspect);
+        var vp = camera.GetViewProjection(aspect);
         bool dirty = _shadowTime != _time;
         for (int i = 0; i < _tiles.Count; i++)
             dirty |= _tiles[i].Select(vp, width, height, _full, ref _casters[i]);
@@ -139,6 +159,7 @@ internal sealed class SphereDemo(WindowApplication window) : IDisposable
         _program.SetFloat("grid", _grid ? 1 : 0);
         _program.SetFloat("sky", 0);
         _program.SetFloat("seconds", seconds);
+        _program.SetFloat("flight", flight.HasValue ? 1 : 0);
         _program.SetFloat("sea", 0);
         int triangles = 0, full = 0;
         foreach (var tile in _tiles)
@@ -154,10 +175,14 @@ internal sealed class SphereDemo(WindowApplication window) : IDisposable
         if (seaRadius > 0)
         {
             _program.SetFloat("sea", seaRadius);
-            // Terrain bounds can be submerged and outside the frustum while water is visible.
+            // Allow radial reprojection plus wave displacement before culling ocean patches.
+            var margin = new Vector3(heightScale + Math.Abs(seaRadius - Radius) + OceanShader.MaxDisplacement);
             foreach (var tile in _tiles)
             {
                 var mesh = tile.Group[Math.Max(0, tile.VisibleLevel)];
+                if (flight.HasValue && !new BoundingBox(mesh.Bounds.Min - margin, mesh.Bounds.Max + margin)
+                    .IntersectsFrustum(vp))
+                    continue;
                 mesh.Draw();
                 triangles += mesh.TriangleCount;
                 full += tile.Group[0].TriangleCount;
@@ -237,7 +262,7 @@ internal sealed class SphereDemo(WindowApplication window) : IDisposable
     private static readonly string Fragment = "#version 330 core\n" + ShadowMap.FragmentSource + "\n"
         + Lighting.FragmentSource + "\n" + AtmosphereMap.FragmentSource + "\n" + OceanShader.FragmentSource + "\n" + """
         in float depth;
-        uniform float sea, seconds;
+        uniform float sea, seconds, flight;
         in vec3 world, n, sight;
         in vec2 uv;
         uniform vec3 eye;
@@ -294,11 +319,15 @@ internal sealed class SphereDemo(WindowApplication window) : IDisposable
 
             vec3 radial = normalize(world);
             vec3 normal = normalize(n);
+            float detail = flight * (1.0 - smoothstep(3.0, 24.0, length(sight)));
             if (sea > 0.0) {
                 normal = divineRipples(world, normal, seconds);
+                if (detail > 0.0)
+                    normal = normalize(mix(normal, divineRipples(world * 3.1, normal, seconds * 1.65), detail));
                 vec3 light = divineLight(world, normal);
                 vec3 skyLight = vec3(0.28, 0.58, 0.96) * light;
                 float shore = (1.0 - smoothstep(0.0, 0.14, depth)) * 0.75;
+                shore *= 1.0 - detail * 0.75 * grain(world * 16.0 + vec3(0.38,0,0.22) * seconds);
                 vec3 water = divineWater(normal, -ray, sun, light, skyLight, depth, shore);
                 if (air > 0.5)
                     water = divineAtmosphere(eye, ray, length(sight), sun, power, water);
@@ -309,6 +338,12 @@ internal sealed class SphereDemo(WindowApplication window) : IDisposable
             float slope = 1.0 - dot(normal, radial);
             float rock = grain(radial * 134.0) * 0.58 + grain(radial * 319.0) * 0.28
                        + grain(radial * 683.0) * 0.14;
+            if (detail > 0.0) {
+                float grit = grain(world * 18.0) * 0.65 + grain(world * 45.0) * 0.35;
+                rock += (grit - 0.5) * detail;
+                vec3 rough = vec3(grain(world * 12.0), grit, grain(world * 26.0)) - 0.5;
+                normal = normalize(normal + 0.45 * detail * rough);
+            }
             float h = height + (rock - 0.5) * 0.19;
             vec3 base = mix(vec3(0.085, 0.125, 0.175), vec3(0.58, 0.245, 0.11), smoothstep(-0.45, -0.13, h));
             base = mix(base, vec3(0.88, 0.49, 0.22), smoothstep(-0.12, 0.08, h));

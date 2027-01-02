@@ -79,6 +79,39 @@ public sealed class SphericalTerrain
         return radial * SurfaceRadius(radial);
     }
 
+    /// <summary>Radial distance to the finest generated triangle, including across patch and face seams.</summary>
+    public float GetMeshRadius(Vector3 direction)
+    {
+        var d = Unit(direction);
+        var a = Vector3.Abs(d);
+        float major = Math.Max(a.X, Math.Max(a.Y, a.Z));
+        // Invert GetDirection on the dominant face. Either adjacent face works on a tie.
+        (CubeFace face, float u, float v) = major == a.X
+            ? d.X > 0 ? (CubeFace.PositiveX, -d.Z, -d.Y) : (CubeFace.NegativeX, d.Z, -d.Y)
+            : major == a.Y
+                ? d.Y > 0 ? (CubeFace.PositiveY, d.X, d.Z) : (CubeFace.NegativeY, d.X, -d.Z)
+                : d.Z > 0 ? (CubeFace.PositiveZ, d.X, -d.Y) : (CubeFace.NegativeZ, -d.X, -d.Y);
+        int n = CellsPerFace;
+        float x = (1 + u / major) * (0.5f * n), y = (1 + v / major) * (0.5f * n);
+        int i = Math.Min((int)x, n - 1), j = Math.Min((int)y, n - 1);
+        float s = x - i, t = y - j;
+
+        // GridIndices splits along the (0,1)-(1,0) diagonal. Reciprocal depth
+        // is linear in projected cube coordinates, even on a sloping triangle.
+        double InverseDepth(int column, int row)
+        {
+            var unit = Unit(GetDirection(face, column, row));
+            var abs = Vector3.Abs(unit);
+            return 1.0 / (SurfaceRadius(unit) * (double)Math.Max(abs.X, Math.Max(abs.Y, abs.Z)));
+        }
+
+        double depth = s + t <= 1
+            ? (1 - s - t) * InverseDepth(i, j) + s * InverseDepth(i + 1, j) + t * InverseDepth(i, j + 1)
+            : (s + t - 1) * InverseDepth(i + 1, j + 1) + (1 - s) * InverseDepth(i, j + 1)
+                + (1 - t) * InverseDepth(i + 1, j);
+        return (float)(1 / (major * depth));
+    }
+
     private static Vector3 Unit(Vector3 direction)
     {
         float scale = Math.Max(Math.Abs(direction.X), Math.Max(Math.Abs(direction.Y), Math.Abs(direction.Z)));

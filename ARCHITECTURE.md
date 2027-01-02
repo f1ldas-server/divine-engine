@@ -417,6 +417,16 @@ Advance the rigid world first. The solver estimates buoyancy from the spherical 
 
 [FluidSpray](src/Divine.Engine.Physics/FluidSpray.cs) tracks decaying foam and emits bounded, massless droplets from rising water. [RippleField](samples/Divine.Window/RippleField.cs) propagates local vertical flow beyond the box with a damped 2D wave equation. The [renderer](samples/Divine.Window/SplashView.cs) blends weighted upper particle heights, foam and ripples into the surrounding ocean through a 96 × 96 texture. The distant waves do not drive the local solver. The box is independent of the planet and its boundaries can reflect waves. The sample switches views directly.
 
+## Space-to-surface transitions
+
+[PlanetApproach](src/Divine.Engine/Rendering/PlanetApproach.cs) samples a planet-local camera pose at progress 0 through 1 without owning a clock. The destination and projected tangent heading define a great circle. The camera transports its frame along that arc, preserving orientation at the poles. The path eases at both ends, reduces radial clearance geometrically and tilts from the center toward the horizon. Reversing progress with the same inputs retraces the path.
+
+[GetMeshRadius](src/Divine.Engine/Terrain/SphericalTerrain.cs) inverts the cube projection, locates the finest cell and selects the same diagonal used by [TerrainMesh](src/Divine.Engine/Terrain/TerrainMesh.cs). Interpolating reciprocal depth on that triangle gives the rendered radial distance without constructing the patch. The continuous noise sample can differ between vertices. Supply a water envelope that includes the maximum crest. The [ocean shader](src/Divine.Engine.Desktop/Rendering/OceanShader.cs) bounds displacement by 0.20 m for its current amplitudes.
+
+The [F9 viewer](samples/Divine.Window/FlightDemo.cs) reuses the [planet renderer](samples/Divine.Window/SphereDemo.cs) with one fixed, full-resolution mesh per patch. Keeping the same triangles prevents visible geometry changes and keeps the clearance calculation consistent. Frustum tests include a separate margin for displaced water. The lens widens and the near plane moves closer during descent. Fine rock and wave detail fades in near the eye. The sample rotates the route when steering so reversing starts from the new location.
+
+Flight uses presentation time and limits movement after a stall to 100 ms per update. Changing views or losing focus resets elapsed time. The radial guard is for camera placement only. The sample keeps all 96 patches resident on a 100 m reference sphere. It has no ground contact dynamics, terrain streaming or astronomical coordinate system. F7 and F8 retain their own camera controls and detail selection.
+
 ## Simulation and presentation
 
 - The simulation owns time and authoritative state. Pause, time acceleration and fixed steps belong to the simulation clock. Camera movement and frame rate must not advance the world.

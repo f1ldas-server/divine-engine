@@ -3,6 +3,9 @@ namespace Divine.Engine.Desktop.Rendering;
 /// <summary>GLSL 330 helpers for a radial or planar ocean. Supply world positions in meters and time in seconds.</summary>
 public static class OceanShader
 {
+    /// <summary>Conservative length bound for the sum of the four wave offsets.</summary>
+    public const float MaxDisplacement = 0.20f;
+
     /// <summary>Four deep-water waves. Use the same undisplaced point and unit up on both sides of a patch edge.</summary>
     public const string VertexSource = """
         void divineWave(vec3 p, vec3 up, float t, vec3 direction, float k, float amplitude,
