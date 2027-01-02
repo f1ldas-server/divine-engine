@@ -584,6 +584,28 @@ def check_input(server, window, process):
     wait_for(process, lambda: has_frame(window, 1344, 768), "return from flight to the triangle")
     print("Verified orbit, descent, surface daylight and sunset, reversal and flight reset.")
 
+    tap("F10")
+    wait_for(process, lambda: pixel_matches(window, 46, 40, (255, 213, 104)), "astronomical rendering")
+    system = terrain_region()
+    tap("t")
+    wait_for(process, lambda: pixel_matches(window, 46, 40, (86, 183, 255)), "translated system")
+    if terrain_region() != system:
+        raise AssertionError("A common translation changed the rendered system")
+    tap("2")
+    wait_for(process, lambda: min(window.get_image(477, 334, 4, 4, X.ZPixmap, 0xFFFFFF).data[0::4]) > 200,
+             "star above the horizon")
+    tap("3")
+    wait_for(process, lambda: min(sky_color(260)) > 130 and max(sky_color(380)) < 30,
+             "bright crescent and dark foreground moon")
+    scroll_wheel(3)
+    wait_for(process, lambda: max(sky_color(260)) < 30, "zoom into the eclipse")
+    tap("r")
+    wait_for(process, lambda: pixel_matches(window, 46, 40, (255, 213, 104)) and terrain_region() == system,
+             "astronomical view reset")
+    tap("F10")
+    wait_for(process, lambda: has_frame(window, 1344, 768), "return from astronomy to the triangle")
+    print("Verified astronomical translation, horizon, eclipse, zoom and reset.")
+
     expect_rate("VSync")
     for mode, limit in [("Cap 60", 60), ("Cap 144", 144), ("Uncapped", None), ("VSync", None)]:
         tap("F2")

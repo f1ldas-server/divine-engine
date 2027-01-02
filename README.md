@@ -16,6 +16,41 @@ dotnet test Divine.Engine.slnx --configuration Release --no-build --filter "Cate
 
 On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests** on a desktop with OpenGL 3.3 support. To run just the graphics tests from the command line, use `dotnet test Divine.Engine.slnx -c Release --no-build --filter "TestCategory=GPU"`. The small test windows open and close automatically.
 
+## Astronomical rendering
+
+Press **F10** in the sample or run this command from the engine directory.
+
+```sh
+dotnet run --project samples/Divine.Window -c Release -- --astronomy
+```
+
+The [viewer](samples/Divine.Window/AstronomyDemo.cs) places a fictional planet with a 6,371 km radius 150 million km from a star. The moon has a 1,280 km radius. The bodies stay fixed as you change the camera. Clouds, terrain colours, night lights and the atmospheric glow are procedural shading. Altitude is the distance above the planet's spherical surface.
+
+| Control | Action |
+| --- | --- |
+| 1 | Frame the planet and moon |
+| 2 | Look across the horizon from about 400 km up |
+| 3 | See the moon cover part of the star |
+| Left drag and mouse wheel | Look around and zoom |
+| T | Translate the observer and all three bodies a trillion kilometres per axis. The scene should stay identical |
+| R | Restore the starting view and position |
+| F10 | Return to the standard sample |
+
+Use the [astronomical camera](src/Divine.Engine/Rendering/AstronomicalCamera.cs) without a graphics context to measure a body's angular radius in radians.
+
+```csharp
+using System;
+using Divine.Engine.Astronomy;
+using Divine.Engine.Rendering;
+
+var eye = new WorldPosition(150_000_000_000, 0, 0);
+var camera = new AstronomicalCamera(eye, new(-1, 0, 0), new(0, 1, 0), 40, 16.0 / 9);
+if (camera.TryProject(default, 696_000_000, out var star))
+    Console.WriteLine(star.AngularRadius);
+```
+
+For drawing, see the [background pass](ARCHITECTURE.md#astronomical-rendering) and the [sample shading functions](samples/Divine.Window/AstronomyDemo.Surface.cs). Use the separate [F9 flight](#fly-from-space-to-the-surface) for travel down to a terrain mesh.
+
 ## Floating origin
 
 Open the **F6** terrain viewer or start at the distant site from the engine directory.
@@ -743,7 +778,7 @@ dotnet run --project samples/Divine.Window --configuration Release
 
 In Visual Studio, right-click **Divine.Window** in Solution Explorer, choose **Set as Startup Project**, then press **Ctrl+F5**.
 
-Press **F3** to [inspect physics](#inspect-physics), **F4** to [preview terrain noise](#preview-terrain-noise), **F5** to [explore terrain chunks](#explore-terrain-chunks), **F6** to [view terrain meshes](#view-terrain-meshes), **F7** to [explore spherical terrain](#explore-spherical-terrain), **F8** for [water](#water) or **F9** to [fly to the surface](#fly-from-space-to-the-surface). Press the same key again to return.
+Press **F3** to [inspect physics](#inspect-physics), **F4** to [preview terrain noise](#preview-terrain-noise), **F5** to [explore terrain chunks](#explore-terrain-chunks), **F6** to [view terrain meshes](#view-terrain-meshes), **F7** to [explore spherical terrain](#explore-spherical-terrain), **F8** for [water](#water), **F9** to [fly to the surface](#fly-from-space-to-the-surface) or **F10** for [astronomical rendering](#astronomical-rendering). Press the same key again to return.
 
 The [sample](samples/Divine.Window/Program.cs) opens by default in a resizable **Divine Engine** window with a 1280 × 720 client area. Look for a triangle with a cyan tip and blue and pink corners on a dark navy background. Resize the window from landscape to portrait. The triangle should keep its shape. Press **M** to see a faceted blue and purple gem. Press **T** to toggle the sunset texture. Press **M** again to restore the triangle with the same texture setting. Minimize and restore the window, then use the title bar's close button. The process should exit cleanly.
 

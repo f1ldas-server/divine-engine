@@ -4,6 +4,8 @@
 
 ### Added
 
+- Render distant spheres with [camera-relative projection and logarithmic depth](README.md#astronomical-rendering). F10 shows a planet and moon, a low horizon and a partial eclipse.
+
 - Add [floating origins](README.md#floating-origin) with automatic and manual recentering, a shift counter in F6 and optional rigid-body translation between steps.
 
 - Add [double precision](README.md#double-precision) world positions and vectors, local conversion and a comparison at 150 billion metres in F6. Press **P** or launch with `--precision`.
