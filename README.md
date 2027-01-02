@@ -16,6 +16,22 @@ dotnet test Divine.Engine.slnx --configuration Release --no-build --filter "Cate
 
 On Windows, open [Divine.Engine.slnx](Divine.Engine.slnx) in Visual Studio 2026 with .NET 10 installed. Use **Build → Build Solution**, then **Test → Run All Tests** on a desktop with OpenGL 3.3 support. To run just the graphics tests from the command line, use `dotnet test Divine.Engine.slnx -c Release --no-build --filter "TestCategory=GPU"`. The small test windows open and close automatically.
 
+## Orbits
+
+[KeplerOrbit](src/Divine.Engine/Astronomy/KeplerOrbit.cs) returns displacement and velocity relative to a focus at any signed time since closest approach. Use consistent units throughout. This example uses metres and seconds.
+
+```csharp
+using Divine.Engine.Astronomy;
+
+var orbit = new KeplerOrbit(20_000_000, 0.1, 27_000, new(1, 0, 0), new(0, 1, 0));
+var planet = new WorldPosition(150_000_000_000, 0, 0);
+var state = orbit.Sample(6_750);
+WorldPosition moon = planet + state.Offset;
+Vector3d relativeMetresPerSecond = state.Velocity;
+```
+
+The first vector points from the focus toward closest approach. The second gives the orbital normal by the right-hand rule. For a moving planet, sample both orbits at the same time and add the parent's velocity to the moon's relative velocity. The caller supplies the period. Circular and elliptical paths are supported for eccentricity from zero up to but excluding one.
+
 ## Astronomical rendering
 
 Press **F10** in the sample or run this command from the engine directory.
@@ -24,7 +40,7 @@ Press **F10** in the sample or run this command from the engine directory.
 dotnet run --project samples/Divine.Window -c Release -- --astronomy
 ```
 
-The [viewer](samples/Divine.Window/AstronomyDemo.cs) places a fictional planet with a 6,371 km radius 150 million km from a star. The moon has a 1,280 km radius. The bodies stay fixed as you change the camera. Clouds, terrain colours, night lights and the atmospheric glow are procedural shading. Altitude is the distance above the planet's spherical surface.
+The [viewer](samples/Divine.Window/AstronomyDemo.cs) places a fictional planet with a 6,371 km radius 150 million km from a star. The moon has a 1,280 km radius. Playback starts paused. The camera follows the planet in views 1 and 2 and the moon in view 3. The eclipse is aligned at time zero. Clouds, terrain colours, night lights and the atmospheric glow are procedural shading. Altitude is the distance above the planet's spherical surface.
 
 | Control | Action |
 | --- | --- |
@@ -32,8 +48,9 @@ The [viewer](samples/Divine.Window/AstronomyDemo.cs) places a fictional planet w
 | 2 | Look across the horizon from about 400 km up |
 | 3 | See the moon cover part of the star |
 | Left drag and mouse wheel | Look around and zoom |
-| T | Translate the observer and all three bodies a trillion kilometres per axis. The scene should stay identical |
-| R | Restore the starting view and position |
+| Space | Play or pause at 900 simulated seconds per second. The moon takes 30 real seconds per orbit. |
+| T | Translate the observer and all three bodies a trillion kilometres per axis. At time zero the scene should stay identical |
+| R | Pause and restore the starting view, time and position |
 | F10 | Return to the standard sample |
 
 Use the [astronomical camera](src/Divine.Engine/Rendering/AstronomicalCamera.cs) without a graphics context to measure a body's angular radius in radians.

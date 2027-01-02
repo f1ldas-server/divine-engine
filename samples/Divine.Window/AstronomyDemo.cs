@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Numerics;
 using Divine.Engine.Astronomy;
 using Divine.Engine.Desktop;
@@ -9,6 +10,13 @@ internal sealed partial class AstronomyDemo(WindowApplication window) : IDisposa
 {
     private const double PlanetRadius = 6_371_000, MoonRadius = 1_280_000, StarRadius = 696_000_000;
     private static readonly Vector3d MoonOffset = new(-5_850_000, 2_100_000, 16_080_000);
+    private static readonly KeplerOrbit PlanetOrbit = new(150_000_000_000, 0, 31_557_600,
+        new(1, 0, 0), new(0, 1, 0));
+    private static readonly KeplerOrbit MoonOrbit = new(MoonOffset.Length() / 0.9, 0.1, 27_000,
+        MoonOffset, new(0, 1, 0));
+    private readonly Stopwatch _clock = new();
+    private double _seconds;
+    private bool _playing;
     private AstronomicalRenderer? _renderer;
     private SampleCanvas? _canvas;
     private Texture2D? _noise;
@@ -28,10 +36,19 @@ internal sealed partial class AstronomyDemo(WindowApplication window) : IDisposa
         };
     }
 
+    public void ResetClock() => _clock.Reset();
+
     public void Update(InputState input)
     {
-        if (!input.IsFocused) return;
+        if (!input.IsFocused)
+        {
+            ResetClock();
+            return;
+        }
+        if (_playing) _seconds += _clock.Elapsed.TotalSeconds * 900;
+        _clock.Restart();
         var keys = input.Keyboard;
+        if (keys.WasPressed(Key.Space)) _playing = !_playing;
         if (keys.WasPressed(Key.D1)) Select(1);
         if (keys.WasPressed(Key.D2)) Select(2);
         if (keys.WasPressed(Key.D3)) Select(3);
@@ -47,6 +64,8 @@ internal sealed partial class AstronomyDemo(WindowApplication window) : IDisposa
         {
             Select(1);
             _translated = false;
+            _playing = false;
+            _seconds = 0;
         }
     }
 
@@ -56,10 +75,9 @@ internal sealed partial class AstronomyDemo(WindowApplication window) : IDisposa
         _noise ??= CreateNoise();
         _canvas ??= new SampleCanvas(window);
 
-        // Whole-metre translations keep every relative position identical at both sites.
         WorldPosition star = _translated ? new(1e15, -1e15, 1e15) : default;
-        var planet = star + new Vector3d(150_000_000_000, 0, 0);
-        var moon = planet + MoonOffset;
+        var planet = star + PlanetOrbit.Sample(_seconds).Offset;
+        var moon = planet + MoonOrbit.Sample(_seconds).Offset;
         var eye = _view switch
         {
             2 => planet + new Vector3d(2_000_000, 6_469_000, 0),
@@ -100,7 +118,8 @@ internal sealed partial class AstronomyDemo(WindowApplication window) : IDisposa
         _canvas.Text(495, 683, "DRAG LOOK", muted);
         _canvas.Text(640, 683, "WHEEL ZOOM", muted);
         _canvas.Text(810, 683, "T TRANSLATE", _translated ? gold : white);
-        _canvas.Text(996, 683, "R RESET", muted);
+        _canvas.Text(980, 683, "R RESET", muted);
+        _canvas.Text(1100, 683, _playing ? "SPACE PAUSE" : "SPACE PLAY", _playing ? gold : cyan);
         _canvas.Text(1120, 683, "F10 EXIT", white);
         // Fill behind the text last because the depth test keeps the first stroke at equal depth.
         _canvas.Stroke(new(0, 31), new(1280, 31), 0x060E1B, 62);

@@ -457,7 +457,13 @@ Create [AstronomicalRenderer](src/Divine.Engine.Desktop/Rendering/AstronomicalRe
 2. The near intersection distance determines depth. Computing the logarithm of the surface distance on the CPU avoids subtracting nearly equal floats near the surface. The shader adjusts it for the actual ray. Depth uses base-two exponents from −20 to 100 in metres, with space reserved for the sky. Distances beyond the range clamp and surfaces within a depth quantization interval can tie.
 3. Call `FinishBackground()` to clear the depth buffer and retain colour before drawing the local scene. This separate pass assumes local geometry is in front of the astronomical background. It does not blend transparent shells or intersect local meshes with distant bodies.
 
-Use absolute positions for the observer and bodies, including when a local scene uses a floating origin. The [F10 demo](samples/Divine.Window/AstronomyDemo.cs) changes the common translation without changing relative coordinates. The [procedural shader](samples/Divine.Window/AstronomyDemo.Surface.cs) illustrates material and lighting choices for static spheres. The viewer has no orbit integration or automatic handoff to surface meshes.
+Use absolute positions for the observer and bodies, including when a local scene uses a floating origin. The [F10 demo](samples/Divine.Window/AstronomyDemo.cs) changes the common translation without changing relative coordinates. The [procedural shader](samples/Divine.Window/AstronomyDemo.Surface.cs) illustrates material and lighting choices for spheres. The viewer has no automatic handoff to surface meshes.
+
+## Orbits
+
+[KeplerOrbit](src/Divine.Engine/Astronomy/KeplerOrbit.cs) is an immutable two-body solution. It reduces signed time modulo the supplied period, solves Kepler's equation by bounded bisection and differentiates the ellipse analytically. The periapsis direction and projected normal determine the plane. Callers compose relative offsets and velocities at a shared instant before camera projection. Orbit sampling has no clock, graphics or rigid-body dependencies.
+
+F10 owns playback time and suspends it while unfocused or in another demo. The sample uses a circular planet orbit and an eccentric moon orbit. It ignores mutual perturbations and collisions. At distant translated sites, moving positions round to the nearest representable world coordinates.
 
 ## Simulation and presentation
 

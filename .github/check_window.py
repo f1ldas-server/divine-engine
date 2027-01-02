@@ -602,6 +602,10 @@ def check_input(server, window, process):
     tap("r")
     wait_for(process, lambda: pixel_matches(window, 46, 40, (255, 213, 104)) and terrain_region() == system,
              "astronomical view reset")
+    tap("space")
+    wait_for(process, lambda: terrain_region() != system, "orbital motion")
+    tap("r")
+    wait_for(process, lambda: terrain_region() == system, "restore orbital epoch")
     tap("F10")
     wait_for(process, lambda: has_frame(window, 1344, 768), "return from astronomy to the triangle")
     print("Verified astronomical translation, horizon, eclipse, zoom and reset.")
